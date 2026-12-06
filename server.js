@@ -1473,6 +1473,8 @@ const server = http.createServer((req, res) => {
     if (refusePairing(req, res, url)) return;
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
     res.write(`data: ${JSON.stringify({ t: "hello", time: Date.now(), focusCheck: config.onlyWhenGameFocused, focusProbe: Boolean(focusProbe), voice: Boolean(voice) })}\n\n`);
+    // What the game link reports now, as a deck that just connected is sent it.
+    res.write(`data: ${JSON.stringify({ t: "tele", full: true, v: teleNow(), time: Date.now() })}\n\n`);
     eventStreams.add(res);
     req.on("close", () => eventStreams.delete(res));
     return;

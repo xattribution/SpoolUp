@@ -45,7 +45,7 @@
     "Two-finger swipe": ["Deslizar con dos dedos", "Balayage à deux doigts", "Mit zwei Fingern wischen"],
     "Swipe sideways with two fingers to flip panels. Presses wait a moment to tell a swipe from a tap.": ["Desliza de lado con dos dedos para pasar paneles. Las pulsaciones esperan un momento para distinguir un deslizamiento de un toque.", "Balayez latéralement à deux doigts pour changer de panneau. Les appuis attendent un instant pour distinguer un balayage d'un appui.", "Mit zwei Fingern seitlich wischen, um Panels zu blättern. Antippen wartet kurz, um Wischen von Tippen zu unterscheiden."],
     "Button lights": ["Luces de botones", "Voyants des boutons", "Tastenbeleuchtung"],
-    "Light buttons and show ON/OFF while something is on. They follow your taps, not the game.": ["Ilumina los botones y muestra ON/OFF mientras algo está activo. Siguen tus pulsaciones, no el juego.", "Allume les boutons et affiche ON/OFF quand quelque chose est actif. Ils suivent vos appuis, pas le jeu.", "Lässt Tasten leuchten und zeigt AN/AUS, solange etwas an ist. Sie folgen deinem Antippen, nicht dem Spiel."],
+    "Light buttons and show ON/OFF while something is on. They follow your taps, and the game where it reports them.": ["Ilumina los botones y muestra ON/OFF mientras algo está activo. Siguen tus pulsaciones, y el juego donde este lo indica.", "Allume les boutons et affiche ON/OFF quand quelque chose est actif. Ils suivent vos appuis, et le jeu là où il l'indique.", "Beleuchtet Tasten und zeigt ON/OFF, solange etwas an ist. Sie folgen deinem Tippen und dem Spiel, wo es das meldet."],
     "Reset button lights": ["Reiniciar luces", "Réinitialiser les voyants", "Beleuchtung zurücksetzen"],
     "Turns all lit buttons off, e.g. after a respawn or when they don't match the game.": ["Apaga todos los botones iluminados, p. ej. tras reaparecer o si no coinciden con el juego.", "Éteint tous les boutons allumés, par ex. après une réapparition ou s'ils ne correspondent plus au jeu.", "Schaltet alle leuchtenden Tasten aus, z. B. nach einem Respawn oder wenn sie nicht zum Spiel passen."],
     "Button lights reset": ["Luces reiniciadas", "Voyants réinitialisés", "Beleuchtung zurückgesetzt"],
@@ -104,6 +104,24 @@
     "Kills: {0}": ["Bajas: {0}", "Victimes : {0}", "Abschüsse: {0}"],
     "Battle alerts are off in Deck settings.": ["Las alertas de combate están desactivadas en Ajustes del deck.", "Les alertes de combat sont désactivées dans les réglages du deck.", "Kampfmeldungen sind in den Deck-Einstellungen aus."],
     "Waiting for the PC": ["Esperando al PC", "En attente du PC", "Warte auf den PC"],
+    // The game link (tele.js): what Star Citizen itself reports.
+    "Game link": ["Enlace con el juego", "Liaison avec le jeu", "Spielverbindung"],
+    "Readouts": ["Lecturas", "Relevés", "Anzeigen"],
+    "Shows speed, altitude, G, fuel, hull and shields in a strip at the top while Star Citizen reports them.": ["Muestra velocidad, altitud, G, combustible, casco y escudos en una franja arriba mientras Star Citizen los indica.", "Affiche vitesse, altitude, G, carburant, coque et boucliers dans une bande en haut tant que Star Citizen les indique.", "Zeigt Geschwindigkeit, Höhe, G, Treibstoff, Rumpf und Schilde in einer Leiste oben, solange Star Citizen sie meldet."],
+    "Readouts from the game": ["Lecturas del juego", "Relevés du jeu", "Anzeigen aus dem Spiel"],
+    "Live from Star Citizen: lit buttons and readouts follow the game.": ["En directo desde Star Citizen: los botones iluminados y las lecturas siguen al juego.", "En direct de Star Citizen : les voyants et les relevés suivent le jeu.", "Live aus Star Citizen: Tastenbeleuchtung und Anzeigen folgen dem Spiel."],
+    "Connected to Star Citizen. Waiting for you to spawn.": ["Conectado a Star Citizen. Esperando a que aparezcas.", "Connecté à Star Citizen. En attente de votre apparition.", "Mit Star Citizen verbunden. Warte, bis du im Spiel erscheinst."],
+    "Looking for Star Citizen's live state…": ["Buscando el estado en directo de Star Citizen…", "Recherche de l'état en direct de Star Citizen…", "Suche den Live-Status von Star Citizen…"],
+    "Star Citizen isn't running. Lit buttons follow your taps.": ["Star Citizen no está en marcha. Los botones iluminados siguen tus pulsaciones.", "Star Citizen n'est pas lancé. Les voyants suivent vos appuis.", "Star Citizen läuft nicht. Die Tastenbeleuchtung folgt deinem Tippen."],
+    "Star Citizen isn't sending live state. Turn it on in the SpoolUp app on the PC: Set up Star Citizen.": ["Star Citizen no envía su estado en directo. Actívalo en la app de SpoolUp del PC: Configurar Star Citizen.", "Star Citizen n'envoie pas son état en direct. Activez-le dans l'app SpoolUp du PC : Configurer Star Citizen.", "Star Citizen sendet keinen Live-Status. Schalte ihn in der SpoolUp-App am PC ein: Star Citizen einrichten."],
+    "This build of Star Citizen doesn't offer live state right now. Lit buttons follow your taps.": ["Esta versión de Star Citizen no ofrece estado en directo por ahora. Los botones iluminados siguen tus pulsaciones.", "Cette version de Star Citizen ne propose pas d'état en direct pour l'instant. Les voyants suivent vos appuis.", "Diese Version von Star Citizen bietet derzeit keinen Live-Status. Die Tastenbeleuchtung folgt deinem Tippen."],
+    "Live state is turned off on the PC. Lit buttons follow your taps.": ["El estado en directo está desactivado en el PC. Los botones iluminados siguen tus pulsaciones.", "L'état en direct est désactivé sur le PC. Les voyants suivent vos appuis.", "Der Live-Status ist am PC ausgeschaltet. Die Tastenbeleuchtung folgt deinem Tippen."],
+    "The PC can't read live state from this build of Star Citizen. Lit buttons follow your taps.": ["El PC no puede leer el estado en directo de esta versión de Star Citizen. Los botones iluminados siguen tus pulsaciones.", "Le PC ne peut pas lire l'état en direct de cette version de Star Citizen. Les voyants suivent vos appuis.", "Der PC kann den Live-Status dieser Version von Star Citizen nicht lesen. Die Tastenbeleuchtung folgt deinem Tippen."],
+    "SPD": ["VEL", "VIT", "TEMPO"],
+    "ALT": ["ALT", "ALT", "HÖHE"],
+    "FUEL": ["COMB", "CARB", "TREIBST"],
+    "HULL": ["CASCO", "COQUE", "RUMPF"],
+    "SHLD": ["ESC", "BOUCL", "SCHILD"],
     "Waiting for Star Citizen's Game.log": ["Esperando el Game.log de Star Citizen", "En attente du Game.log de Star Citizen", "Warte auf das Game.log von Star Citizen"],
     "No hits yet": ["Sin impactos todavía", "Aucun tir reçu pour l'instant", "Noch keine Treffer"],
     "Pirate": ["Pirata", "Pirate", "Pirat"],
@@ -573,7 +591,7 @@
   const originals = new WeakMap();
   const ATTRS = ["aria-label", "placeholder", "title"];
   function apply(root = document.body) {
-    const skip = (el) => el.closest && el.closest("#stage, #grid, #tabs, #cards, #layoutPick, #langPick, #pcLinkBtns, #voiceList, #gameNote, #toast, #title, #statusText, .js-status, .js-intro-maker, script, style");
+    const skip = (el) => el.closest && el.closest("#stage, #grid, #tabs, #cards, #layoutPick, #langPick, #pcLinkBtns, #voiceList, #gameNote, #teleNote, #teleStrip, #toast, #title, #statusText, .js-status, .js-intro-maker, script, style");
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (skip(node.parentElement)) continue;

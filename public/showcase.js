@@ -117,7 +117,25 @@
     return ["dim", "focus unknown"];
   }
 
+  // The game link's readings, as the decks are sent them: a plain list, for development.
+  let tele = {};
+  function showTele(e) {
+    if (e.full) tele = {};
+    Object.assign(tele, e.v || {});
+    for (const key of e.x || []) delete tele[key];
+    const { link, ...rest } = tele;
+    $("tele").hidden = false;
+    $("teleLink").textContent = link || "";
+    const list = $("teleList");
+    list.textContent = "";
+    for (const key of Object.keys(rest).sort()) {
+      const value = rest[key];
+      list.append(el("dt", "", key), el("dd", "", Array.isArray(value) ? value.join(" / ") : String(value)));
+    }
+  }
+
   function onEvent(e) {
+    if (e.t === "tele") { showTele(e); return; }
     if (e.t === "hello") {
       focusCheck = e.focusCheck;
       setMode("Dry run · no keys sent", "ok");

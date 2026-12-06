@@ -167,6 +167,7 @@
     const note = $("gameNote");
     note.hidden = !gameInUse;
     if (gameInUse) note.textContent = tr(gameInUse.picked ? "Star Citizen {0}, from the folder picked in the PC app's Settings." : "Star Citizen {0}, found automatically.", `${gameInUse.channel}: ${gameInUse.dir}`);
+    if (window.DeckTele) window.DeckTele.refresh(); // the game link's sentence and readouts, in this language
   };
   const openPicker = () => { $("picker").classList.add("open"); applyTheme(document.documentElement.dataset.theme); fillLayoutPick(); fillLinks(); fillSounds(); fillSwipes(); fillAwake(); fillGame(); };
 
@@ -307,6 +308,7 @@
     refreshStatus();
     fillSounds();
     fillAwake();
+    fillGame();
     if (document.body.classList.contains("pairing")) showPairing(false);
     else if (layout) showLayout(layout);
   };
@@ -671,6 +673,7 @@
     online = { on, text };
     if (!on) rtt = null;
     if (!on && window.DeckBattle) window.DeckBattle.offline(); // battle alerts may be out of date
+    if (!on && window.DeckTele) window.DeckTele.offline(); // and so may the game's readings
     refreshStatus();
   }
   function refreshStatus() {
@@ -748,14 +751,19 @@
       else if (msg.t === "unbound") { toast("Not bound in Star Citizen", 2600); buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id); }
       // The PC let go of a hold: Star Citizen lost focus, or it was held for 2 minutes.
       else if (msg.t === "released") toast(msg.reason === "focus" ? "Keys released: Star Citizen lost focus" : "Keys released after 2 minutes", 2600);
-      else if (msg.t === "hello") { applyVoiceStatus(msg.voiceStatus || { state: msg.voice ? "ready" : "off" }); states = msg.states || {}; showStates(); S.status(msg.soundStatus); gameInUse = msg.game || null; fillGame(); }
+      else if (msg.t === "hello") { applyVoiceStatus(msg.voiceStatus || { state: msg.voice ? "ready" : "off" }); states = msg.states || {}; stateSrc = msg.stateSrc || {}; showStates(); S.status(msg.soundStatus); gameInUse = msg.game || null; fillGame(); }
       else if (msg.t === "game") { gameInUse = msg.game || null; fillGame(); }
       else if (msg.t === "sound-status") S.status(msg);
       // A scene picked on a Stream Deck (its SpoolUp plugin): flip to its panels. It's
       // newer than a page still waiting to go to the Stream Deck, which would undo it.
       else if (msg.t === "scene") { stopPaging(); if (followScenes() && deckCanvas && deckCanvas.showPanels(msg)) window.DeckSound.play("page"); }
-      else if (msg.t === "state") { states[msg.group] = msg.on; showStates(msg.group); }
-      else if (msg.t === "states") { states = msg.states || {}; showStates(); }
+      else if (msg.t === "state") {
+        states[msg.group] = msg.on;
+        if (msg.src === "game") stateSrc[msg.group] = msg.unknown ? "unknown" : "game"; else delete stateSrc[msg.group];
+        showStates(msg.group);
+      }
+      else if (msg.t === "states") { states = msg.states || {}; stateSrc = msg.stateSrc || {}; showStates(); }
+      else if (msg.t === "tele") { if (window.DeckTele) window.DeckTele.feed(msg); }
       else if (msg.t === "voice-status") applyVoiceStatus(msg);
       else if (msg.t === "heard") { toast(tr("Heard: {0}", msg.text || tr(msg.label))); window.DeckSound.play("heard"); }
       else if (msg.t === "unheard") { toast("Didn't catch that"); window.DeckSound.play("unheard"); }
@@ -850,6 +858,13 @@
   // On/off state per group (doors open, gear down), kept by the PC so every tablet and
   // voice command agree. Buttons with a "state" light up while their group is on.
   let states = {};
+  // Groups the game itself answers for (the game link): "game", or "unknown" while the game
+  // doesn't say right now. Those show unlit with a quiet mark; the rest follow the taps.
+  let stateSrc = {};
+  const markSrc = (el) => {
+    const src = stateSrc[el.dataset.stateGroup];
+    if (src) el.dataset.stateSrc = src; else delete el.dataset.stateSrc;
+  };
   // With Button lights off (Deck settings), everything shows as off and stays that way.
   const lightsOn = () => !document.documentElement.hasAttribute("data-no-lights");
   // Controls drawn from the state itself (the gear lever's position) get it as it is, and
@@ -857,6 +872,7 @@
   function showStates(group) {
     for (const el of document.querySelectorAll("[data-state-group]")) {
       if (group !== undefined && el.dataset.stateGroup !== group) continue;
+      markSrc(el);
       const on = Boolean(states[el.dataset.stateGroup]);
       if (el._rawState) el._showState(on, group !== undefined, lightsOn());
       else el._showState(lightsOn() && on, group !== undefined && lightsOn());
@@ -869,7 +885,7 @@
     showStates(s.group);
   }
   function resetStates() {
-    if (DEMO) { states = {}; showStates(); } else send({ t: "reset-states" });
+    if (DEMO) { states = {}; stateSrc = {}; showStates(); } else send({ t: "reset-states" });
     toast("Button lights reset");
   }
 
@@ -904,6 +920,7 @@
       el.dataset.stateGroup = group;
       el._rawState = true;
       el._showState = show;
+      markSrc(el);
       show(Boolean(states[group]), false, lightsOn());
     }
   }
@@ -929,8 +946,10 @@
     if (btn.state && typeof btn.state.group === "string") {
       el.dataset.stateGroup = btn.state.group;
       el._showState = fx.show;
+      markSrc(el);
       fx.show(lightsOn() && Boolean(states[btn.state.group]), false);
     }
+    if (window.DeckTele) window.DeckTele.badge(el, btn.id); // what is left, on Decoy and Noise
     let pointer = null;
     let waiting = null; // a press held back in case the touch turns into a swipe
     const press = (e) => {

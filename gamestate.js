@@ -188,7 +188,9 @@ const VALUES = {
       const out = faces.slice(0, 6).map(percent);
       return out.includes(undefined) ? undefined : out;
     } },
-  "hull": { parts: ["vehicle"], needs: ["VehicleState.health"], read: (p) => percent(dig(p.vehicle, "state.health")) },
+  // 0 isn't shown: on a build where the field keeps no presence, a hull the game didn't
+  // send reads 0 too, and a ship that is really at 0 is gone.
+  "hull": { parts: ["vehicle"], needs: ["VehicleState.health"], read: (p) => percent(dig(p.vehicle, "state.health")) || undefined },
   "mm": { parts: ["vehicle"], needs: ["VehicleState.master_mode"], settle: "frames",
     read: (p) => MASTER[word(dig(p.vehicle, "state.master_mode.mode"), Object.keys(MASTER))] },
   // Not seen in a stream yet.
