@@ -21,7 +21,11 @@
     get() { try { return localStorage.getItem(KEY); } catch { return null; } },
     set(v) { try { localStorage.setItem(KEY, v); } catch { /* not kept */ } },
   };
-  const stripOn = () => store.get() !== "off";
+  // The choice is kept here too, so the switch works in a browser that gives no storage.
+  let showStrip = store.get() !== "off";
+  const stripOn = () => showStrip;
+  // The demo (?demo, or the website's Try it page) has no PC to wait for.
+  const demo = () => hasPage && (new URLSearchParams(location.search).has("demo") || window.DECK_DEMO === true);
 
   let values = {};
   const watchers = [];
@@ -130,7 +134,6 @@
       strip = document.createElement("div");
       strip.id = "teleStrip";
       strip.setAttribute("role", "status");
-      strip.setAttribute("aria-label", tr("Readouts from the game"));
       document.body.appendChild(strip);
       window.addEventListener("resize", () => { if (strip.classList.contains("show")) place(); });
       setInterval(follow, PLACE_MS);
@@ -162,6 +165,7 @@
 
   // Button id -> the reading shown in its corner: what is left to launch.
   const COUNTS = { "cb-decoy": "cm.decoy", "cb-noise": "cm.noise" };
+      strip.setAttribute("aria-label", tr("Readouts from the game")); // in the language of now
   function count(el, key) {
     const v = get(key);
     let badge = el.querySelector(":scope > .tele-count");
@@ -204,13 +208,13 @@
     if (note) {
       const state = link();
       note.dataset.link = state;
-      note.textContent = state ? tr(NOTES[state] || NOTE_OTHER) : tr("Waiting for the PC");
+      note.textContent = state ? tr(NOTES[state] || NOTE_OTHER) : tr(demo() ? "Live state needs SpoolUp on your PC." : "Waiting for the PC");
     }
     if (btn) btn.setAttribute("aria-checked", String(stripOn()));
   }
   function wire() {
     const btn = document.getElementById("teleBtn");
-    if (btn) btn.onclick = () => { store.set(stripOn() ? "off" : ""); fill(); drawStrip(); };
+    if (btn) btn.onclick = () => { showStrip = !showStrip; store.set(showStrip ? "" : "off"); fill(); drawStrip(); };
     fill();
   }
 
