@@ -137,7 +137,8 @@ node --test tools/test-grpcwire.js tools/test-scschema.js tools/test-sclocal.js 
 ```
 
 `--game-link-port <n> --game-exe <file>`, only together with `--dry-run`, point
-the link at a made-up game and its made-up exe; the showcase then lists the
+the link at a made-up game and its made-up exe (the server stops if the file is
+named `StarCitizen.exe`: these flags aren't for the real game); the showcase then lists the
 readouts above its key log, and says for each press whether it went to the game
 as an action. With `SPOOLUP_SC_FIXTURES=<folder>` set,
 `tools/test-gamestate.js` also reads real recorded frames from that folder.

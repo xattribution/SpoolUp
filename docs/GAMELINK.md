@@ -372,6 +372,10 @@ Two optional settings, both pointing outside the repository:
 
 - **Nothing was run against the game**, and actions can't be until a build
   serves them.
+- **A dry run with `--game-link-port` and `--game-exe` sends actions to
+  whatever answers on that port**, and a dry run always counts as focused. The
+  two flags are for the made-up game. The server stops when `--game-exe` names
+  a `StarCitizen.exe`, which is all that keeps them off the real one.
 - **The health call before the exe is read** isn't in the design, which had
   the stream as the probe; that can't work before the definitions are known.
   Whether the game answers it, and whether it logs the call, is unchecked.

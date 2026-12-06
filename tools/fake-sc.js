@@ -798,7 +798,8 @@ if (require.main === module) {
     generation: String(arg("--build", "C")).toUpperCase(), seed: Number(arg("--seed", 1)) || 1, hz: Number(arg("--hz", 15)) || 15,
     port: Number(arg("--port", 29420)), log: (text) => console.log(`${new Date().toTimeString().slice(0, 8)}  ${text}`),
   });
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-fake-sc-")), "StarCitizen.exe");
+  // Not named StarCitizen.exe: the server won't take the game's own exe with these flags.
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-fake-sc-")), "FakeCitizen.exe");
   game.start().then(() => {
     game.writeExe(file);
     console.log(`A made-up Star Citizen (build shape ${game.generation}) listens on 127.0.0.1:${game.port}.`);

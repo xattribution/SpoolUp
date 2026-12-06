@@ -42,11 +42,18 @@ const PORT_OVERRIDE = portArg > -1 ? Number(process.argv[portArg + 1]) : null;
 const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 // --game-link-port <n> --game-exe <file>: point the game link at a made-up game and its
 // made-up exe, for tests. Only together and only with --dry-run, which presses nothing.
+// A dry run counts as focused and sends a made-up game its actions, so the exe must not
+// be the game's own: that would be a dry run that acts in Star Citizen.
 const FAKE_GAME = (() => {
   const port = process.argv.indexOf("--game-link-port");
   const exe = process.argv.indexOf("--game-exe");
   if (!DRY_RUN || port < 0 || exe < 0) return null;
-  return { port: Number(process.argv[port + 1]), exe: path.resolve(String(process.argv[exe + 1] || "")) };
+  const file = path.resolve(String(process.argv[exe + 1] || ""));
+  if (path.basename(file).toLowerCase() === "starcitizen.exe") {
+    console.error("--game-exe is for a made-up game (tools/fake-sc.js), not for StarCitizen.exe. A dry run finds the real game by itself and sends it nothing.");
+    process.exit(1);
+  }
+  return { port: Number(process.argv[port + 1]), exe: file };
 })();
 
 // The installed app has its own console window, which closes as soon as the process
