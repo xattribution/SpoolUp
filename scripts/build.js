@@ -8,7 +8,7 @@
 // 2. Makes the app icon from public/icon-512.png.
 // 3. Compiles the app window (native/launcher.cs -> TabletDeck.exe), the key sender, the
 //    voice listener and the sound player, with version info.
-// 4. Packs server.js, qr.js, gamelog.js, discovery.js, public/, layouts/, keybinds/ and data/ into TabletDeckServer.exe, a
+// 4. Packs server.js, qr.js, gamelog.js, discovery.js, the game link's modules, public/, layouts/, keybinds/ and data/ into TabletDeckServer.exe, a
 //    Node single executable application made from the node.exe running this script, and
 //    writes THIRD-PARTY-NOTICES.txt with that Node.js's license.
 // 5. Signs the .exe files, if SIGN_CMD is set (see below).
@@ -160,6 +160,15 @@ async function buildApp() {
   const discoverySource = fs.readFileSync(path.join(ROOT, "discovery.js"), "utf8");
   bundle = bundle.replace(discoveryRequire, () =>
     `const discovery = (() => { const module = { exports: {} };\n${discoverySource}\nreturn module.exports; })();`);
+  // The game link's five modules the same way. None of them requires another (gamelink.js
+  // is handed the rest), so each stands alone once inlined.
+  for (const name of ["grpcwire", "scschema", "sclocal", "gamestate", "gamelink"]) {
+    const line = `const ${name} = require("./${name}");`;
+    if (!bundle.includes(line)) throw new Error(`server.js no longer contains ${line}; update scripts/build.js.`);
+    const source = fs.readFileSync(path.join(ROOT, `${name}.js`), "utf8");
+    bundle = bundle.replace(line, () =>
+      `const ${name} = (() => { const module = { exports: {} };\n${source}\nreturn module.exports; })();`);
+  }
   fs.writeFileSync(path.join(BUILD, "bundle.js"), bundle);
 
   // Files server.js reads with readBundled(), under their repo paths.

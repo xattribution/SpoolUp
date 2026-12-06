@@ -1,6 +1,10 @@
 # Per-player settings: pairing code, ports and local game paths.
 config.json
 
+# The game link's copy of the game's data definitions, read from your own StarCitizen.exe
+# (scschema.js). They are the game's, so they never go into the repository.
+/gamelink/
+
 # Built on first run from native/keysender.cs.
 native/*.exe
 

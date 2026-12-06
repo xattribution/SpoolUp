@@ -16,6 +16,13 @@ const { spawn, spawnSync, execFile, execFileSync } = require("child_process");
 const qr = require("./qr");
 const gameLog = require("./gamelog");
 const discovery = require("./discovery");
+// The game link's parts (gamelink.js says how they fit). The installer build inlines each
+// one here, so they can't require each other: gamelink.create() is handed the other four.
+const grpcwire = require("./grpcwire");
+const scschema = require("./scschema");
+const sclocal = require("./sclocal");
+const gamestate = require("./gamestate");
+const gamelink = require("./gamelink");
 
 // node:sea is missing before Node 20; that's never the installed app.
 const sea = (() => { try { return require("node:sea"); } catch { return null; } })();
@@ -33,6 +40,14 @@ const UI = process.argv.includes("--ui");
 const portArg = process.argv.indexOf("--port");
 const PORT_OVERRIDE = portArg > -1 ? Number(process.argv[portArg + 1]) : null;
 const CONFIG_PATH = path.join(DATA_DIR, "config.json");
+// --game-link-port <n> --game-exe <file>: point the game link at a made-up game and its
+// made-up exe, for tests. Only together and only with --dry-run, which presses nothing.
+const FAKE_GAME = (() => {
+  const port = process.argv.indexOf("--game-link-port");
+  const exe = process.argv.indexOf("--game-exe");
+  if (!DRY_RUN || port < 0 || exe < 0) return null;
+  return { port: Number(process.argv[port + 1]), exe: path.resolve(String(process.argv[exe + 1] || "")) };
+})();
 
 // The installed app has its own console window, which closes as soon as the process
 // ends. Like start.bat's "pause", keep it open after a fatal error so it can be read.
@@ -224,6 +239,8 @@ const SETTINGS = {
   shortEmotes: onOff,
   // The SpoolUp apps find this PC on the local network (discovery.js); on unless false.
   discovery: onOff,
+  // Light the deck from what Star Citizen reports (the game link); on unless false.
+  liveState: onOff,
   token: (v) => (/^[a-z0-9]{1,32}$/i.test(v) ? v.toLowerCase() : undefined),
   port: wholeNumber(1024, 65535),
   tapMs: wholeNumber(20, 200),
@@ -724,8 +741,9 @@ async function refreshGameExe() {
   const exe = await askExe(proc);
   // A key sender that never answers is one built before it knew "exe"; give up on it after
   // a few tries, but not on one slow answer (the PC is busy while the game starts).
-  if (exe === null) { if (++exeMisses >= 3) clearInterval(exeWatch); return; }
+  if (exe === null) { if (++exeMisses >= 3) { clearInterval(exeWatch); gameExeKnown = false; } return; }
   exeMisses = 0;
+  gameExeKnown = true;
   if (exe === gameExe) return;
   gameExe = exe;
   gameChanged();
@@ -747,6 +765,7 @@ function gameChanged() {
     for (const c of tablets) if (c.device !== "streamdeck") c.send({ t: "game", game });
   }
   battle.again();
+  link.again();
 }
 let exeWatch = null;
 let exeMisses = 0;
@@ -892,13 +911,32 @@ function report(btn, kind, extra = {}) {
 // redrawn panels agree; buttons light up while their group is on. "set": true or false
 // sets it (Open/Close Doors), otherwise a press flips it. The deck can't see the game, so
 // this is only what SpoolUp pressed: it starts all off, and tablets can reset it.
+//
+// With the game link, Star Citizen itself answers for some groups (gameStates, below): a
+// lamp the game answers for changes when the game says so, not when a key was sent. The
+// press record is kept all the same, so the lamp carries on from it when the link goes.
 const buttonStates = new Map(); // group -> true while on
+const gameStates = new Map();   // group -> true, false or null (not known right now), from the game
 function applyState(btn) {
   const s = btn.state;
   if (!s || typeof s.group !== "string") return;
   const on = typeof s.set === "boolean" ? s.set : !buttonStates.get(s.group);
   if (on) buttonStates.set(s.group, true); else buttonStates.delete(s.group);
-  for (const c of tablets) c.send({ t: "state", group: s.group, on });
+  if (gameStates.has(s.group)) return;
+  for (const c of tablets) c.send({ t: "state", group: s.group, on, src: "press" });
+}
+
+// What each group shows, for a deck that just connected or reset its lamps: the game's
+// word where it has one, else the press record. `states` reads as it did before the game
+// link (unknown is off); stateSrc names the groups the game answers for.
+function shownStates() {
+  const states = Object.fromEntries(buttonStates);
+  const stateSrc = {};
+  for (const [group, on] of gameStates) {
+    stateSrc[group] = on === null ? "unknown" : "game";
+    if (on) states[group] = true; else delete states[group];
+  }
+  return { states, stateSrc };
 }
 
 // Presses a button's keys for `ms`, then releases them, unless the game isn't in front.
@@ -1527,8 +1565,9 @@ server.on("upgrade", (req, socket) => {
     close: () => socket.destroy(),
   };
   tablets.add(client);
-  client.send({ t: "hello", voice: Boolean(config.voice), voiceStatus: tabletVoice, states: Object.fromEntries(buttonStates), soundStatus: soundState, tapMs: config.tapMs, game: gameInUse() });
+  client.send({ t: "hello", voice: Boolean(config.voice), voiceStatus: tabletVoice, ...shownStates(), soundStatus: soundState, tapMs: config.tapMs, game: gameInUse() });
   sendBattle(client);
+  sendTele(client);
 
   const held = new Map(); // button id -> { sc } currently pressed by this tablet
   // Its button sounds playing on the PC: its id -> { id: the player's id, ends }, and when
@@ -1643,8 +1682,10 @@ server.on("upgrade", (req, socket) => {
       return;
     }
     if (msg.t === "reset-states") {
+      // The press record only: what the game answers for stays as the game says.
       buttonStates.clear();
-      for (const c of tablets) c.send({ t: "states", states: {} });
+      for (const [group, on] of gameStates) if (on) buttonStates.set(group, true);
+      for (const c of tablets) c.send({ t: "states", ...shownStates() });
       return;
     }
     const btn = buttons.get(msg.id);
@@ -1730,6 +1771,117 @@ function sendBattle(client) {
 }
 if (config.gameLog !== false) battle.start();
 
+// ---------- game link: live state from the game ----------
+
+// Star Citizen can tell programs on this PC what your ship is doing. gamelink.js keeps a
+// connection to that service while the game runs, and what it reports lights the deck's
+// lamps (gameStates) and fills its readouts (the "tele" message). It only changes what
+// the decks show: nothing here presses a key or sends the game anything. "liveState":
+// false in config.json turns it off, and every lamp is what SpoolUp pressed, as before.
+
+// The game's user.cfg as { name: value }, names in lower case. The last line for a setting
+// wins, and ; # and -- start a comment, as the game reads it.
+function readUserCfg(dir) {
+  const out = {};
+  let text;
+  try { text = fs.readFileSync(path.join(dir, "user.cfg"), "utf8"); } catch { return out; }
+  for (const line of text.slice(0, 200000).split(/\r?\n/)) {
+    const m = /^[\s\ufeff]*([A-Za-z_][\w.]*)\s*=\s*([^\s;#]*)/.exec(line.split("--")[0]);
+    if (m) out[m[1].toLowerCase()] = m[2];
+  }
+  return out;
+}
+
+// The copy of the game the link talks to: the running one. `exe` is "" when the game
+// isn't running and null when no key sender can say (then a growing Game.log counts). A
+// dry run without one has nothing to ask, and tries anyway.
+let gameExeKnown = false;
+function linkGame() {
+  const dir = channelDirFromExe(gameExe) || gameInUse()?.dir || "";
+  const game = { exe: gameExeKnown ? gameExe : null, dir, channel: dir ? path.basename(dir).toUpperCase() : "" };
+  if (DRY_RUN && !gameExeKnown) game.running = true;
+  return game;
+}
+
+const link = gamelink.create({
+  parts: { grpcwire, scschema, sclocal, gamestate },
+  settings: () => ({ liveState: config.liveState !== false, gameActions: config.gameActions }),
+  game: linkGame,
+  logFacts: () => (config.gameLog !== false ? battle.service() : null),
+  // Only the number is used, and only as a port on this PC.
+  userPort: () => { const dir = linkGame().dir; return dir ? Number(readUserCfg(dir)["grpc.client.server.port"]) || 0 : 0; },
+  cacheDir: path.join(DATA_DIR, "gamelink"),
+  table: (() => { try { return JSON.parse(readBundled("data/sc-api-actions.json").toString("utf8")); } catch { return null; } })(),
+  fake: FAKE_GAME,
+  onLamps: gameLamps,
+  onValues: gameValues,
+  onStatus: gameStatus,
+  log: (text) => console.log(text),
+});
+
+// The game answers for a group (true, false, or null for "not known right now"), or stops
+// answering (undefined). What it says also goes into the press record, so a toggle counts
+// from the truth and the lamp carries on from it when the link goes away.
+function gameLamps(changes) {
+  for (const [group, on] of Object.entries(changes)) {
+    if (on === undefined) gameStates.delete(group); else gameStates.set(group, on);
+    if (on === true) buttonStates.set(group, true); else if (on === false) buttonStates.delete(group);
+    const msg = on === undefined ? { t: "state", group, on: Boolean(buttonStates.get(group)), src: "press" }
+      : on === null ? { t: "state", group, on: false, src: "game", unknown: true }
+        : { t: "state", group, on, src: "game" };
+    for (const c of tablets) c.send(msg);
+  }
+}
+
+// The readouts, to paired tablets only. A value passes when its key is in gamestate's
+// VALUES table and it is plain: short text, a number, a yes or no, or up to six numbers.
+// So nothing else the game sends (the wallet, a name, an id) can be put in by mistake.
+const TELE_TEXT = /^[A-Za-z0-9 _-]{1,40}$/;
+const teleNumber = (v) => typeof v === "number" && Number.isFinite(v);
+const teleOk = (key, v) => Object.prototype.hasOwnProperty.call(gamestate.VALUES, key)
+  && (typeof v === "boolean" || teleNumber(v) || (typeof v === "string" && TELE_TEXT.test(v))
+    || (Array.isArray(v) && v.length <= 6 && v.every(teleNumber)));
+// What the decks are told about the link: its state, or "off" while live state is off.
+const teleLink = () => (config.liveState !== false ? link.status().state : "off");
+function teleNow() {
+  const v = {};
+  for (const [key, value] of Object.entries(link.values())) if (teleOk(key, value)) v[key] = value;
+  v.link = teleLink();
+  return v;
+}
+function teleSend(msg) {
+  for (const c of tablets) if (c.device !== "streamdeck") c.send(msg);
+  emit(msg); // the showcase lists them in a dry run
+}
+function sendTele(client) {
+  if (client.device !== "streamdeck") client.send({ t: "tele", full: true, v: teleNow() });
+}
+function gameValues({ set = {}, gone = [] }) {
+  const msg = { t: "tele", v: {} };
+  for (const [key, value] of Object.entries(set)) if (teleOk(key, value)) msg.v[key] = value;
+  const x = gone.filter((key) => teleOk(key, 0));
+  if (x.length) msg.x = x;
+  if (Object.keys(msg.v).length || x.length) teleSend(msg);
+}
+
+// The link's state changed: the app window hears all of it, the decks one word.
+let lastTeleLink = "";
+function gameStatus(status) {
+  const mode = ["auto", "api"].includes(config.gameActions) ? config.gameActions : "keys";
+  // Actions are asked for but the game's own file doesn't switch them on.
+  const dir = mode === "keys" ? "" : linkGame().dir;
+  const cfg = dir && !/^(1|true)$/i.test(readUserCfg(dir)["server.game.telemetry.trigger.actions.enabled"] || "") ? "differs" : "ok";
+  ui({ t: "gamelink", state: status.state, channel: status.channel, build: status.build, generation: status.generation, port: status.port,
+    hz: status.hz, mode, actions: status.actions, listed: status.listed, usable: status.usable, external: status.external, cfg });
+  const now = teleLink();
+  if (now === lastTeleLink) return;
+  const up = (s) => s === "waiting" || s === "live";
+  // Everything again when the link comes up or live state is switched; else the one word.
+  const full = (up(now) && !up(lastTeleLink)) || now === "off" || lastTeleLink === "off";
+  lastTeleLink = now;
+  teleSend(full ? { t: "tele", full: true, v: teleNow() } : { t: "tele", v: { link: now } });
+}
+
 // ---------- start ----------
 
 try { loadLayout(); loadLayout("phone"); } catch (err) { fatal(`Layout error: ${err.message}`); }
@@ -1738,6 +1890,7 @@ startSender();
 lastActionmaps = findActionmaps();
 lastGame = JSON.stringify(gameInUse());
 if (sender || focusProbe) { exeWatch = setInterval(refreshGameExe, 10000); exeWatch.unref(); void refreshGameExe(); }
+link.start();
 startVoice();
 buildSoundPlayer();
 server.on("error", (err) => {
@@ -1910,6 +2063,7 @@ function applySetting(name, text) {
   // The listener restarts with the new phrases.
   if (name === "shortEmotes" && voice) voice.kill();
   if (name === "discovery") setDiscovery(value);
+  if (name === "liveState" || name === "gameActions") { link.again(); gameStatus(link.status()); }
   sendReady();
 }
 
