@@ -102,12 +102,18 @@
     tap: (e) => `Tap · ${e.ms} ms`,
     timed: (e) => `Long press · ${e.ms} ms`,
     voice: (e) => `Voice · ${e.ms} ms`,
+    // A hold the game does itself (Radar Ping by game action): one press, sent on the lift.
+    hold: (e) => `Hold · ${e.ms} ms`,
     down: () => "Hold ↓",
     up: () => "Release ↑",
   };
 
   function verdict(e) {
     if (e.unbound) return ["warn-text", "not bound in Star Citizen: nothing sent"];
+    // Game actions (a dry run sends them only to a made-up game, tools/fake-game.js).
+    if (e.refused) return ["warn-text", e.refused === "unknown" ? `no answer from the game (${e.status}): no key sent` : `the game said ${e.status}: no key sent`];
+    if (e.via === "api") return ["ok", "sent to the game as an action: no key"];
+    if (e.via === "keys") return ["ok", `the game said ${e.status}: keys sent instead`];
     if (e.kind === "up" && e.released === "focus") return ["ok", "released: Star Citizen lost focus"];
     if (e.kind === "up" && e.released === "limit") return ["ok", "released: held for 2 minutes"];
     if (e.kind === "up") return ["ok", "released (always sent)"];
@@ -146,7 +152,8 @@
     } else if (e.t === "client") {
       add(e.time, [`Deck ${e.on ? "connected" : "disconnected"} (${e.device})`], [], "info");
     } else if (e.t === "press") {
-      add(e.time, [el("b", "", e.label), el("span", "arrow", "→"), keycaps(e.keys)], [["tag", KIND[e.kind](e)], verdict(e)]);
+      const sent = e.via === "api" ? el("kbd", "", e.holdMs === undefined ? e.action : `${e.action} · ${e.holdMs} ms`) : keycaps(e.keys);
+      add(e.time, [el("b", "", e.label), el("span", "arrow", "→"), sent], [["tag", KIND[e.kind](e)], verdict(e)]);
     } else if (e.t === "voice") {
       if (e.result === "listen") add(e.time, ["Hold to talk: listening…"], e.running ? [] : [["warn-text", "voice commands aren't running on the PC"]], "info");
       else if (e.result === "stop") add(e.time, ["Talk button released"], [], "info");

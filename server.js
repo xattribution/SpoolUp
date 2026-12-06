@@ -241,6 +241,10 @@ const SETTINGS = {
   discovery: onOff,
   // Light the deck from what Star Citizen reports (the game link); on unless false.
   liveState: onOff,
+  // Which buttons go to Star Citizen as game actions instead of keys (route()): "keys",
+  // none; "auto", those the game lists, with keys when it says it did nothing; "api", the
+  // same buttons, and a refusal is shown with no key. "keys" unless set.
+  gameActions: (v) => (["keys", "auto", "api"].includes(v) ? v : undefined),
   token: (v) => (/^[a-z0-9]{1,32}$/i.test(v) ? v.toLowerCase() : undefined),
   port: wholeNumber(1024, 65535),
   tapMs: wholeNumber(20, 200),
@@ -883,6 +887,19 @@ function notBound(btn, client, kind, extra = {}) {
   client?.send({ t: "unbound", id: btn.id });
 }
 
+// Tells a tablet the game didn't take an action (it refused, or never answered) and no
+// key was pressed for it. A Stream Deck hears "blocked", which it already knows.
+function refused(btn, client, kind, verdict, extra = {}) {
+  const noAnswer = verdict.result === "unknown";
+  const status = String(verdict.status || "").replace(/[^\w -]/g, "").slice(0, 40);
+  console.log(`${btn.label}: ${noAnswer ? "no answer from the game, so nothing was pressed" : "the game didn't take it, and no key was pressed"} (${status})`);
+  ui({ t: "press", label: btn.label, blocked: true });
+  report(btn, kind, { via: "api", refused: verdict.result, status, ...extra });
+  if (!client) return;
+  if (client.device === "streamdeck") client.send({ t: "blocked", id: btn.id });
+  else client.send(noAnswer ? { t: "noanswer", id: btn.id } : { t: "refused", id: btn.id, why: verdict.result });
+}
+
 // ---------- sandbox event stream (dry run only) ----------
 
 // The showcase page (public/showcase.html) reads these as its live "keys sent" log.
@@ -939,14 +956,65 @@ function shownStates() {
   return { states, stateSrc };
 }
 
-// Presses a button's keys for `ms`, then releases them, unless the game isn't in front.
-// `kind` (tap, timed, voice) only labels the press in the sandbox log.
-async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mode === "timed" ? "timed" : "tap") {
-  if (btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+// Which way a press goes: keys, or a game action through the game link. Decided once,
+// when the press arrives and before anything is awaited, and the answer rides with the
+// press (`via`), so a setting or the link changing meanwhile can't split one press across
+// two paths. With "gameActions": "keys" (the default) every press is keys, as before the
+// game link. Otherwise a button goes by action when it has an scAction that the game lists
+// right now and data/sc-api-actions.json allows (link.action()), and it is a plain tap, or
+// a hold the game can hold itself (Radar Ping). A timed button always presses keys. A
+// tablet sends a button's id, never an action's name: the action is the layout's, on this
+// PC. `fallback` says the keys may follow when the game says it did nothing ("auto").
+const KEYS = Object.freeze({ path: "keys" });
+function route(btn, how) {
+  const mode = config.gameActions;
+  if ((mode !== "auto" && mode !== "api") || !btn.scAction) return KEYS;
+  // A dry run presses nothing, by either path: actions go only to a made-up game.
+  if (DRY_RUN && !FAKE_GAME) return KEYS;
+  const action = link.action(btn.scAction);
+  if (!action) return KEYS;
+  if (how === "tap" && (btn.mode !== "tap" || btn.ms || btn.voiceMs)) return KEYS;
+  if (how === "hold" && !(btn.mode === "hold" && action.holdable)) return KEYS;
+  return { path: "api", action: btn.scAction, fallback: mode === "auto" };
+}
+// The longest hold the game is asked for; it ends the hold itself after this long.
+const ACTION_HOLD_MAX_MS = 5000;
+
+// Presses a button once, unless the game isn't in front: its keys for `ms`, then releases
+// them, or its game action (`via`, from route()). `kind` (tap, timed, voice, hold) only
+// labels the press in the sandbox log.
+//
+// An action is sent once and never again. Keys follow it only when the game says it did
+// nothing and `via.fallback` allows; when the game says no for now, or nobody can say
+// whether it took the action (no answer in time, an answer SpoolUp can't read), no key is
+// pressed, since the press may have landed. The tablet is told instead (refused()).
+async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mode === "timed" ? "timed" : "tap", via = route(btn, "tap")) {
+  if (via.path === "keys" && btn.unbound) { notBound(btn, client, kind, { ms }); return; }
   if (!(await gameFocused())) { skipped(btn, client); return; }
+  let after; // the game's answer, when the keys follow an action it didn't take
+  if (via.path === "api") {
+    const verdict = await link.trigger(via.action, via.holdMs === undefined ? {} : { holdMs: via.holdMs });
+    const sent = { action: via.action, ...(via.holdMs === undefined ? {} : { holdMs: via.holdMs }) };
+    if (verdict.result === "ok") {
+      console.log(`${btn.label} (${via.action}) action`);
+      ui({ t: "press", label: btn.label });
+      report(btn, kind, { ms, via: "api", ...sent });
+      applyState(btn);
+      return;
+    }
+    if (!(verdict.result === "nothing" && via.fallback)) { refused(btn, client, kind, verdict, { ms, ...sent }); return; }
+    // The game said it did nothing: press the keys instead. Time has passed, so the checks
+    // a key press gets are made again first.
+    if (client?.gone) return;
+    if (btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+    if (!(await gameFocused())) { skipped(btn, client); return; }
+    if (heldModifierAgainst(btn)) { skipped(btn, client, "a held button is holding a modifier key"); return; }
+    after = String(verdict.status || "").replace(/[^\w -]/g, "").slice(0, 40);
+    console.log(`${btn.label}: the game didn't take ${via.action} (${after}), pressing the keys instead`);
+  }
   console.log(`${btn.label} (${btn.keys}) tap`);
   ui({ t: "press", label: btn.label });
-  report(btn, kind, { ms });
+  report(btn, kind, after === undefined ? { ms } : { ms, via: "keys", action: via.action, status: after });
   applyState(btn);
   await pressCombo(btn.scancodes);
   // Ends early if Star Citizen loses focus meanwhile (a long press is up to a few seconds).
@@ -965,11 +1033,15 @@ async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mo
 // keys still overlap, so a long Auto Land doesn't hold up the lights. A few may wait; more
 // are dropped rather than pressed long after they were asked for, and so is a tap whose
 // tablet disconnected while it waited.
+//
+// A tap that goes to the game as an action (`via`, decided here, as the tap arrives) waits
+// in the same line by its button's keys: it may still end as those keys, so it must not
+// overtake a key tap it could mix with, nor be overtaken by one.
 const MODIFIER_KEYS = new Set(["lalt", "ralt", "lctrl", "rctrl", "lshift", "rshift"].map((k) => SCANCODES[k].join(":")));
 const keyIds = (btn) => new Set(btn.scancodes.map((sc) => sc.join(":")));
 const TAPS_WAITING = 6;
 const tapsAhead = []; // { keys, mod, done } for taps waiting or pressing, oldest first
-function queueTap(btn, client, ...rest) {
+function queueTap(btn, client, ms, kind, via = route(btn, "tap")) {
   const keys = keyIds(btn);
   const me = { keys, mod: [...keys].some((k) => MODIFIER_KEYS.has(k)) };
   const ahead = tapsAhead.filter((t) => t.mod || me.mod || [...t.keys].some((k) => keys.has(k)));
@@ -978,7 +1050,7 @@ function queueTap(btn, client, ...rest) {
     .then(() => {
       if (client?.gone) return undefined;
       if (heldModifierAgainst(btn)) { skipped(btn, client, "a held button is holding a modifier key"); return undefined; }
-      return tapButton(btn, client, ...rest);
+      return tapButton(btn, client, ms, kind, via);
     })
     .catch((err) => console.error(`${btn.label}: ${err.message}`))
     .finally(() => tapsAhead.splice(tapsAhead.indexOf(me), 1));
@@ -1626,6 +1698,8 @@ server.on("upgrade", (req, socket) => {
   const releaseAll = async () => {
     for (const [id, hold] of held) {
       held.delete(id);
+      // An action hold put no key down and its finger never lifted: nothing is sent.
+      if (hold.via.path === "api") { clearTimeout(hold.limit); continue; }
       report(buttons.get(id) || { id, label: id }, "up", { released: true });
       await releaseHold(hold);
     }
@@ -1693,9 +1767,11 @@ server.on("upgrade", (req, socket) => {
     const btn = buttons.get(msg.id);
     if (!btn) return;
     if (msg.t === "down" && !held.has(btn.id)) {
-      if (btn.unbound) { notBound(btn, client, "down"); return; }
+      // Keys or a game action: decided now, and the release follows the path the press took.
+      const via = route(btn, "hold");
+      if (via.path === "keys" && btn.unbound) { notBound(btn, client, "down"); return; }
       // Claim the hold before the focus check so a quick "up" during it cancels the press.
-      const hold = { sc: btn.scancodes };
+      const hold = { sc: btn.scancodes, via, t0: Date.now() };
       held.set(btn.id, hold);
       if (!(await gameFocused())) {
         if (held.get(btn.id) === hold) held.delete(btn.id);
@@ -1703,6 +1779,23 @@ server.on("upgrade", (req, socket) => {
         return;
       }
       if (held.get(btn.id) !== hold) return;
+      if (via.path === "api") {
+        // A hold the game does itself (Radar Ping): no key goes down and nothing is sent
+        // yet. The lift sends the one action, with how long the finger was down. So there
+        // is nothing to release, and the hold stays out of openHolds, which is for keys
+        // that are down.
+        hold.armed = true;
+        console.log(`${btn.label} (${via.action}) held`);
+        hold.drop = (reason) => {
+          if (held.get(btn.id) !== hold) return;
+          held.delete(btn.id);
+          clearTimeout(hold.limit);
+          console.log(`${btn.label} let go: held for ${HOLD_LIMIT_MS / 1000} s, nothing sent`);
+          client.send({ t: "released", id: btn.id, reason });
+        };
+        hold.limit = setTimeout(() => hold.drop("limit"), HOLD_LIMIT_MS);
+        return;
+      }
       if (heldModifierAgainst(btn)) {
         held.delete(btn.id);
         skipped(btn, client, "a held button is holding a modifier key");
@@ -1732,6 +1825,18 @@ server.on("upgrade", (req, socket) => {
       // Releases always go through, even after the game loses focus, so no key stays stuck.
       const hold = held.get(btn.id);
       held.delete(btn.id);
+      if (hold.via.path === "api") {
+        clearTimeout(hold.limit);
+        // Lifted before the "down"'s focus check finished: nothing is sent, as for keys.
+        if (!hold.armed) return;
+        // One press, through the same line and checks as a tap, held by the game for as
+        // long as the finger was down. If the game says it did nothing, the keys are
+        // pressed for that long instead (tapButton), with a tap's own release.
+        const holdMs = Math.min(ACTION_HOLD_MAX_MS, Math.max(config.tapMs, Date.now() - hold.t0));
+        console.log(`${btn.label} up after ${holdMs} ms`);
+        await queueTap(btn, client, holdMs, "hold", { ...hold.via, holdMs });
+        return;
+      }
       console.log(`${btn.label} up`);
       report(btn, "up");
       await releaseHold(hold);

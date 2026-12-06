@@ -749,6 +749,13 @@
       else if (msg.t === "blocked") { toast("Star Citizen not focused"); buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id); }
       // The player cleared this bind in Star Citizen, so the PC pressed nothing.
       else if (msg.t === "unbound") { toast("Not bound in Star Citizen", 2600); buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id); }
+      // A press sent to Star Citizen as a game action (the game link) that the game didn't
+      // take, or never answered. The PC pressed no key for it: the press may have landed.
+      else if (msg.t === "noanswer") { toast("No answer from the game", 2600); buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id); }
+      else if (msg.t === "refused") {
+        toast(msg.why === "inactive" ? "Not available right now" : msg.why === "limited" ? "Too fast" : "The game didn't take that", 2600);
+        buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id);
+      }
       // The PC let go of a hold: Star Citizen lost focus, or it was held for 2 minutes.
       else if (msg.t === "released") toast(msg.reason === "focus" ? "Keys released: Star Citizen lost focus" : "Keys released after 2 minutes", 2600);
       else if (msg.t === "hello") { applyVoiceStatus(msg.voiceStatus || { state: msg.voice ? "ready" : "off" }); states = msg.states || {}; stateSrc = msg.stateSrc || {}; showStates(); S.status(msg.soundStatus); gameInUse = msg.game || null; fillGame(); }
