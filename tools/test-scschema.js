@@ -294,6 +294,40 @@ test("load: the four builds used last are kept", async () => {
   assert.equal(fs.readdirSync(dir).length, 5);
 });
 
+test("load: an index with 200000 entries is read past and written anew", async () => {
+  const dir = newDir("cache");
+  const defs = fake.defs({ seed: 31 });
+  const exe = write(fake.exe({ put: [[30000, defs.types], [120000, defs.api]] }));
+  assert.equal((await scschema.load({ exe, cacheDir: dir })).fromCache, false);
+  const [mine] = index(dir);
+  const many = [];
+  for (let i = 0; i < 200000; i++) many.push({ file: `schema-${1000 + i}-${i}.bin`, id: mine.id, used: i, exe: "x" });
+  fs.writeFileSync(path.join(dir, "index.json"), JSON.stringify({ entries: [...many, mine] }));
+  const got = await scschema.load({ exe, cacheDir: dir });
+  assert.ok(got.schema, JSON.stringify(got.error));
+  assert.ok(index(dir).length <= 4, `${index(dir).length} entries are kept`);
+  assert.equal((await scschema.load({ exe, cacheDir: dir })).fromCache, true);
+});
+
+test("load: another server's half-written file is left alone while it is fresh, and removed once it is old", async () => {
+  const dir = newDir("cache");
+  const defs = fake.defs({ seed: 32 });
+  const exe = write(fake.exe({ put: [[30000, defs.types], [120000, defs.api]] }));
+  fs.mkdirSync(dir, { recursive: true });
+  // 99999999 is no process's id here: above the highest Linux and Windows hand out.
+  const theirs = [path.join(dir, "index.json.99999999.tmp"), path.join(dir, "schema-5-5.bin.99999999.tmp")];
+  const mine = path.join(dir, `index.json.${process.pid}.tmp`);
+  for (const f of [...theirs, mine]) fs.writeFileSync(f, "half");
+  assert.equal((await scschema.load({ exe, cacheDir: dir })).fromCache, false);
+  for (const f of theirs) assert.ok(fs.existsSync(f), `${path.basename(f)} is still there`);
+  assert.ok(!fs.existsSync(mine), "this process's own leftover goes");
+  const old = new Date(Date.now() - 120000);
+  for (const f of theirs) fs.utimesSync(f, old, old);
+  fs.unlinkSync(path.join(dir, "index.json")); // so that the next load writes the index again
+  await scschema.load({ exe, cacheDir: dir });
+  for (const f of theirs) assert.ok(!fs.existsSync(f), `${path.basename(f)} is gone`);
+});
+
 test("load: without a cache folder nothing is written", async () => {
   const defs = fake.defs({ seed: 14 });
   const exe = write(fake.exe({ put: [[30000, defs.types], [120000, defs.api]] }));

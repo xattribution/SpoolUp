@@ -27,6 +27,8 @@ const WINDOW = 4 << 20;       // the exe is read this much at a time ...
 const OVERLAP = 1 << 20;      // ... plus this, far more than a definition file takes (11 KB)
 const LIMIT_MS = 20000;       // the whole scan: projects report under half a second
 const KEEP = 4;               // cached builds: LIVE, PTU and the one before each
+const INDEX_READ = 32;        // entries of index.json that are looked at
+const TMP_OLD_MS = 60000;     // another server's half-written file is a leftover after this long
 const DEEP = 32;              // messages inside messages, before one counts as broken
 const WORD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const CACHE_FILE = /^schema-\d+-\d+\.bin$/;
@@ -593,7 +595,8 @@ function diff(before, after) {
 async function readIndex(dir) {
   try {
     const index = JSON.parse(await fs.promises.readFile(path.join(dir, "index.json"), "utf8"));
-    const entries = Array.isArray(index.entries) ? index.entries : [];
+    // SpoolUp writes KEEP entries. A file with far more isn't its own, and isn't read on.
+    const entries = Array.isArray(index.entries) ? index.entries.slice(0, INDEX_READ) : [];
     return entries.filter((e) => e && typeof e.file === "string" && CACHE_FILE.test(e.file) && typeof e.id === "string");
   } catch {
     return [];
@@ -614,10 +617,17 @@ async function writeIndex(dir, entries) {
     notes: "Star Citizen's data definitions as SpoolUp read them from StarCitizen.exe on this PC. Safe to delete: they are read again.",
     entries: kept,
   }, null, 2) + "\n");
-  // Files no entry names: builds that dropped off the list, and leftovers.
+  // Files no entry names: builds that dropped off the list, and leftovers. A half-written
+  // file of another server sharing this folder (a dry run beside the app) is about to be
+  // renamed: it is a leftover only once it is old.
   const names = new Set(kept.map((e) => e.file));
   for (const name of await fs.promises.readdir(dir)) {
-    if ((CACHE_FILE.test(name) && !names.has(name)) || /^(schema-\d+-\d+\.bin|index\.json)\.\d+\.tmp$/.test(name)) {
+    const tmp = /^(?:schema-\d+-\d+\.bin|index\.json)\.(\d+)\.tmp$/.exec(name);
+    if (tmp && Number(tmp[1]) !== process.pid) {
+      const st = await fs.promises.stat(path.join(dir, name)).catch(() => null);
+      if (!st || Date.now() - st.mtimeMs < TMP_OLD_MS) continue;
+    }
+    if (tmp || (CACHE_FILE.test(name) && !names.has(name))) {
       await fs.promises.unlink(path.join(dir, name)).catch(() => {});
     }
   }
@@ -669,7 +679,7 @@ async function load({ exe, cacheDir = "", log = () => {}, limitMs, worker, windo
   const file = `schema-${at.size}-${at.mtimeMs}.bin`;
   let entries = cacheDir ? await readIndex(cacheDir) : [];
   // When each build was last used decides which four are kept, so two uses never tie.
-  const now = Math.max(Date.now(), ...entries.map((e) => (Number(e.used) || 0) + 1));
+  const now = entries.reduce((t, e) => Math.max(t, (Number(e.used) || 0) + 1), Date.now());
 
   const hit = entries.find((e) => e.file === file);
   if (hit) {
