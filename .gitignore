@@ -26,3 +26,7 @@ _site/
 CLAUDE.md
 .claude/
 promo/
+
+# Game link research notes kept outside this repository (DESIGN.md says why).
+docs/research/gamelink/protocol.md
+docs/research/gamelink/community.md

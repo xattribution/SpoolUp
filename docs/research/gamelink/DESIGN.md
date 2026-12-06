@@ -2,8 +2,10 @@
 
 How SpoolUp reads live state from Star Citizen and, later, sends actions to it, made
 concrete against the code as it is in 2.2.1. Written 6 Dec 2026 for the people who build
-it. The facts about the game's service are in [protocol.md](protocol.md), the field and its
-risks in [community.md](community.md); this page doesn't repeat them.
+it. The facts about the game's service are in `protocol.md`, the field and its risks in
+`community.md`; this page doesn't repeat them. Those two are research notes kept outside
+this repository (the first lists the game's message definitions in full, which SpoolUp
+doesn't ship), so references to them below name a section, not a link.
 
 Tablet deck only. No Stream Deck work, and the deck's looks change as little as possible:
 a redesign is coming separately, so this page fixes data and behavior and leaves drawing
