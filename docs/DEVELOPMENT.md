@@ -139,6 +139,22 @@ as an action. With `SPOOLUP_SC_FIXTURES=<folder>` set,
 `tools/test-gamestate.js` also reads real recorded frames from that folder.
 Nothing here has been run against the game itself yet.
 
+`tools/fake-sc.js` is such a made-up game: it streams frames from a small world
+a test moves (menus, on foot, in a seat, gear, quantum travel, shields hit),
+lists actions and answers them as told. Run by hand it plays a loop of scenes
+and prints the dry-run command to point at it, for a deck or the showcase to
+look at:
+
+```
+node tools/fake-sc.js                 a made-up game on 127.0.0.1:29420 (--port, --build A|B|C, --hz, --seed)
+node --test tools/test-gamelink.js    a dry run against it, as a tablet: lamps, readouts, one press per tap, lost answers, holds, the game leaving and coming back; a minute and a half, Node 22
+```
+
+With `SPOOLUP_SC_FIXTURES` set, `tools/test-gamelink.js` runs again with real
+definitions from that folder. With `SPOOLUP_OLD_TREE=<folder>` set to a checkout
+of an earlier SpoolUp, it makes the same presses there and holds the keys and
+lamps against this one's with no service to connect to.
+
 #### Game actions
 
 With `"gameActions": "auto"` or `"api"`, a press may go to the game as a game

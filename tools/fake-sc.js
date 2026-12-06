@@ -44,7 +44,9 @@ const TABLE = path.join(__dirname, "..", "data", "sc-api-actions.json");
 const PRIVATE = {
   wallet: 987654321,
   player: "ExamplePilot",
-  ids: ["100000000001", "100000000002", "100000000003", "100000000004"],
+  // Twelve digits, as the game ends a ship's, a seat's and a gun's name. Not rows of ones
+  // and zeros: the app window's QR code is sent as those.
+  ids: ["734926581273", "734926581274", "529673418862", "529673418863"],
   place: "Made Up Landing Zone",
   contract: "Made Up Delivery",
   shard: "made_up_shard_77",
@@ -571,7 +573,7 @@ function create({ generation = "C", seed = 1, files = null, listed = null, hz = 
       if (s.destroyed || s.closed) { resolve(); return; }
       // Like the game's gRPC library, the answer's headers go out with the first frame:
       // in the menus a client hears nothing at all.
-      if (!s.headersSent) s.respond(GRPC);
+      if (!s.headersSent) s.respond(GRPC, { waitForTrailers: true });
       if (!cut) { s.write(bytes); resolve(); return; }
       s.write(bytes.subarray(0, cut));
       setImmediate(() => { if (!s.destroyed && !s.closed) s.write(bytes.subarray(cut)); resolve(); });
@@ -613,13 +615,20 @@ function create({ generation = "C", seed = 1, files = null, listed = null, hz = 
   //                               request arrived; { headers: true } sends the answer's
   //                               headers first, so the reset lands in the middle
   //   { grpc: 12 }                a gRPC status and no message
-  //   { goaway: true }            the game says it read nothing from this request on
+  //   { goaway: true }            the game says it read nothing from this request on, as
+  //                               a server does that shuts down, and then hangs up
   //   { hangUp: true }            the connection closes once the request is in
   function answerWith(stream, how, makeBody) {
     if (how.hang) return;
     if (how.refuse) { stream.close(http2.constants.NGHTTP2_REFUSED_STREAM); return; }
     if (how.hangUp) { stream.session.destroy(); return; }
-    if (how.goaway) { stream.session.goaway(0, Math.max(0, stream.id - 2)); stream.close(http2.constants.NGHTTP2_REFUSED_STREAM); return; }
+    if (how.goaway) {
+      const session = stream.session;
+      session.goaway(0, Math.max(0, stream.id - 2));
+      stream.close(http2.constants.NGHTTP2_REFUSED_STREAM);
+      after(150, () => session.destroy());
+      return;
+    }
     if (how.reset !== undefined) {
       if (how.headers) stream.respond(GRPC);
       stream.close(how.reset);
@@ -696,6 +705,8 @@ function create({ generation = "C", seed = 1, files = null, listed = null, hz = 
       if (callPath === methods.TelemetryStream.path) {
         if (req.body.length) game.complaints.push("TelemetryStream: a request that isn't empty");
         stream.line = Promise.resolve();
+        stream.endStatus = 0;
+        stream.on("wantTrailers", () => stream.sendTrailers({ "grpc-status": String(stream.endStatus) }));
         streams.add(stream);
         stream.on("close", () => streams.delete(stream));
         log("a client reads the stream");
@@ -744,9 +755,17 @@ function create({ generation = "C", seed = 1, files = null, listed = null, hz = 
   });
   // The connections drop while the game keeps listening.
   game.hangUp = () => { for (const s of sessions) s.destroy(); };
-  // The stream ends the clean way, with a status.
+  // The game ends the stream itself, with a gRPC status, and keeps the connection.
   game.endStreams = (status = 0) => {
-    for (const s of [...streams]) { streams.delete(s); s.line.then(() => { if (!s.destroyed) { if (!s.headersSent) s.respond(GRPC, { waitForTrailers: true }); s.once("wantTrailers", () => s.sendTrailers({ "grpc-status": String(status) })); s.end(); } }); }
+    for (const s of [...streams]) {
+      streams.delete(s);
+      s.line.then(() => {
+        if (s.destroyed || s.closed) return;
+        s.endStatus = status;
+        if (!s.headersSent) s.respond(GRPC, { waitForTrailers: true });
+        s.end();
+      });
+    }
   };
   // A patch: other definitions, as a new exe would hold them. Stop the game first.
   game.patch = (given) => { use(given.files ? given : defs({ generation: given.generation || game.generation, seed: given.seed })); };

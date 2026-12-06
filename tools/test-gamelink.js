@@ -7,7 +7,7 @@
 //
 //   node --test tools/test-gamelink.js
 //
-// Node 22 alone, any system; it takes about two minutes. It copies what the server needs
+// Node 22 alone, any system; it takes about a minute and a half. It copies what the server needs
 // into a temporary folder, so your config.json is left alone. The made-up game's
 // definitions are its own, with shuffled numbers, hidden in a fake exe. A dry run always
 // counts as focused, so "no action while the game isn't in front" can't be shown here;
@@ -15,7 +15,9 @@
 //
 // With SPOOLUP_SC_FIXTURES=<folder> set (docs/research/gamelink/protocol.md, section 12),
 // the same checks also run against real definitions from that folder, which stay out of
-// the repository. SPOOLUP_TEST_LOG=<file> keeps what the servers printed.
+// the repository. With SPOOLUP_OLD_TREE=<folder> set to a checkout of an earlier SpoolUp
+// (2.2.1, say), the round of presses is also made there and held against this one.
+// SPOOLUP_TEST_LOG=<file> keeps what the servers printed.
 "use strict";
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -24,11 +26,13 @@ const os = require("os");
 const path = require("path");
 const net = require("net");
 const http2 = require("http2");
+const vm = require("vm");
 const { spawn } = require("child_process");
 const fakeSc = require("./fake-sc");
 
 const ROOT = path.join(__dirname, "..");
 const FIX = process.env.SPOOLUP_SC_FIXTURES ? path.resolve(process.env.SPOOLUP_SC_FIXTURES) : "";
+const OLD = process.env.SPOOLUP_OLD_TREE ? path.resolve(process.env.SPOOLUP_OLD_TREE) : "";
 const TOKEN = "1a2b3c4d";
 const MODULES = ["grpcwire.js", "scschema.js", "sclocal.js", "gamestate.js", "gamelink.js"];
 const { PRIVATE } = fakeSc;
@@ -52,21 +56,24 @@ const freePort = () => new Promise((resolve) => {
 
 // ---------- the dry-run server and a tablet ----------
 
-let dir = "";
+const folders = new Map(); // a SpoolUp tree -> its copy in a temporary folder
 const logs = [];
-function workFolder() {
-  if (dir) return dir;
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-gamelink-"));
-  for (const f of ["server.js", "qr.js", "gamelog.js", "discovery.js", ...MODULES, "package.json"]) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
-  for (const d of ["public", "layouts", "keybinds", "data"]) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
+function workFolder(root = ROOT) {
+  if (folders.has(root)) return folders.get(root);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-gamelink-"));
+  folders.set(root, dir);
+  // An earlier SpoolUp has fewer files.
+  for (const f of ["server.js", "qr.js", "gamelog.js", "discovery.js", ...MODULES, "package.json"]) if (fs.existsSync(path.join(root, f))) fs.copyFileSync(path.join(root, f), path.join(dir, f));
+  for (const d of ["public", "layouts", "keybinds", "data"]) if (fs.existsSync(path.join(root, d))) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
   return dir;
 }
 
-// startServer({ game, mode, live, flags, config }): a dry run with the app window's lines
-// on. flags false leaves out --game-link-port and --game-exe, as a player's dry run would.
-async function startServer({ game = null, gamePort = 0, exe = "", mode = "keys", live = true, flags = true, config = {} } = {}) {
+// startServer({ game, mode, live, flags, config, root }): a dry run with the app window's
+// lines on. flags false leaves out --game-link-port and --game-exe, as a player's dry run
+// would. root: another SpoolUp tree to run instead of this one.
+async function startServer({ game = null, gamePort = 0, exe = "", mode = "keys", live = true, flags = true, config = {}, root = ROOT } = {}) {
   const port = await freePort();
-  const folder = workFolder();
+  const folder = workFolder(root);
   fs.writeFileSync(path.join(folder, "config.json"), JSON.stringify({
     port, token: TOKEN, layout: "layouts/hud.json", phoneLayout: "layouts/hud-phone.json", actionmaps: [], gameFolders: [], tapMs: 60,
     onlyWhenGameFocused: false, voice: false, voiceLanguage: "en-US", voiceConfidence: 0.6, links: [], gameLog: false, discovery: false,
@@ -167,13 +174,16 @@ function everyKeyCameUp(srv) {
 // Nothing the frames carried about the player is in anything a tablet, a Stream Deck or
 // the app window was sent, nor in what the server printed.
 function nothingPrivate(srv, clients) {
-  const sent = [...srv.lines, ...clients.flatMap((c) => c.heard.map((m) => JSON.stringify(m)))].join("\n");
-  for (const secret of SECRETS) assert.ok(!sent.includes(secret), `"${secret}" left the server`);
+  const sent = [...srv.lines, ...clients.flatMap((c) => c.heard.map((m) => JSON.stringify(m)))];
+  for (const secret of SECRETS) {
+    const where = sent.find((line) => line.includes(secret));
+    assert.equal(where, undefined, `"${secret}" left the server`);
+  }
 }
 
 after(() => {
   if (process.env.SPOOLUP_TEST_LOG) fs.writeFileSync(process.env.SPOOLUP_TEST_LOG, logs.join("\n") + "\n");
-  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of folders.values()) fs.rmSync(dir, { recursive: true, force: true });
 });
 
 // ---------- what needs no server ----------
@@ -372,6 +382,25 @@ function liveState(title, makeGame) {
       game.world.decoys = 20;
     });
 
+    test("the game ends the stream and stays: the link connects again", async () => {
+      const connections = game.connections;
+      game.endStreams(0);
+      await until("the link to notice", () => srv.link.state === "connecting");
+      await until("the lamp to fall back", () => deck.lamp("gear") === "on/press");
+      await srv.live();
+      await until("the game's word", () => deck.lamp("gear") === "on/game");
+      assert.equal(game.connections, connections + 1);
+    });
+
+    test("the game turns the stream down: the link says so, and tries again when a setting is changed", async () => {
+      game.endStreams(7);
+      await until("the link to say so", () => srv.link.state === "refused");
+      await until("the tablet to hear it", () => deck.tele.link === "refused" && deck.lamp("gear") === "on/press");
+      srv.set("liveState", "on");
+      await srv.live();
+      await until("the game's word", () => deck.lamp("gear") === "on/game" && deck.tele.seat === "pilot");
+    });
+
     test("live state off: the lamps are SpoolUp's again; back on, the game's", async () => {
       srv.set("liveState", "off");
       await until("the lamp to fall back", () => deck.lamp("gear") === "on/press");
@@ -399,6 +428,17 @@ function liveState(title, makeGame) {
         setTimeout(() => { ws.close(); resolve(got); }, 1500);
       });
       assert.deepEqual(heard, []);
+    });
+
+    test("the deck's own copy of the readouts (public/tele.js) ends where the messages do", () => {
+      const page = { window: {}, console };
+      vm.runInNewContext(fs.readFileSync(path.join(ROOT, "public", "tele.js"), "utf8"), page);
+      const seen = new Set();
+      for (const msg of deck.teles) { page.window.DeckTele.feed(msg); for (const k of Object.keys(msg.v)) seen.add(k); }
+      assert.ok(seen.size > 20, "the tablet heard readouts");
+      for (const key of seen) assert.deepEqual(page.window.DeckTele.get(key), deck.tele[key], key);
+      assert.equal(page.window.DeckTele.link(), "live");
+      assert.equal(page.window.DeckTele.get("seat"), "pilot");
     });
 
     test("at the end: nothing private left the server, and the game was only read", () => {
@@ -550,6 +590,18 @@ function actions(title, makeGame, real = false) {
       assert.equal(got.downs, 1);
       assert.equal(got.ups, 1);
       assert.deepEqual(got.heard.filter((msg) => msg.t === "noanswer" || msg.t === "refused"), []);
+    });
+
+    test("the game says it stopped reading before the request: one key press, and the link comes back", async () => {
+      const lists = game.lists;
+      game.answers.set("v_lights", { goaway: true });
+      const got = await tapLights();
+      game.answers.clear();
+      assert.equal(got.calls.length, 1);
+      assert.equal(got.downs, 1);
+      assert.equal(got.ups, 1);
+      assert.deepEqual(got.heard.filter((msg) => msg.t === "noanswer" || msg.t === "refused"), []);
+      await relisted(lists);
     });
 
     test("a hold that began as an action ends as one: one request with the time held, no key", async () => {
@@ -724,6 +776,17 @@ describe("without the game's service everything is as it was", { skip: noSocket 
       } finally { deck.close(); await srv.stop(); }
     });
   }
+
+  // The fields the game link added to what a tablet hears; an earlier SpoolUp has neither.
+  const asBefore = (steps) => steps.map((s) => ({ ...s, heard: s.heard.map(({ src, stateSrc, ...rest }) => rest) }));
+  test("an earlier SpoolUp, press for press (SPOOLUP_OLD_TREE)", { skip: !OLD && "SPOOLUP_OLD_TREE isn't set" }, async () => {
+    const srv = await startServer({ root: OLD, flags: false });
+    const deck = await tablet(srv);
+    try {
+      assert.deepEqual(asBefore(await round(srv, deck)), asBefore(wanted));
+      assert.deepEqual(deck.teles, []);
+    } finally { deck.close(); await srv.stop(); }
+  });
 
   test("something else on the port (not gRPC): the same again, and the exe is never opened", async () => {
     const other = net.createServer((socket) => { socket.on("error", () => {}); socket.end("HTTP/1.1 400 Bad Request\r\n\r\n"); });
