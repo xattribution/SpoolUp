@@ -79,15 +79,20 @@
   // The strip goes in the top bar's free space: right after the connection status, up to
   // the next button. Items that don't fit are left out, the last of ITEMS first, and with
   // no room at all (a phone) the strip stays away. It never lies over a button.
+  const statusBox = () => [...document.querySelectorAll(".hud-status, #status")].find((el) => el.getClientRects().length);
+  // Where the status text ends.
+  function statusEnd(anchor) {
+    const ends = [...anchor.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width).map((r) => r.right);
+    return ends.length ? Math.max(...ends) : anchor.getBoundingClientRect().right;
+  }
   function place() {
     placedAt = Date.now();
     if (!strip) return;
-    const anchor = [...document.querySelectorAll(".hud-status, #status")].find((el) => el.getClientRects().length);
+    const anchor = statusBox();
     for (const item of strip.children) item.hidden = false;
     if (!anchor) { strip.classList.add("nofit"); return; }
     const a = anchor.getBoundingClientRect();
-    const ends = [...anchor.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width).map((r) => r.right);
-    const left = Math.round((ends.length ? Math.max(...ends) : a.right) + 14);
+    const left = Math.round(statusEnd(anchor) + 14);
     const height = strip.offsetHeight;
     const top = Math.round(a.top + a.height / 2 - height / 2);
     let right = window.innerWidth - 8;
@@ -106,6 +111,16 @@
     }
     strip.classList.toggle("nofit", !fit);
   }
+  // The status text grows and shrinks ("Connected", then "Connected · 12 ms") while the
+  // readings may stand still, so the strip also moves when the text reaches it or has
+  // left a wide gap. A digit more or less in between moves nothing.
+  function follow() {
+    if (!strip || !strip.classList.contains("show")) return;
+    const anchor = statusBox();
+    if (!anchor) { place(); return; }
+    const gap = (parseFloat(strip.style.left) || 0) - statusEnd(anchor);
+    if (gap < 8 || gap > 40) place();
+  }
 
   function drawStrip() {
     if (!hasPage || !document.body) return;
@@ -118,6 +133,7 @@
       strip.setAttribute("aria-label", tr("Readouts from the game"));
       document.body.appendChild(strip);
       window.addEventListener("resize", () => { if (strip.classList.contains("show")) place(); });
+      setInterval(follow, PLACE_MS);
     }
     strip.classList.toggle("show", shown.length > 0);
     const have = [...strip.children].map((el) => el.dataset.key).join(" ");
@@ -176,7 +192,7 @@
     "waiting": "Connected to Star Citizen. Waiting for you to spawn.",
     "connecting": "Looking for Star Citizen's live state…",
     "no-game": "Star Citizen isn't running. Lit buttons follow your taps.",
-    "not-enabled": "Star Citizen isn't sending live state. It is turned on on the PC: SpoolUp's README says how, under Live state.",
+    "not-enabled": "Star Citizen isn't sending live state. Turn it on on the PC: click \"Set up Star Citizen...\" in the SpoolUp window.",
     "no-service": "This build of Star Citizen doesn't offer live state right now. Lit buttons follow your taps.",
     "off": "Live state is turned off on the PC. Lit buttons follow your taps.",
   };
