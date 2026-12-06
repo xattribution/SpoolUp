@@ -44,7 +44,7 @@ test("port must be a whole number in range, and there is no way to name a host",
   assert.ok(!/listen\(|createServer\(/.test(src));
   assert.ok(!/\bhost\b|hostname|authority|localhost/i.test(src.replace(/^\s*\/\/.*$/gm, "")), "no host option in code");
   assert.equal((src.match(/http2\.connect\(/g) || []).length, 1);
-  assert.ok(src.includes("http2.connect(`http://${GAME}:${port}`)"));
+  assert.ok(src.includes("http2.connect(`http://${GAME}:${port}`, "));
 });
 
 test("status 0 and one message: yes; the request is sent once with the right headers", async () => {
@@ -390,6 +390,73 @@ test("stream: too long a message ends the call; the peer going away ends it; clo
   await new Promise((r) => setTimeout(r, 50));
   assert.ok(closedWhy);
   await g.stop();
+});
+
+test("a peer that pushes a stream and then ends the connection with an error: nothing is thrown, and the connection closes once", async () => {
+  // No gRPC server pushes. One that does, and then sends a GOAWAY with an error code,
+  // leaves the pushed stream with an error nobody listens for: the whole server ended.
+  const thrown = [];
+  const onThrown = (err) => thrown.push(err);
+  process.on("uncaughtException", onThrown);
+  const f = await fake((s) => {
+    s.respond(GRPC, { waitForTrailers: true });
+    s.on("error", () => {});
+    s.write(frame(Buffer.from([1])));
+    if (!s.pushAllowed) { s.session.goaway(2); return; }
+    s.pushStream({ ":path": "/pushed" }, (err, pushed) => {
+      if (!err) { pushed.on("error", () => {}); pushed.respond({ ":status": 200 }); pushed.write("x"); }
+      setTimeout(() => s.session.goaway(2), 30);
+    });
+  });
+  const link = sclocal.open({ port: f.port });
+  try {
+    let closes = 0; let ended = null;
+    link.onClose(() => closes++);
+    link.stream("/a.B/Stream", Buffer.alloc(0), { onEnd: (e) => { ended = e; } });
+    await new Promise((r) => setTimeout(r, 600));
+    assert.deepEqual(thrown.map((e) => e.code || e.message), [], "no error went unheard");
+    assert.equal(closes, 1);
+    assert.ok(ended && ended.grpc === null);
+  } finally { process.removeListener("uncaughtException", onThrown); link.close(); await f.stop(); }
+});
+
+test("a peer that pushes before it has read this side's settings is refused stream by stream", async () => {
+  // Written by hand: SETTINGS, then for the request a PUSH_PROMISE (stream 2), although
+  // this side said it takes none. The pushed stream is refused and the call goes on.
+  const h2frame = (type, flags, id, payload = Buffer.alloc(0)) => { const h = Buffer.alloc(9); h.writeUIntBE(payload.length, 0, 3); h[3] = type; h[4] = flags; h.writeUInt32BE(id, 5); return Buffer.concat([h, payload]); };
+  const thrown = [];
+  const onThrown = (err) => thrown.push(err);
+  process.on("uncaughtException", onThrown);
+  let pushOff = null;
+  const raw = net.createServer((sock) => {
+    sock.on("error", () => {});
+    sock.write(h2frame(4, 0, 0));
+    let buf = Buffer.alloc(0); let preface = true;
+    sock.on("data", (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (preface) { if (buf.length < 24) return; buf = buf.subarray(24); preface = false; }
+      while (buf.length >= 9) {
+        const len = buf.readUIntBE(0, 3); if (buf.length < 9 + len) return;
+        const type = buf[3]; const flags = buf[4]; const id = buf.readUInt32BE(5); const payload = buf.subarray(9, 9 + len);
+        buf = buf.subarray(9 + len);
+        if (type === 4 && !(flags & 1)) {
+          for (let i = 0; i + 6 <= payload.length; i += 6) if (payload.readUInt16BE(i) === 2) pushOff = payload.readUInt32BE(i + 2) === 0;
+          sock.write(h2frame(4, 1, 0));
+        }
+        // HPACK: ":method GET", ":scheme http", ":path /" from the static table.
+        if (type === 1) { const promise = Buffer.concat([Buffer.from([0, 0, 0, 2]), Buffer.from([0x82, 0x86, 0x84])]); sock.write(h2frame(5, 4, id, promise)); }
+      }
+    });
+  });
+  await new Promise((r) => raw.listen(0, "127.0.0.1", r));
+  const link = sclocal.open({ port: raw.address().port });
+  try {
+    await link.ready;
+    link.stream("/a.B/Stream", Buffer.alloc(0), {});
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(pushOff, true, "the connection says it takes no pushed streams");
+    assert.deepEqual(thrown.map((e) => e.code || e.message), []);
+  } finally { process.removeListener("uncaughtException", onThrown); link.close(); await new Promise((r) => { raw.close(r); setTimeout(r, 300); }); }
 });
 
 test("bad paths and bodies are never sent", async () => {

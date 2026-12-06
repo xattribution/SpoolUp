@@ -92,7 +92,14 @@ const isGrpc = (headers) => headers[":status"] === 200 && String(headers["conten
 //   onClose(fn)      fn({ why }) once, when the connection is gone for any reason
 function open({ port, log = () => {} } = {}) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError("sclocal: the port must be a whole number from 1024 to 65535");
-  const session = http2.connect(`http://${GAME}:${port}`);
+  // No gRPC server pushes a stream, and nothing here wants one. A peer that pushes anyway
+  // (before it has read the setting, or in spite of it) has each one refused, and its
+  // error heard: an error on a stream nobody listens to would end the whole server.
+  const session = http2.connect(`http://${GAME}:${port}`, { settings: { enablePush: false } });
+  session.on("stream", (pushed) => {
+    pushed.on("error", () => {});
+    pushed.close(NGHTTP2_REFUSED_STREAM);
+  });
   const calls = new Map();      // every open call's request -> its stop(why)
   const closers = [];
   let unaries = 0;
