@@ -392,11 +392,13 @@ static class Lang
         { "This build asks for something SpoolUp doesn't know yet.", new[] { "Esta versión pide algo que SpoolUp aún no conoce.", "Cette version demande quelque chose que SpoolUp ne connaît pas encore.", "Diese Version verlangt etwas, das SpoolUp noch nicht kennt." } },
         { "Star Citizen refused the connection.", new[] { "Star Citizen rechazó la conexión.", "Star Citizen a refusé la connexion.", "Star Citizen hat die Verbindung abgelehnt." } },
         { "Waiting for you to spawn.", new[] { "Esperando a que aparezcas.", "En attente de votre apparition.", "Warte, bis du im Spiel erscheinst." } },
-        { "{0}: {1} updates a second. Nothing leaves this PC except to your paired decks.", new[] { "{0}: {1} actualizaciones por segundo. Nada sale de este PC salvo hacia tus decks emparejados.", "{0} : {1} mises à jour par seconde. Rien ne quitte ce PC, sauf vers vos decks appairés.", "{0}: {1} Updates pro Sekunde. Nichts verlässt diesen PC, außer an deine gekoppelten Decks." } },
-        { "Nothing leaves this PC except to your paired decks.", new[] { "Nada sale de este PC salvo hacia tus decks emparejados.", "Rien ne quitte ce PC, sauf vers vos decks appairés.", "Nichts verlässt diesen PC, außer an deine gekoppelten Decks." } },
+        { "{1} updates a second from {0}, shown on your paired decks.", new[] { "{1} actualizaciones por segundo desde {0}, que se muestran en tus decks emparejados.", "{1} mises à jour par seconde depuis {0}, affichées sur vos decks appairés.", "{1} Updates pro Sekunde von {0}, zu sehen auf deinen gekoppelten Decks." } },
+        { "Shown on your paired decks.", new[] { "Se muestra en tus decks emparejados.", "Affiché sur vos decks appairés.", "Zu sehen auf deinen gekoppelten Decks." } },
         { "OPEN TO YOUR NETWORK", new[] { "ABIERTO A TU RED", "OUVERT À VOTRE RÉSEAU", "FÜR DEIN NETZWERK OFFEN" } },
-        { "SpoolUp didn't set that. Remove grpc.client.server.external from user.cfg.", new[] { "No lo hizo SpoolUp. Quita grpc.client.server.external de user.cfg.", "SpoolUp n'y est pour rien. Retirez grpc.client.server.external de user.cfg.", "Das war nicht SpoolUp. Entferne grpc.client.server.external aus der user.cfg." } },
-        { "{0}: {1} updates a second.", new[] { "{0}: {1} actualizaciones por segundo.", "{0} : {1} mises à jour par seconde.", "{0}: {1} Updates pro Sekunde." } },
+        { "Remove grpc.client.server.external from user.cfg, then start the game again.", new[] { "Quita grpc.client.server.external de user.cfg y vuelve a iniciar el juego.", "Retirez grpc.client.server.external de user.cfg, puis relancez le jeu.", "Entferne grpc.client.server.external aus der user.cfg und starte das Spiel neu." } },
+        { "Remove the Windows variable {0}, then start the game again.", new[] { "Quita la variable de Windows {0} y vuelve a iniciar el juego.", "Retirez la variable Windows {0}, puis relancez le jeu.", "Entferne die Windows-Variable {0} und starte das Spiel neu." } },
+        { "CONNECTED FOR ACTIONS", new[] { "CONECTADO PARA ACCIONES", "CONNECTÉ POUR LES ACTIONS", "FÜR AKTIONEN VERBUNDEN" } },
+        { "{1} updates a second from {0}.", new[] { "{1} actualizaciones por segundo desde {0}.", "{1} mises à jour par seconde depuis {0}.", "{1} Updates pro Sekunde von {0}." } },
         { "The actions setting and Star Citizen's file disagree. Click \"Set up Star Citizen...\".", new[] { "El ajuste de acciones y el archivo de Star Citizen no coinciden. Pulsa \"Configurar Star Citizen...\".", "Le réglage des actions et le fichier de Star Citizen diffèrent. Cliquez sur \"Configurer Star Citizen...\".", "Aktionen-Einstellung und Datei von Star Citizen passen nicht zusammen. Klicke auf \"Star Citizen einrichten...\"." } },
         { "The game lists no actions right now, so every button presses keys.", new[] { "El juego no lista acciones por ahora, así que todos los botones pulsan teclas.", "Le jeu ne liste aucune action pour l'instant, donc chaque bouton presse des touches.", "Das Spiel nennt derzeit keine Aktionen, also werden für jede Deck-Taste Tasten gedrückt." } },
         { "ACTIONS: KEYS", new[] { "ACCIONES: TECLAS", "ACTIONS : TOUCHES", "AKTIONEN: TASTENDRÜCKE" } },
@@ -436,7 +438,7 @@ static class Lang
         { "{0}: user.cfg is a link to a file used elsewhere, so it wasn't changed.", new[] { "{0}: user.cfg es un enlace a un archivo que se usa en otro sitio, así que no se cambió.", "{0} : user.cfg est un lien vers un fichier utilisé ailleurs, il n'a donc pas été modifié.", "{0}: Die user.cfg ist eine Verknüpfung zu einer Datei, die auch anderswo genutzt wird, und wurde daher nicht geändert." } },
         { "{0}: user.cfg couldn't be written.", new[] { "{0}: no se pudo escribir user.cfg.", "{0} : impossible d'écrire user.cfg.", "{0}: Die user.cfg konnte nicht geschrieben werden." } },
         { "Nothing ticked. Tick the copies of the game to turn live state on for.", new[] { "No hay nada marcado. Marca las copias del juego en las que activar el estado en directo.", "Rien n'est coché. Cochez les copies du jeu pour lesquelles activer l'état en direct.", "Nichts angehakt. Hake die Kopien des Spiels an, für die der Live-Status eingeschaltet werden soll." } },
-        { "Windows has {0} set, which offers Star Citizen's service to your whole network. SpoolUp didn't set that, and won't turn live state on while it is there. Remove that variable in Windows (Edit environment variables for your account), then try again.", new[] { "Windows tiene definida {0}, que ofrece el servicio de Star Citizen a toda tu red. SpoolUp no la definió y no activará el estado en directo mientras esté ahí. Quita esa variable en Windows (Editar las variables de entorno de esta cuenta) y vuelve a intentarlo.", "Windows a la variable {0} définie, ce qui propose le service de Star Citizen à tout votre réseau. Ce n'est pas SpoolUp qui l'a définie, et il n'activera pas l'état en direct tant qu'elle est là. Retirez cette variable dans Windows (Modifier les variables d'environnement de votre compte), puis réessayez.", "In Windows ist {0} gesetzt, was den Dienst von Star Citizen deinem ganzen Netzwerk anbietet. SpoolUp hat das nicht gesetzt und schaltet den Live-Status nicht ein, solange es so ist. Entferne diese Variable in Windows (Umgebungsvariablen für dieses Konto bearbeiten) und versuche es erneut." } },
+        { "The Windows variable {0} is set, which offers Star Citizen's service to your whole network. Turn on waits until it is removed. Remove it in Windows (Edit environment variables for your account), then click Turn on again.", new[] { "La variable de Windows {0} está definida, lo que ofrece el servicio de Star Citizen a toda tu red. Activar espera hasta que se quite. Quítala en Windows (Editar las variables de entorno de esta cuenta) y pulsa Activar otra vez.", "La variable Windows {0} est définie, ce qui ouvre le service de Star Citizen à tout votre réseau. Activer attend qu'elle soit retirée. Retirez-la dans Windows (Modifier les variables d'environnement de votre compte), puis cliquez de nouveau sur Activer.", "Die Windows-Variable {0} ist gesetzt und bietet den Dienst von Star Citizen deinem ganzen Netzwerk an. Einschalten wartet, bis sie entfernt ist. Entferne sie in Windows (Umgebungsvariablen für dieses Konto bearbeiten) und klicke noch einmal auf Einschalten." } },
         { "The setup didn't run (exit code {0}). Nothing was changed.", new[] { "La configuración no se ejecutó (código de salida {0}). No se cambió nada.", "La configuration ne s'est pas exécutée (code de sortie {0}). Rien n'a été modifié.", "Die Einrichtung lief nicht (Exit-Code {0}). Nichts wurde geändert." } },
         { "{0}: your own actions line in user.cfg was left as it is.", new[] { "{0}: tu propia línea de acciones en user.cfg se dejó como está.", "{0} : votre propre ligne d'actions dans user.cfg a été laissée telle quelle.", "{0}: Deine eigene Aktionen-Zeile in der user.cfg blieb, wie sie ist." } },
         { "Couldn't set the Windows setting {0}: {1}", new[] { "No se pudo ajustar la opción de Windows {0}: {1}", "Impossible de régler le paramètre Windows {0} : {1}", "Die Windows-Einstellung {0} konnte nicht gesetzt werden: {1}" } },
@@ -1405,6 +1407,9 @@ class DeckWindow : Form
     // The server's last "gamelink" event: how its connection to Star Citizen's own local
     // service stands (gamelink.js). null until the server has said, and while it's stopped.
     Dictionary<string, object> gameLink;
+    // With the game open to the network: whether a Windows variable is what opens it (else
+    // a line in user.cfg). Looked up when the event arrives, not at each paint.
+    bool gameLinkOpenByVariable;
     readonly HudView.Item gameLinkSetup;
     // Wide enough for two lines of a note at the window's smallest size, in each language.
     const float GameLinkWidth = 320;
@@ -1738,8 +1743,8 @@ class DeckWindow : Form
             case "waiting": dot = Hud.Good; line = "CONNECTED, WAITING"; note = Lang.T("Waiting for you to spawn."); break;
             case "live":
                 dot = Hud.Good; line = "LIVE";
-                note = channel != "" && hz > 0 ? Lang.F("{0}: {1} updates a second. Nothing leaves this PC except to your paired decks.", channel, hz)
-                    : Lang.T("Nothing leaves this PC except to your paired decks.");
+                note = channel != "" && hz > 0 ? Lang.F("{1} updates a second from {0}, shown on your paired decks.", channel, hz)
+                    : Lang.T("Shown on your paired decks.");
                 break;
             default: line = serverReady ? "CONNECTING" : chip == "STOPPED" ? "OFFLINE" : "WAITING FOR THE SERVER"; break;
         }
@@ -1750,11 +1755,22 @@ class DeckWindow : Form
         // in for it, and the live note is cut to what fits beside it.
         string actions = Str(ev, "actions");
         bool actionsLine = mode != "keys";
+        // Live state switched off with buttons on game actions: the link stays for the
+        // actions, and the lit buttons follow taps. "LIVE" would say the opposite.
+        object liveSetting;
+        bool liveOff = ev.TryGetValue("liveState", out liveSetting) && liveSetting is bool && !(bool)liveSetting && (state == "live" || state == "waiting");
+        if (liveOff)
+        {
+            line = "CONNECTED FOR ACTIONS";
+            note = Lang.T("Live state is turned off.");
+        }
         if (Bool(ev, "external"))
         {
             dot = Hud.Warn;
             line = "OPEN TO YOUR NETWORK";
-            note = Lang.T("SpoolUp didn't set that. Remove grpc.client.server.external from user.cfg.");
+            // What opens it is named, so the step can be followed.
+            note = gameLinkOpenByVariable ? Lang.F("Remove the Windows variable {0}, then start the game again.", GameLinkWindow.ExternalVariable)
+                : Lang.T("Remove grpc.client.server.external from user.cfg, then start the game again.");
             actionsLine = false;
         }
         else if (Str(ev, "cfg") == "differs")
@@ -1767,7 +1783,7 @@ class DeckWindow : Form
             note = Lang.T("The game lists no actions right now, so every button presses keys.");
             actionsLine = false;
         }
-        else if (actionsLine && state == "live") note = channel != "" && hz > 0 ? Lang.F("{0}: {1} updates a second.", channel, hz) : "";
+        else if (actionsLine && state == "live" && !liveOff) note = channel != "" && hz > 0 ? Lang.F("{1} updates a second from {0}.", channel, hz) : "";
 
         Hud.Dot(g, dot, x + 4, r.Y + 41);
         Hud.Text(g, Lang.T(line), Hud.Label(12.5f), Hud.Ink, new RectangleF(x + 16, r.Y + 31, w - 16, 20));
@@ -1787,7 +1803,7 @@ class DeckWindow : Form
             top += 17;
         }
         // Whole lines only: a line cut in half reads worse than one left out.
-        var font = Hud.Body(12);
+        var font = Hud.Body(13);
         float lineHeight = font.GetHeight(g);
         int lines = (int)((bottom - top + 1) / lineHeight);
         if (note != "" && lines > 0) Hud.Wrapped(g, note, font, Hud.Ink, new RectangleF(x, top, w, lines * lineHeight + 1));
@@ -2251,6 +2267,7 @@ class DeckWindow : Form
                 break;
             case "gamelink":
                 gameLink = ev;
+                gameLinkOpenByVariable = Bool(ev, "external") && GameLinkWindow.OpenToNetwork();
                 break;
         }
         hud.Redraw();
@@ -3187,7 +3204,7 @@ class KeybindProfileWindow : HudDialog
 class GameLinkWindow : HudDialog
 {
     const string Variable = "GRPC_CLIENT_SERVER_ENABLED";
-    const string ExternalVariable = "GRPC_CLIENT_SERVER_EXTERNAL";
+    internal const string ExternalVariable = "GRPC_CLIENT_SERVER_EXTERNAL";
     const string AppKey = @"Software\Tablet Deck"; // the old name, like Lang's key
     const string NoteValue = "GameLinkVariable";   // "created", or "was:<the value it had>"
     static readonly string[] Modes = { "keys", "auto", "api" };
@@ -3439,8 +3456,8 @@ class GameLinkWindow : HudDialog
     }
 
     // Windows is set to offer the game's service to the whole network, for this account or
-    // for the PC. SpoolUp didn't do that, and doesn't turn live state on while it is so.
-    static bool OpenToNetwork()
+    // for the PC. Turn on waits while it is so, and the GAME LINK panel names it.
+    internal static bool OpenToNetwork()
     {
         foreach (var target in new[] { EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
         {
@@ -3530,7 +3547,7 @@ class GameLinkWindow : HudDialog
         }
         if (OpenToNetwork())
         {
-            ShowStatus(Lang.F("Windows has {0} set, which offers Star Citizen's service to your whole network. SpoolUp didn't set that, and won't turn live state on while it is there. Remove that variable in Windows (Edit environment variables for your account), then try again.", ExternalVariable), Hud.Warn);
+            ShowStatus(Lang.F("The Windows variable {0} is set, which offers Star Citizen's service to your whole network. Turn on waits until it is removed. Remove it in Windows (Edit environment variables for your account), then click Turn on again.", ExternalVariable), Hud.Warn);
             return;
         }
         string mode = Modes[Math.Max(0, buttonsUse.SelectedIndex)];

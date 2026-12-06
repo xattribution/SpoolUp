@@ -2320,7 +2320,10 @@ function gameStatus(status) {
   const dir = mode === "keys" ? "" : linkGame().dir;
   const cfg = dir && !/^(1|true)$/i.test(readUserCfg(dir)["server.game.telemetry.trigger.actions.enabled"] || "") ? "differs" : "ok";
   ui({ t: "gamelink", state: status.state, channel: status.channel, build: status.build, generation: status.generation, port: status.port,
-    hz: status.hz, mode, actions: status.actions, listed: status.listed, usable: status.usable, external: status.external, cfg });
+    hz: status.hz, mode, actions: status.actions, listed: status.listed, usable: status.usable, external: status.external, cfg,
+    // With buttons on game actions the link stays up while live state is switched off;
+    // the window then says so instead of LIVE.
+    liveState: config.liveState !== false });
   const now = teleLink();
   if (now === lastTeleLink) return;
   const up = (s) => s === "waiting" || s === "live";

@@ -404,6 +404,7 @@ function liveState(title, makeGame) {
     });
 
     test("live state off: the lamps are SpoolUp's again; back on, the game's", async () => {
+      assert.deepEqual([srv.link.mode, srv.link.actions, srv.link.liveState], ["keys", "off", true], "what the app window is told with buttons on keys");
       srv.set("liveState", "off");
       await until("the lamp to fall back", () => deck.lamp("gear") === "on/press");
       await until("the readouts to go", () => deck.tele.link === "off" && deck.tele.seat === undefined);
@@ -707,6 +708,20 @@ function actions(title, makeGame, real = false) {
         await game.start();
         await srv.actionsReady();
       }
+    });
+
+    // With buttons on game actions the link stays up for them when live state is switched
+    // off. The app window is told, so it doesn't show LIVE over buttons that follow taps.
+    test("live state off with buttons on game actions: still connected, the window is told, and the deck's lamps are its own", async () => {
+      assert.equal(srv.link.liveState, true);
+      srv.set("liveState", "off");
+      await until("the window to hear", () => srv.link.liveState === false);
+      await until("the deck to hear", () => deck.tele.link === "off" && deck.lamp("gear").endsWith("/press"));
+      assert.equal(srv.link.state, "live");
+      assert.equal(srv.link.actions, "ready");
+      srv.set("liveState", "on");
+      await until("the window to hear", () => srv.link.liveState === true);
+      await until("the game's word", () => deck.tele.link === "live" && deck.lamp("gear").endsWith("/game"));
     });
 
     test("at the end: every key came up, nothing private left the server, and every request was well formed", () => {

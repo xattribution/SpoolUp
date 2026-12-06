@@ -197,9 +197,11 @@ the Stream Deck plugin read them as before.
 - A Stream Deck client hears `{ t: "blocked", id }` where a tablet hears
   `refused` or `noanswer`.
 - The app window hears every change as one line:
-  `@ui {"t":"gamelink","state":"live","channel":"LIVE","build":"4.10.201.48085","generation":"A","port":2942,"hz":17,"mode":"keys","actions":"none","listed":0,"usable":0,"external":false,"cfg":"ok"}`.
+  `@ui {"t":"gamelink","state":"live","channel":"LIVE","build":"4.10.201.48085","generation":"A","port":2942,"hz":17,"mode":"keys","actions":"off","listed":0,"usable":0,"external":false,"cfg":"ok","liveState":true}`.
   `cfg` is `differs` when actions are asked for and the game's `user.cfg`
-  doesn't switch them on.
+  doesn't switch them on. `liveState` is the setting: with it off and buttons
+  on game actions the link stays up (`state` `live`), the lit buttons follow
+  taps, and the panel shows CONNECTED FOR ACTIONS.
 
 Settings, in `config.json`, changed only by the app window (`set` on stdin, or
 `--set`); no message from a tablet can change them:

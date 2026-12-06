@@ -536,7 +536,8 @@ settings on a tablet, say which of these you have:
 | CAN'T READ THIS BUILD, NEEDS A NEWER SPOOLUP, THE GAME SAID NO | the game answers in a way this SpoolUp can't use; lit buttons follow your taps |
 | CONNECTED, WAITING | connected; the game sends nothing until your character is in the world |
 | LIVE | lit buttons and readouts follow the game |
-| OPEN TO YOUR NETWORK | the game's own settings offer this service to other computers; SpoolUp never sets that, and the panel says which line to remove |
+| CONNECTED FOR ACTIONS | live state is switched off and buttons use game actions: connected for those, and lit buttons follow your taps |
+| OPEN TO YOUR NETWORK | the game's own settings offer this service to other computers; the panel says what to remove, a line in `user.cfg` or a Windows variable |
 
 The service is undocumented, and CIG can change or remove it with any patch.
 SpoolUp then goes back to keys and to lights that follow your taps. All of

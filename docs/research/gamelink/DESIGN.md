@@ -718,12 +718,13 @@ The server tells the window with one event, on every change (and `hz` at most ev
 
 ```
 @ui {"t":"gamelink","state":"live","channel":"LIVE","build":"4.10.201.48085","generation":"A",
-     "port":2942,"hz":17,"mode":"keys","actions":"none","listed":0,"usable":0,
-     "external":false,"cfg":"ok"}
+     "port":2942,"hz":17,"mode":"keys","actions":"off","listed":0,"usable":0,
+     "external":false,"cfg":"ok","liveState":true}
 ```
 
 `cfg` is `ok`, or `differs` when `gameActions` and the game's `user.cfg` disagree about
-actions. The window sends nothing new: settings go through the existing `set` line.
+actions. `liveState` is the setting, so the window can tell "connected for the actions,
+live state off" from live. The window sends nothing new: settings go through the existing `set` line.
 
 **Where.** The window is sized to fit a 768-pixel screen, so nothing can be added below.
 The panel takes the right 284 px of the log's row (`logBox` gets narrower) and grows with
