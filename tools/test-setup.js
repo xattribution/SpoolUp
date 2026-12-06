@@ -269,6 +269,55 @@ test("a read-only file is reported and left alone", () => {
   assert.equal(read("PTU").toString(), block("\r\n", 0));
 });
 
+test("a user.cfg that is a link, or has a second name, is left as it is and reported", (t) => {
+  // One user.cfg shared by two channels. The new file is renamed over the old one, which
+  // would make LIVE's a file of its own and leave the shared one as it was.
+  const shared = path.join(games, "shared.cfg");
+  const theirs = "r_displayinfo = 1\r\n";
+  for (const how of ["symlink", "link"]) {
+    fresh();
+    fs.writeFileSync(shared, theirs);
+    try { if (how === "symlink") fs.symlinkSync(shared, cfg()); else fs.linkSync(shared, cfg()); } catch (err) { t.diagnostic(`no ${how} here (${err.code})`); continue; }
+    const r = run("apply", "--channel", "LIVE", "--actions", "off");
+    assert.equal(r.code, 4, how);
+    assert.deepEqual([r.out.channels[0].error, r.out.channels[0].changed], ["linked", false], how);
+    assert.equal(fs.readFileSync(shared, "utf8"), theirs, how);
+    assert.equal(how === "symlink" ? fs.lstatSync(cfg()).isSymbolicLink() : fs.statSync(cfg()).nlink === 2, true, `${how}: still tied to the shared file`);
+    assert.deepEqual(fs.readdirSync(path.join(games, "LIVE")), ["user.cfg"], "no backup and no temporary file");
+    // The dry run says the same, so the dialog's test mode doesn't promise a change.
+    assert.equal(run("apply", "--channel", "LIVE", "--dry-run").out.channels[0].error, "linked", how);
+  }
+});
+
+test("two-byte text without its mark at the start is left alone, as with it", () => {
+  for (const text of ["r_displayinfo = 1\r\ngrpc.client.server.external = 1\r\n", "r_x = 1\r\n"]) {
+    const bytes = Buffer.from(text, "utf16le");
+    put(bytes);
+    const r = run("apply", "--channel", "LIVE", "--actions", "on");
+    assert.equal(r.code, 4);
+    assert.equal(r.out.channels[0].error, "unreadable");
+    assert.deepEqual(read(), bytes);
+    assert.equal(fs.existsSync(`${cfg()}.spoolup-backup`), false);
+  }
+});
+
+test("the block in the file twice (two files pasted together): undo takes out both, and apply leaves one", () => {
+  put("r_displayinfo = 1\r\n");
+  run("apply", "--channel", "LIVE", "--actions", "off");
+  const once = read().toString("latin1");
+  put(once + "sys_spec = 3\r\n" + once);
+  const undone = run("undo", "--channel", "LIVE");
+  assert.equal(undone.code, 0);
+  assert.deepEqual([undone.out.channels[0].changed, undone.out.channels[0].ours, undone.out.channels[0].effective.telemetry], [true, null, null]);
+  assert.equal(read().toString("latin1"), "r_displayinfo = 1\r\nsys_spec = 3\r\nr_displayinfo = 1\r\n");
+  put(once + "sys_spec = 3\r\n" + once);
+  const again = run("apply", "--channel", "LIVE", "--actions", "on");
+  assert.equal(again.code, 0);
+  assert.equal(read().toString("latin1"), "r_displayinfo = 1\r\n" + block("\r\n", 1) + "sys_spec = 3\r\nr_displayinfo = 1\r\n");
+  run("undo", "--channel", "LIVE");
+  assert.ok(!read().toString("latin1").includes("SpoolUp"));
+});
+
 test("two copies with the same channel name: a copy is changed by its id, and the other one is left as it is", () => {
   // LIVE on two drives: an old copy left behind and the one in use.
   const other = path.join(dir, "Other Drive", "StarCitizen");

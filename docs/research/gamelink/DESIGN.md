@@ -834,7 +834,8 @@ server.game.telemetry.trigger.actions.enabled = 0
   overwritten). A file that didn't exist is noted as created.
 - It keeps the file's line endings and a byte-order mark, adds a final line break only when
   one is missing, writes to a temporary file beside it and renames. Running it again
-  replaces the block in place.
+  replaces the block in place. A file that is a link, or has a second name, is left as it
+  is (`linked`): the rename would make it a file of its own.
 - What it did is recorded in `<settings folder>/gamelink/setup.json`.
 
 **Undo** removes the block between the two marker lines and nothing else, so whatever the

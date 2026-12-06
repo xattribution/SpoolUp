@@ -231,6 +231,8 @@ function liveState(title, makeGame) {
       await until("the link to wait", () => srv.link.state === "waiting");
       await until("the tablet to hear it", () => deck.tele.link === "waiting");
       assert.deepEqual(deck.hello.stateSrc, {});
+      // The link says "waiting" as it opens the stream, a moment before the game sees it.
+      await until("the stream to reach the game", () => game.count("TelemetryStream") >= 1);
       assert.equal(game.count("TelemetryStream"), 1);
       assert.equal(game.frames, 0);
       const m = mark(srv, deck, game);

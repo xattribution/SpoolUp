@@ -578,8 +578,9 @@ if (mergeArg > -1) {
 // network are never written, and a file that opens the service to the network is left
 // alone and reported. The file is copied to user.cfg.spoolup-backup before its first
 // change (kept, never written again), keeps its line ends and byte-order mark, and is
-// replaced whole, by a temporary file beside it. `undo` takes the block out and nothing
-// else, and never copies the backup back. What was done is noted in the settings
+// replaced whole, by a temporary file beside it; a user.cfg that is a link, or has a
+// second name, is left alone and reported (`linked`). `undo` takes the block out and
+// nothing else, and never copies the backup back. What was done is noted in the settings
 // folder's gamelink/setup.json, so undo can also take back a line end it added and a file
 // it created.
 const GAME_LINK_BEGIN = "; >>> SpoolUp game link";
@@ -669,7 +670,9 @@ function cfgApply(text, actions) {
   if (own) {
     // In place: where the opening marker stands. A line of the player's that was inside
     // the block comes after it.
-    const rest = cfgCut(lines, own).rest;
+    let rest = cfgCut(lines, own).rest;
+    // A second block (two files pasted together) would go on deciding: one block stays.
+    for (let more = cfgBlock(rest); more; more = cfgBlock(rest)) rest = cfgCut(rest, more).rest;
     rest.splice(own[0], 0, ...ours);
     return { text: bom + rest.join(""), addedBreak, fresh: false, note: leave ? "actions-left" : "" };
   }
@@ -680,12 +683,16 @@ function cfgApply(text, actions) {
 // The file's text without the block. `rec` is what setup.json noted when it went in.
 function cfgUndo(text, rec = {}) {
   const bom = text.startsWith("\xef\xbb\xbf") ? "\xef\xbb\xbf" : "";
-  const lines = cfgSplit(text.slice(bom.length));
-  const own = cfgBlock(lines);
+  let kept = cfgSplit(text.slice(bom.length));
+  let own = cfgBlock(kept);
   if (!own) return { text };
-  // Still the last thing in the file, with nothing of the player's inside or after it.
-  const atEnd = own.length === lines.length - own[0];
-  const kept = cfgCut(lines, own).rest;
+  // There is one block, unless two files were pasted together: then every one goes.
+  let atEnd = false;
+  for (; own; own = cfgBlock(kept)) {
+    // Still the last thing in the file, with nothing of the player's inside or after it.
+    atEnd = own.length === kept.length - own[0];
+    kept = cfgCut(kept, own).rest;
+  }
   // The line end SpoolUp added in front of its block goes too, while the block was still last.
   if (rec.addedBreak && atEnd && kept.length) kept[kept.length - 1] = kept[kept.length - 1].replace(/\r\n$|\r$|\n$/, "");
   const rest = kept.join("");
@@ -734,7 +741,8 @@ function gameLinkSetup(what, names, actions, dry, ids = [], all = false) {
       const bytes = fs.readFileSync(file);
       out.exists = true;
       // Two-byte text can't be edited line by line here; no user.cfg is written that way.
-      if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff) || bytes.length > (4 << 20)) out.error = "unreadable";
+      // Without its mark at the start it shows by its zero bytes, which one-byte text has none of.
+      if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff) || bytes.includes(0) || bytes.length > (4 << 20)) out.error = "unreadable";
       // latin1 keeps every byte as it is, whatever the file's encoding.
       else text = bytes.toString("latin1");
     } catch (err) { if (err.code !== "ENOENT") out.error = "unreadable"; }
@@ -752,6 +760,12 @@ function gameLinkSetup(what, names, actions, dry, ids = [], all = false) {
     if (what === "apply") out.lines = GAME_LINK_LINES(next.note === "actions-left" ? null : actions);
     out.changed = next.text !== text || Boolean(next.remove);
     if (!out.changed) return out;
+    // A link, or a file with a second name, is shared with something else (one user.cfg
+    // for several channels). The new file is renamed over the old one, which would cut
+    // that tie without a word, so such a file is left as it is and reported.
+    try {
+      if (out.exists && (fs.lstatSync(file).isSymbolicLink() || fs.statSync(file).nlink > 1)) { out.changed = false; out.error = "linked"; return out; }
+    } catch { /* gone since it was read: the write below says so */ }
     if (dry) { report(next.remove ? "" : next.text); return out; }
     try {
       // A file marked read-only is the player's way of saying hands off.

@@ -276,10 +276,15 @@ server.game.telemetry.trigger.actions.enabled = 0
 - The only lines it can write come from `GAME_LINK_LINES`. It never writes the
   external bind, an address or a port, and it refuses to add its block to a
   file that sets `grpc.client.server.external` to anything but 0.
-- Before its first change it copies the file to `user.cfg.spoolup-backup`. It
-  keeps the file's bytes, line ends and byte-order mark.
-- `undo` removes its own block and nothing else. It never copies the backup
-  over the file.
+- Before its first change it copies the file to `user.cfg.spoolup-backup`
+  (a file it creates has no copy). It keeps the file's bytes, line ends and
+  byte-order mark.
+- Three kinds of file are left as they are and reported: one marked read-only
+  (`read-only`), one in two-byte text, with or without its mark (`unreadable`),
+  and one that is a link or has a second name (`linked`), because the new file
+  is renamed over the old one and that would cut the tie.
+- `undo` removes its own block and nothing else: every block, should two files
+  have been pasted together. It never copies the backup over the file.
 - Copies of the game come from `findInstalls()`; a path is never taken from
   the command line. `status` prints an `id` for each copy (12 hex digits of a
   hash of its folder), and the dialog names the ticked rows with `--copy <id>`,
