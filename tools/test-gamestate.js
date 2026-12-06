@@ -141,10 +141,48 @@ test("light amplification reads the turret while a turret part arrives, else the
   const f = (turret, pilot) => { const x = seated(); x.vehicle.state.flight.settings.flight_light_amplification = pilot; if (turret !== undefined) x.turret = { light_amplification: turret }; return x; };
   r.feed(f(undefined, false), 3); r.feed(f(undefined, true), 3);
   assert.equal(r.st.lamps()["light-amp"], true);
-  r.feed(f(false, true), 3);
+  r.feed(f(true, true), 3); r.feed(f(false, true), 3);
   assert.equal(r.st.lamps()["light-amp"], false, "the turret's flag wins while it arrives");
   r.feed(f(undefined, true), 60, 60);  // the turret part stops; after 3 s the pilot's setting again
   assert.equal(r.st.lamps()["light-amp"], true);
+});
+
+test("light amplification: each of its two fields proves itself, so a build that fills only the turret's doesn't answer for the pilot", () => {
+  const r = rig();
+  const f = (turret, pilot) => { const x = seated(); x.vehicle.state.flight.settings.flight_light_amplification = pilot; if (turret !== undefined) x.turret = { light_amplification: turret }; return x; };
+  r.feed(f(undefined, false), 6);      // the pilot's flag, never filled on this build
+  assert.ok(!("light-amp" in r.st.lamps()));
+  r.feed(f(true, false), 3);           // a visit to a turret, light amplification on
+  assert.ok(!("light-amp" in r.st.lamps()), "the pilot's off and the turret's on aren't proof of either field");
+  r.feed(f(false, false), 3); r.feed(f(true, false), 3);
+  assert.equal(r.st.lamps()["light-amp"], true, "the turret's flag has shown both values");
+  r.feed(f(undefined, false), 60, 60); // back in the pilot's seat
+  assert.ok(!("light-amp" in r.st.lamps()), "the pilot's flag has never shown on");
+  r.feed(f(undefined, true), 3);
+  assert.equal(r.st.lamps()["light-amp"], true, "and now it has");
+  r.feed(f(undefined, false), 3);
+  assert.equal(r.st.lamps()["light-amp"], false);
+  // In the turret again with the same value as the pilot's: still the turret's proof.
+  r.feed(f(false, false), 3);
+  assert.equal(r.st.lamps()["light-amp"], false);
+});
+
+test("the PC's clock set back an hour: a part that stops arriving still goes after 3 s", () => {
+  const r = rig();
+  r.feed(seated(), 5);
+  assert.equal(r.st.lamps().gear, true);
+  assert.equal(r.st.values().speed, 0);
+  r.go(-3600000);
+  // On foot: the actor arrives, the vehicle doesn't.
+  r.feed(act({ loc: "standing", role: "none" }), 55, 60);
+  assert.equal(r.st.lamps().gear, null, "the gear lamp isn't left lit for the hour");
+  assert.equal(r.st.values().speed, undefined);
+  // A warning light still settles after half a second with the clock back.
+  r.feed(seated(), 5);
+  r.feed(seated({ thr: "major_on" }), 2, 60);
+  r.go(-3600000);
+  r.feed(seated({ thr: "major_on" }), 12, 60);
+  assert.equal(r.st.values()["warn.thr"], "major");
 });
 
 test("warning lights need half a second; a lamp test of 0.3 s changes nothing", () => {

@@ -277,7 +277,8 @@ Verdict = {
    last minute counts.
 2. Ports to try, in order: the one in this session's `Game.log`, `userPort()`, the
    `GRPC_CLIENT_SERVER_PORT` in SpoolUp's own environment, then 2942. Only the number is
-   taken from any of them. Three refusals move on to the next.
+   taken from any of them. Three tries that bring no frame move on to the next: a
+   refusal, or something that answers as gRPC and ends the stream before a frame.
 3. It tries every 3 s for the first minute, then every 10 s, and every 60 s while the log
    says `no-service`. A refused connection takes a second or two to report on Windows; all
    of this is off the key path, and `route()` only ever reads `Link.action()`.

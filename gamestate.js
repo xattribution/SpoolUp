@@ -105,9 +105,11 @@ const LAMPS = {
   "esp": { parts: ["vehicle"], field: "vehicle.state.flight.settings.ifcs_esp.enabled", needs: ["VehicleFlightSettings.ifcs_esp"], trust: "prove", read: setting("ifcs_esp") },
   "g-safety": { parts: ["vehicle"], field: "vehicle.state.flight.settings.ifcs_g_safe.enabled", needs: ["VehicleFlightSettings.ifcs_g_safe"], trust: "prove", read: setting("ifcs_g_safe") },
   "speed-limiter": { parts: ["vehicle"], field: "vehicle.state.flight.settings.ifcs_speed_limiter.enabled", needs: ["VehicleFlightSettings.ifcs_speed_limiter"], trust: "prove", read: setting("ifcs_speed_limiter") },
-  // In a turret the turret's own flag, else the pilot's.
+  // In a turret the turret's own flag, else the pilot's. `src` says which, so that each
+  // of the two fields has to prove itself: a build may fill one and not the other.
   "light-amp": { parts: ["turret", "vehicle"], field: "turret.light_amplification, else vehicle.state.flight.settings.flight_light_amplification",
     needs: ["TurretFrame.light_amplification", "VehicleFlightSettings.flight_light_amplification"], trust: "prove",
+    src: (p) => (p.turret ? "turret" : "pilot"),
     read: (p) => (p.turret ? flag(p.turret.light_amplification)
       : dig(p.vehicle, `${FLIGHT}.settings`) ? flag(dig(p.vehicle, `${FLIGHT}.settings.flight_light_amplification`)) : null) },
   // No build has sent the doors yet, so these two wait for proof like the rest.
@@ -228,7 +230,9 @@ function create({ schema, now = Date.now } = {}) {
   let frames = 0;             // since the stream started or was lost
   let dropped = 0;
   // One cell per lamp and per readout: its settled reading and the one waiting to settle.
-  const cell = (key, row, none) => ({ key, row, none, v: none, waiting: false, cand: none, n: 0, since: 0, on: false, off: false });
+  // src: which field a row with two of them reads now ("" for the rest); proof: what each
+  // field has shown, { src: { on, off } }.
+  const cell = (key, row, none) => ({ key, row, none, v: none, vSrc: "", waiting: false, cand: none, candSrc: "", n: 0, since: 0, src: "", proof: {} });
   const lampCells = Object.entries(LAMPS).filter(([, row]) => has(row.needs)).map(([key, row]) => cell(key, row, null));
   const valueCells = Object.entries(VALUES).filter(([, row]) => row.read && has(row.needs)).map(([key, row]) => cell(key, row, undefined));
   const cells = [...lampCells, ...valueCells];
@@ -238,20 +242,23 @@ function create({ schema, now = Date.now } = {}) {
   let valuesSent = {};
   let valuesAt = 0;
 
+  // The same value from the row's other field settles anew, so it counts for that field.
   const settle = (c, raw, t) => {
-    if (same(raw, c.v)) { c.waiting = false; return; }
-    if (!c.waiting || !same(raw, c.cand)) { c.waiting = true; c.cand = raw; c.n = 1; c.since = t; } else c.n++;
+    if (same(raw, c.v) && c.src === c.vSrc) { c.waiting = false; return; }
+    if (!c.waiting || !same(raw, c.cand) || c.src !== c.candSrc) { c.waiting = true; c.cand = raw; c.candSrc = c.src; c.n = 1; c.since = t; } else c.n++;
+    if (t < c.since) c.since = t; // the clock was set back: the half second counts from here
     const kind = c.none === null ? "frames" : c.row.settle;
     if (kind === "warn" ? t - c.since < SETTLE_WARN_MS : kind === "frames" ? c.n < SETTLE_FRAMES : false) return;
-    c.v = raw; c.waiting = false;
-    if (raw === true) c.on = true;
-    if (raw === false) c.off = true;
+    c.v = raw; c.vSrc = c.src; c.waiting = false;
+    if (raw === true || raw === false) (c.proof[c.src] || (c.proof[c.src] = {}))[raw ? "on" : "off"] = true;
   };
   const forget = (c) => { c.v = c.none; c.waiting = false; };
-  const proven = (c) => c.on && c.off;
+  const proven = (c) => Boolean(c.proof[c.src] && c.proof[c.src].on && c.proof[c.src].off);
 
   function age(t) {
     for (const part of PARTS) {
+      // The clock was set back: stale counts from here, not from when it has caught up.
+      if (t < seenAt[part]) seenAt[part] = t;
       if (!(part in fresh) || t - seenAt[part] <= STALE_MS) continue;
       delete fresh[part];
       for (const c of cells) if (c.row.parts.includes(part) && !c.row.parts.some((p) => p in fresh)) forget(c);
@@ -303,7 +310,7 @@ function create({ schema, now = Date.now } = {}) {
     for (const c of cells) {
       if (!c.row.parts.some((part) => here.includes(part))) continue;
       let raw;
-      try { raw = c.row.read(fresh); } catch { raw = undefined; dropped++; }
+      try { raw = c.row.read(fresh); if (c.row.src) c.src = c.row.src(fresh); } catch { raw = undefined; dropped++; }
       settle(c, raw === undefined ? c.none : raw, t);
     }
     tell(t);

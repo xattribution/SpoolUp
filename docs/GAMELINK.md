@@ -109,6 +109,8 @@ random bytes through both readers and requires the same result.
    `grpc.client.server.port` in that channel's `user.cfg`,
    `GRPC_CLIENT_SERVER_PORT` in SpoolUp's own environment, 2942, then 50051.
    From each source it takes a number from 1024 to 65535 and nothing else.
+   After three tries on a port that brought no frame (a refusal, or something
+   that answers as gRPC and ends the stream), the next port gets its turn.
    Every 3 s in the first minute, then every 10 s, and every 60 s when a new
    try wouldn't change anything soon.
 3. Once something answers, one `Health/Check` call shows whether it speaks
@@ -133,7 +135,8 @@ random bytes through both readers and requires the same result.
      marked `yes` (gear, VTOL, the four power switches) is used as it arrives.
      A lamp marked `prove` is used only after its field has shown both values
      since the server started on this build; until then the lamp stays on what
-     SpoolUp pressed.
+     SpoolUp pressed. Light amplification reads one of two fields (the
+     turret's in a turret, else the pilot's), and each proves itself.
 7. `server.js` keeps what the game answers for in `gameStates`, beside the
    press record `buttonStates`. A group in `gameStates` shows the game's value
    (`null` is unknown: unlit with a "?"); any other group shows the press

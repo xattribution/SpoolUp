@@ -84,6 +84,7 @@ function world(over = {}) {
   const scschema = {
     async load({ exe }) {
       w.loads.push(exe);
+      if (w.whileLoading) await w.whileLoading();
       return w.schemaError ? { error: w.schemaError } : { schema: schema(), build: { size: 1, mtimeMs: 1, version: "4.10.201.48085" }, fromCache: false };
     },
   };
@@ -290,7 +291,14 @@ run("an action's answer: one request, and keys may follow only when the game say
     assert.equal(sent().length, before + 1, `${status}: exactly one request`);
   }
   assert.deepEqual(JSON.parse(sent()[0].body), { action_name: "v_lights" }, "no hold_ms unless asked");
-  assert.ok(!w.logs.some((l) => l.includes("x".repeat(81))), "the game's own text is cut to 80 characters");
+  assert.ok(!w.logs.some((l) => l.includes("x".repeat(41))), "the game's own text is cut to 40 characters");
+  // Text from the game is cut to letters, digits, space, _ and -, as everywhere else.
+  w.logs.length = 0;
+  w.answer = () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: "failed", message: `@ui {"t":"ready"} <b>'quoted'</b>\r\n${"A".repeat(100)}` })), why: "ok" });
+  await w.link.trigger("v_lights");
+  const said = w.logs.filter((l) => l.startsWith("Game link: v_lights:"));
+  assert.equal(said.length, 1);
+  assert.match(said[0], /^Game link: v_lights: [A-Za-z0-9 _-]{1,40}$/);
   // A hold: sent with how long, and an action the game won't hold isn't holdable again.
   w.answer = say("hold_not_allowed");
   assert.deepEqual(await w.link.trigger("v_invoke_ping", { holdMs: 812.4 }), { result: "nothing", status: "hold_not_allowed" });
@@ -377,6 +385,54 @@ run("actions pause twice as long when the next answer can't be read either, and 
   w.settings.gameActions = "auto"; w.link.again(); await settle();
   w.frame(VEHICLE); await settle();
   assert.equal(w.link.status().actions, "ready");
+});
+
+run("a port that answers as gRPC and never sends a frame gives way to the next port, and is logged once", async (w) => {
+  // The game's own port (2942) isn't up yet. On 50051 something answers the health check
+  // and ends the stream each time, as a proxy with nothing behind it does.
+  w.listening = new Set([50051]);
+  w.link.start();
+  const endStreams = async (seconds) => {
+    for (let i = 0; i < seconds * 2; i++) {
+      await w.pass(500);
+      const l = w.last();
+      if (l.port === 50051 && l.stream && !l.closed) l.stream.onEnd({ grpc: 5, why: "status 5" });
+    }
+  };
+  await endStreams(40);
+  assert.ok(w.opened.filter((p) => p === 50051).length >= 3, `tried: ${w.opened.join(" ")}`);
+  const from = w.opened.length;
+  w.listening.add(2942); // the game starts its service
+  await endStreams(30);
+  assert.ok(w.opened.slice(from).includes(2942), `the game's port gets its turn again: ${w.opened.slice(from).join(" ")}`);
+  assert.equal(w.last().port, 2942);
+  w.frame(VEHICLE); await settle();
+  assert.equal(w.state(), "live");
+  assert.equal(w.logs.filter((l) => l.includes("connected to Star Citizen on port 50051")).length, 1, w.logs.join(" | "));
+  assert.equal(w.logs.filter((l) => l.includes("the connection to Star Citizen ended (status 5)")).length, 1);
+});
+
+run("definitions that can't be read are noted though the connection ended during the read: the exe isn't read at every try", async (w) => {
+  w.schemaError = "not-found";
+  // The peer answers the health check and hangs up while the exe is being read.
+  w.whileLoading = async () => { w.last().die("ECONNRESET"); await tick(); };
+  w.link.start();
+  await w.pass(30000);
+  assert.ok(w.opened.length >= 2, `tried ${w.opened.length} times`);
+  assert.equal(w.loads.length, 1, "read once, not at each of the tries");
+  await w.pass(600000);
+  assert.equal(w.loads.length, 2, "and again after ten minutes");
+});
+
+run("the PC's clock set back an hour: the next try comes at once, not when the clock has caught up", async (w) => {
+  w.listening = new Set();
+  w.link.start();
+  await w.pass(8000);
+  const tries = w.opened.length;
+  assert.ok(tries >= 2);
+  w.t -= 3600000;
+  await w.pass(8000);
+  assert.ok(w.opened.length > tries, "tried again within seconds");
 });
 
 run("more frames than a second needs are counted, not read, and a flood ends the connection for a minute", async (w) => {

@@ -76,8 +76,9 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
   let nextTry = 0;
   let runningSince = 0;         // when the game was first seen running, 0 while it isn't
   let portAt = 0;               // which candidate port is tried
-  let fails = 0;                // refusals on that port
-  let allFails = 0;             // refusals since the game started
+  let fails = 0;                // tries on that port that brought no frame
+  let allFails = 0;             // such tries since the game started, or since the last frame
+  const told = new Set();       // ports whose "connected" line is in the log, until a frame comes
   let rarely = false;           // the last try ended in a way that won't change soon
   let schemaFail = null;        // { exe, at }: definitions that couldn't be read
   let gameKey = "";
@@ -220,14 +221,16 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (conn !== c) return;
     if (!c.link.grpc()) { failed(c, "something else answers there"); return; }
     c.spoke = true;
-    fails = 0; allFails = 0;
     const exe = fake ? fake.exe : g.exe || (g.dir ? path.join(g.dir, "Bin64", "StarCitizen.exe") : "");
-    if (schemaFail && schemaFail.exe === exe && now() - schemaFail.at < SCHEMA_AGAIN_MS) { gaveUp(c, "no-schema", "the game's data definitions still can't be read."); return; }
+    if (schemaFail && schemaFail.exe === exe && Math.abs(now() - schemaFail.at) < SCHEMA_AGAIN_MS) { gaveUp(c, "no-schema", "the game's data definitions still can't be read."); return; }
     let res;
     try { res = await scschema.load({ exe, cacheDir, log }); } catch (err) { res = { error: err.message || "unreadable" }; }
+    // Noted before asking whether the connection is still there: the result is about the
+    // exe, and a peer that hangs up during the read would have it read again at each try.
+    const unread = !res || res.error || !res.schema;
+    if (unread) schemaFail = { exe, at: now() };
     if (conn !== c) return;
-    if (!res || res.error || !res.schema) {
-      schemaFail = { exe, at: now() };
+    if (unread) {
       gaveUp(c, "no-schema", `couldn't read the game's data definitions from ${exe || "StarCitizen.exe"} (${(res && res.error) || "unreadable"}).`);
       return;
     }
@@ -238,7 +241,12 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     // A request with fields means this build wants something SpoolUp doesn't know. No guess.
     if (!c.schema.empty(call.input)) { gaveUp(c, "unsupported", "this build of Star Citizen asks for something SpoolUp doesn't know yet."); return; }
     c.st = stateFor(c.schema);
-    log(`Game link: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for frames.`);
+    // Once for a port until it has sent a frame: something that answers there and ends
+    // the stream each time would fill the log otherwise.
+    if (!told.has(c.port)) {
+      told.add(c.port); c.told = true;
+      log(`Game link: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for frames.`);
+    }
     setState("waiting");
     c.stream = c.link.stream(call.path, Buffer.alloc(0), {
       max: STREAM_MAX,
@@ -261,6 +269,8 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     try { decoded = c.schema.decode(type, buf); } catch { c.bad++; return; }
     c.frames++; c.hzFrames++;
     c.lastFrame = now();
+    // This port is the game's: the count of tries that brought nothing starts over.
+    if (c.frames === 1) { fails = 0; allFails = 0; told.delete(c.port); }
     if (state !== "live") {
       if (c.frames === 1) log("Game link: reading live state from Star Citizen.");
       setState("live");
@@ -284,14 +294,20 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (end.why === "too-long") { gaveUp(c, "unsupported", `what answers on port ${c.port} sends longer frames than Star Citizen does; it isn't read.`); return; }
     lost(c, end.why);
   }
-  // A connection that worked went away: the game closed, or the service restarted.
+  // A connection that worked went away: the game closed, or the service restarted. One
+  // that never brought a frame counts as a try that failed, so the next port gets its
+  // turn after a few: what answers here may not be the game, whose own port is another.
   function lost(c, why) {
     if (conn !== c) return;
     const was = state;
     drop();
     rarely = false;
     nextTry = now() + TRY_MS;
-    if (was === "live" || was === "waiting") log(`Game link: the connection to Star Citizen ended (${why}).`);
+    if (!c.frames) {
+      fails++; allFails++;
+      if (fails >= REFUSALS) { fails = 0; portAt++; }
+    }
+    if ((was === "live" || was === "waiting") && (c.frames || c.told)) log(`Game link: the connection to Star Citizen ended (${why}).`);
     setState("connecting");
   }
 
@@ -355,8 +371,9 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
       try {
         const answer = c.schema.decode(call.output, out.body);
         word = typeof answer.status === "string" ? answer.status.toLowerCase() : `status ${Number(answer.status) || 0}`;
-        // The game's own words go to the console only, cut down, and no further.
-        const said = typeof answer.message === "string" ? answer.message.replace(/[^\x20-\x7e]/g, "").slice(0, 80) : "";
+        // The game's own words go to the console only, cut down as all text from the game
+        // is (letters, digits, space, _ and -, 40 at most), and no further.
+        const said = typeof answer.message === "string" ? answer.message.replace(/[^A-Za-z0-9 _-]/g, "").slice(0, 40) : "";
         if (said) log(`Game link: ${name}: ${said}`);
       } catch { word = "broken answer"; }
     }
@@ -400,7 +417,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (key !== gameKey || !runningSince) {
       if (key !== gameKey && conn) drop();
       gameKey = key;
-      runningSince = now(); nextTry = 0; portAt = 0; fails = 0; allFails = 0; rarely = false; schemaFail = null;
+      runningSince = now(); nextTry = 0; portAt = 0; fails = 0; allFails = 0; rarely = false; schemaFail = null; told.clear();
       pausedUntil = 0; pauseMs = ACTIONS_PAUSE_MS;
     }
     const c = conn;
@@ -410,6 +427,9 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
         // since it is how the link knows the game is there.
         if (live && !w.live) c.st.lost();
         c.st.tick();
+        // The clock was set back: quiet and the rate count from here.
+        if (now() < c.lastFrame) c.lastFrame = now();
+        if (now() < c.hzAt) { c.hzAt = now(); c.hzFrames = 0; }
         if (state === "live" && now() - c.lastFrame > QUIET_MS) setState("waiting");
         if (now() - c.hzAt >= HZ_MS) {
           hz = Math.round((c.hzFrames * 1000) / (now() - c.hzAt));
@@ -425,7 +445,8 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     }
     live = w.live;
     if (w.mode === "keys") actions = "off"; else if (actions === "off" || (actions === "paused" && !pausing())) actions = "none";
-    if (now() >= nextTry) connect(g, f); else publish();
+    // A try further off than any wait is long means the clock was set back: try now.
+    if (now() >= nextTry || nextTry - now() > TRY_RARELY_MS) connect(g, f); else publish();
   }
 
   return {
