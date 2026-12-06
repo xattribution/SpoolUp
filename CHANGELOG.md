@@ -16,8 +16,9 @@ offers today.
   your ship is doing. When that is turned on, the deck's lit buttons follow the
   game instead of your taps: on today's
   LIVE build the landing gear, VTOL and the four power switches, and other
-  lamps once the game has shown both of their values. While the game doesn't
-  say (on foot, in a menu), such a lamp is unlit with a "?" instead of OFF.
+  lit buttons once the game has shown both of their values. While the game
+  doesn't say (on foot, in a menu), such a button is unlit with a "?" instead
+  of OFF.
   Without it, or on a build that offers no live state, everything works as
   before.
 - **Readouts.** The deck's top bar shows speed, fuel, altitude and G from the
@@ -30,11 +31,13 @@ offers today.
   says how the link stands: not set up, connecting, waiting for you to spawn,
   or live. Its **Set up Star Citizen...** (also in Settings) turns live state on
   for the copies of the game you tick: it adds SpoolUp's own lines to
-  `user.cfg`, after keeping a copy as `user.cfg.spoolup-backup`, and sets
-  `GRPC_CLIENT_SERVER_ENABLED` for your Windows account. **Undo** removes
-  SpoolUp's lines and that setting again, if SpoolUp made it, and uninstalling
-  SpoolUp asks whether to do the same. It never opens
-  the game's service to your network, and leaves a file that does alone.
+  `user.cfg`, after keeping a copy of a file that is already there as
+  `user.cfg.spoolup-backup`, and sets `GRPC_CLIENT_SERVER_ENABLED` for your
+  Windows account. **Undo** removes SpoolUp's lines and that variable again, if
+  SpoolUp made it, and uninstalling SpoolUp asks whether to do the same. The
+  service stays on this PC: **Turn on** stops when Windows has the game's
+  network variable set, and skips a `user.cfg` that opens the service to your
+  network.
 - **Game actions, off unless you choose them.** A build of Star Citizen that
   lists actions can take some buttons as actions instead of key presses.
   **Buttons use** in Set up Star Citizen... picks **Keys only** (the default),
@@ -44,10 +47,11 @@ offers today.
   game" and presses nothing. Eject, self-destruct, engage quantum and emergency
   exit always press keys. No build lists actions as of 6 Dec 2026, so today
   every button presses keys whichever you choose.
-- Live state only changes what the deck shows. SpoolUp presses no key and sends the game
-  nothing because of what the game reports, connects to this PC only
-  (`127.0.0.1`), and keeps your aUEC balance, player name and the ids of your
-  ship on the PC. `"liveState": false` in `config.json` turns it off.
+- Live state changes what the deck shows; keys are pressed when you tap.
+  SpoolUp connects to the game on this PC (`127.0.0.1`), and your aUEC balance,
+  player name and the ids of your ship stay on the PC. The switch **Light the
+  deck from the game's live state** in Set up Star Citizen... turns it off
+  (`liveState` in `config.json`).
 - Star Citizen's service is undocumented and can change with any patch. This
   was built from what community projects found and checked against recordings
   of real sessions; it hasn't been run against the game itself yet.

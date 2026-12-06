@@ -89,7 +89,7 @@ hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
 ## Checking your work
 
 Only the game link has tests: `node --test tools/test-*.js`, Node alone (22 for
-the two that connect as a tablet), about three minutes. Run them when you touch
+the two that connect as a tablet), about a minute and a half. Run them when you touch
 one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
 (`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
 shows a double press or a stuck key. For everything else, check by hand before

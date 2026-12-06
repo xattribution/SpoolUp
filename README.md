@@ -204,7 +204,7 @@ source code is here.
 <summary><b>Lit buttons don't follow the game</b></summary>
 
 The app window's **GAME LINK** panel says why ([Game link](#game-link) lists
-every line).
+the lines).
 
 - **NOT SET UP:** click **Set up Star Citizen...**, tick your copy of the game
   and click **Turn on**. Then quit the RSI Launcher, from the tray too, and
@@ -213,10 +213,10 @@ every line).
   Nothing on your side changes that.
 - **CONNECTED, WAITING:** the game sends nothing in the menus. It starts once
   your character is in the world.
-- **LIVE, but a lamp still follows your taps:** on today's LIVE build only the
+- **LIVE, but a lit button still follows your taps:** on today's LIVE build only the
   landing gear, VTOL and the four power switches come from the game. The
   others join once the game has shown both of their values.
-- A lamp with a **?** means the game isn't saying right now, for example on
+- A button with a **?** means the game isn't saying right now, for example on
   foot.
 </details>
 
@@ -445,19 +445,21 @@ can place on any panel or dashboard:
   beside the PWR, WEP, THR and SHLD switches, and gives the rest of the panel
   to the quantum spool. The Pilot, Industry and Hauling dashboards start with
   the same group.
-- Like the lit buttons, the clusters show what SpoolUp pressed.
+- Like the lit buttons, the clusters show what SpoolUp pressed, or the game
+  with [live state](#live-state-from-the-game) on.
 
 The 2.0 controls:
 
 - **Landing-gear lever** (Power/Landing): pull the knob down to deploy, push it
   up to retract. Each pull or push taps the gear key once. The three lamps
   blink red while the gear is in transit and turn green when it's down; like
-  the lit buttons, they follow what SpoolUp pressed.
+  the lit buttons, they follow what SpoolUp pressed, or the game with live
+  state on.
 - **Power sliders** (Power/Landing): Weapons, Thrusters and Shields. Drag a
   knob up or down: each step taps that system's up or down key once, at most
   five per drag. Tap the track beside the knob for a single step. Max and Min
   sit above and below. The sliders count the steps SpoolUp sent from the
-  center (it can't read the game), so **Center sliders** puts them back in
+  center (the game doesn't report the slider levels), so **Center sliders** puts them back in
   the middle without pressing anything; Max, Min and **Reset All** move them
   too.
 - **Speed-range fader** (Flight Assist): the same, lying down, for Speed
@@ -487,7 +489,8 @@ writes next to its install, and shows hits on your ship (and who fired), your
 ship disabled or destroyed, your death and your kills: in a thin strip at the
 top of the deck and in the **Last hits** readout on the Combat panel (add it to
 any panel or dashboard in the layout editor). The game doesn't log shield or
-hull levels, so SpoolUp can't show those. SpoolUp finds Game.log in the same
+hull levels, so the alerts can't show those; the [game link](#game-link)'s
+readouts show hull and shields on a build that sends them. SpoolUp finds Game.log in the same
 Star Citizen folder as your keybinds (see [Star Citizen folder](#star-citizen-folder)).
 Turn it off with **Battle alerts** in Deck
 settings (on each device) or with `"gameLog": false` in `config.json`.
@@ -552,11 +555,12 @@ Star Citizen can tell programs on your own PC what your ship is doing. When
 that is on, SpoolUp reads it and shows it on every paired deck:
 
 - **Lit buttons follow the game.** On today's LIVE build (4.10): the landing
-  gear, VTOL and the four power switches. Other lamps (lights, decoupled, ESP,
-  G-safety, speed limiter, doors) join once the game has shown both of their
-  values, because a build that doesn't report one looks the same as "off".
-  While the game doesn't say, for example on foot or in a menu, such a lamp is
-  unlit and shows a **?** where it would say OFF.
+  gear, VTOL and the four power switches. Other lit buttons (lights, light
+  amplification, decoupled, ESP, G-safety, speed limiter, doors, door locks)
+  join once the game has shown both of their values, because a build that
+  doesn't report one looks the same as "off". While the game doesn't say, for
+  example on foot or in a menu, such a button is unlit and shows a **?** where
+  it would say OFF.
 - **Readouts.** The top bar shows speed, fuel, altitude above ground and G, and
   hull and shields on a build that sends them. Decoy and Noise show how many
   are left. The strip sits in the top bar's free space and leaves out what
@@ -564,26 +568,26 @@ that is on, SpoolUp reads it and shows it on every paired deck:
   settings turns the strip off on that device, and **Game link** there says
   how the link stands.
 
-It only changes what the deck shows: SpoolUp presses no key and sends the game
-nothing because of what the game reports. It connects to the game on this PC
-only (`127.0.0.1`), reads the game's own description of its data from your
-`StarCitizen.exe` on disk (never the game's memory), and keeps your aUEC
-balance, player name and the ids of your ship and seat on the PC. Stream Decks
-get the lit buttons and no readouts. `"liveState": false` in `config.json`
-turns it off.
+Live state changes what the deck shows; keys are pressed when you tap. SpoolUp
+connects to the game on this PC (`127.0.0.1`), reads the game's own
+description of its data from your `StarCitizen.exe` on disk, and keeps your
+aUEC balance, player name and the ids of your ship and seat on the PC. Stream
+Decks get the lit buttons and no readouts. The switch **Light the deck from
+the game's live state** in Set up Star Citizen... turns it off (`liveState` in
+`config.json`), and the readouts go with it.
 
 #### Turning it on in the game
 
 Click **Set up Star Citizen...** in the app
 window's GAME LINK panel (it is in Settings too), tick the copies of the game
 and click **Turn on**. SpoolUp adds its own marked lines to `user.cfg` in each
-ticked copy's folder, after keeping a copy of the file beside it as
-`user.cfg.spoolup-backup`, and sets the variable below for your Windows
-account. Then quit the RSI Launcher, from the tray too, and start the game
+ticked copy's folder and sets the variable below for your Windows account. If
+there is a `user.cfg` already, it first keeps a copy beside it as
+`user.cfg.spoolup-backup`. Then quit the RSI Launcher, from the tray too, and start the game
 again: the game reads this once when it starts. The GAME LINK panel then says
 what the game answers. **Undo** takes SpoolUp's lines out of `user.cfg` again
-and removes the variable if SpoolUp created it; nothing else in the file is
-touched. Uninstalling SpoolUp asks whether to do the same, so the game doesn't
+and removes the variable if SpoolUp created it; your own lines in the file
+stay as they are. Uninstalling SpoolUp asks whether to do the same, so the game doesn't
 keep offering its state with SpoolUp gone; a silent uninstall leaves both, and
 then you remove them by hand: delete the lines between SpoolUp's two marker
 lines in `user.cfg`, and the variable below. To turn it on by hand, it is:
@@ -598,9 +602,9 @@ lines in `user.cfg`, and the variable below. To turn it on by hand, it is:
   all, so nothing is shown there for now.
 
 Once it is on, any program on your PC can read the same, your aUEC balance
-included. Other computers can't, as long as you never set
-`GRPC_CLIENT_SERVER_EXTERNAL` or `grpc.client.server.external`; SpoolUp never
-does.
+included. Other computers can't, unless `GRPC_CLIENT_SERVER_EXTERNAL` or
+`grpc.client.server.external` is set. **Turn on** stops when the Windows
+variable is set, and skips a `user.cfg` that has the line.
 
 #### Game actions
 
@@ -616,7 +620,7 @@ chooses what the deck's buttons send:
   refuses one the deck says so and no key is pressed.
 
 Every other button presses keys in all three. A press is still one press: an
-action is sent once and never again. When the game doesn't answer in time, the
+action is sent once. When the game doesn't answer in time, the
 deck shows "No answer from the game" and SpoolUp presses nothing, because the
 press may have landed. For the next 30 seconds every button presses keys, and
 the GAME LINK panel shows ACTIONS: PAUSED. The "only while Star Citizen is in front" check applies
@@ -759,8 +763,10 @@ Under **Display**:
 - **Key labels** shows the key each button presses in a corner, from your
   keybinds (so a rebind in-game shows there too). Handy for learning the
   binds, or checking one when a button doesn't do what you expect.
-- **Button lights** can be turned off. Lit buttons follow your taps; if you
-  also use your keyboard or HOTAS, they can drift out of sync. **Reset button lights** clears them while they're on.
+- **Button lights** can be turned off. Lit buttons follow your taps, and the
+  game where it reports them ([live state](#live-state-from-the-game)). The
+  ones that follow your taps can drift out of sync if you also use your
+  keyboard or HOTAS; **Reset button lights** clears those while they're on.
 
 <p align="center">
   <img src="docs/themes.jpg" alt="The deck in all 12 manufacturer themes" width="100%">
@@ -835,7 +841,7 @@ Uninstalling keeps them unless you choose to delete them, and asks whether to
 | `actionmaps` | keybind files to read, in order (later files win); `"auto"` is your `actionmaps.xml`, from the running game's channel, else LIVE | `["keybinds/TabletDeck-StarCitizen.xml", "auto"]` |
 | `gameFolders` | the Star Citizen folder to use instead of finding it automatically: a `StarCitizen` folder, the folder holding it, or one channel's folder (`D:\Games\StarCitizen\PTU`); set with Settings → Star Citizen → **Change...** | `[]` (automatic) |
 | `gameLog` | `false` stops reading Star Citizen's Game.log for battle alerts | on |
-| `liveState` | `false` stops reading [live state](#live-state-from-the-game) from the game: every lit button follows your taps | on |
+| `liveState` | `false` stops reading [live state](#live-state-from-the-game) from the game: every lit button follows your taps and the readouts are hidden; set with **Set up Star Citizen...** | on |
 | `gameActions` | what buttons send: `keys`, `auto` ([game actions](#game-actions) where the game lists them, keys as a backup) or `api` (game actions only, for those buttons); set with **Set up Star Citizen...** | `keys` |
 | `discovery` | answers the SpoolUp apps on your local network so they can list this PC (mDNS, `_spoolup._tcp`, UDP 5353), with its name, port and version; `false` turns it off (Settings → Network → Let the SpoolUp app find this PC) | on |
 | `tapMs` | how long a tap holds the key, in milliseconds (20 to 200: Star Citizen takes a longer press for a hold) | `60` |
