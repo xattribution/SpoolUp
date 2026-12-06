@@ -253,7 +253,9 @@ function create({ schema, now = Date.now } = {}) {
     if (raw === true || raw === false) (c.proof[c.src] || (c.proof[c.src] = {}))[raw ? "on" : "off"] = true;
   };
   const forget = (c) => { c.v = c.none; c.waiting = false; };
-  const proven = (c) => Boolean(c.proof[c.src] && c.proof[c.src].on && c.proof[c.src].off);
+  // By the field the settled reading came from, not the one read now: for the frames a
+  // new field takes to settle, the lamp still holds the other field's reading.
+  const proven = (c) => Boolean(c.proof[c.vSrc] && c.proof[c.vSrc].on && c.proof[c.vSrc].off);
 
   function age(t) {
     for (const part of PARTS) {

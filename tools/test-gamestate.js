@@ -167,6 +167,26 @@ test("light amplification: each of its two fields proves itself, so a build that
   assert.equal(r.st.lamps()["light-amp"], false);
 });
 
+test("light amplification: a field that hasn't proven itself isn't shown while the other one settles", () => {
+  const r = rig();
+  const f = (turret, pilot) => { const x = seated(); x.vehicle.state.flight.settings.flight_light_amplification = pilot; if (turret !== undefined) x.turret = { light_amplification: turret }; return x; };
+  r.feed(f(false, false), 3); r.feed(f(true, false), 3); // the turret's flag shows both values
+  r.feed(f(undefined, false), 60, 60);                   // the pilot's seat: its flag is never filled
+  assert.ok(!("light-amp" in r.st.lamps()));
+  // Into the turret with light amplification on. Until the turret's flag has settled, the
+  // lamp still holds the pilot's "off", which no one has proven: it isn't the game's word.
+  const seen = [];
+  for (let i = 0; i < 4; i++) { r.feed(f(true, false), 1); seen.push(r.st.lamps()["light-amp"]); }
+  assert.deepEqual(seen, [undefined, undefined, true, true]);
+  assert.ok(!r.lampLog.some((c) => JSON.stringify(c).includes('"light-amp":false') && c.t > r.at() - 300), "no \"off\" was told on the way");
+  // The other way round: the turret's proven reading stays for the frames the pilot's takes
+  // to settle, then the lamp goes back to the press record.
+  seen.length = 0;
+  r.go(3600);
+  for (let i = 0; i < 4; i++) { r.feed(f(undefined, false), 1); seen.push(r.st.lamps()["light-amp"]); }
+  assert.deepEqual(seen.slice(2), [undefined, undefined]);
+});
+
 test("the PC's clock set back an hour: a part that stops arriving still goes after 3 s", () => {
   const r = rig();
   r.feed(seated(), 5);
