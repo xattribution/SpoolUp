@@ -241,7 +241,7 @@ begin
   if not HasNote and not FileExists(ExpandConstant('{userappdata}\TabletDeck\gamelink\setup.json')) then Exit;
   if UninstallSilent then Exit;
   if MsgBox('Also turn Star Citizen''s live state off again?' + #13#10#13#10 +
-            'This removes SpoolUp''s lines from user.cfg in the game''s folder, and the Windows setting {#GameLinkVariable} if SpoolUp made it. ' +
+            'This removes SpoolUp''s lines from user.cfg in the game''s folder, and the Windows variable {#GameLinkVariable} if SpoolUp made it. ' +
             'With No, both stay as they are, and Undo in SpoolUp removes them after a reinstall.',
             mbConfirmation, MB_YESNO) <> IDYES then Exit;
   Server := ExpandConstant('{app}\{#ServerExe}');

@@ -379,16 +379,16 @@ static class Lang
         { "STAR CITIZEN ISN'T RUNNING", new[] { "STAR CITIZEN NO ESTÁ EN MARCHA", "STAR CITIZEN N'EST PAS LANCÉ", "STAR CITIZEN LÄUFT NICHT" } },
         { "NOT SET UP", new[] { "SIN CONFIGURAR", "NON CONFIGURÉ", "NICHT EINGERICHTET" } },
         { "NOT IN THIS BUILD", new[] { "NO EN ESTA VERSIÓN", "PAS DANS CETTE VERSION", "NICHT IN DIESER VERSION" } },
-        { "CONNECTING", new[] { "CONECTANDO", "CONNEXION EN COURS", "VERBINDET" } },
+        { "CONNECTING", new[] { "CONECTANDO", "CONNEXION EN COURS", "VERBINDE..." } },
         { "CAN'T READ THIS BUILD", new[] { "VERSIÓN ILEGIBLE", "VERSION ILLISIBLE", "VERSION NICHT LESBAR" } },
         { "NEEDS A NEWER SPOOLUP", new[] { "NECESITA UN SPOOLUP MÁS NUEVO", "NÉCESSITE UN SPOOLUP PLUS RÉCENT", "BRAUCHT EIN NEUERES SPOOLUP" } },
         { "THE GAME SAID NO", new[] { "EL JUEGO DIJO QUE NO", "LE JEU A REFUSÉ", "DAS SPIEL HAT ABGELEHNT" } },
-        { "CONNECTED, WAITING", new[] { "CONECTADO, ESPERANDO", "CONNECTÉ, EN ATTENTE", "VERBUNDEN, WARTET" } },
+        { "CONNECTED, WAITING", new[] { "CONECTADO, ESPERANDO", "CONNECTÉ, EN ATTENTE", "VERBUNDEN, WARTE" } },
         { "LIVE", new[] { "EN DIRECTO", "EN DIRECT", "LIVE" } },
         { "Live state is turned off.", new[] { "El estado en directo está desactivado.", "L'état en direct est désactivé.", "Der Live-Status ist ausgeschaltet." } },
         { "Star Citizen isn't sending live state. Click \"Set up Star Citizen...\".", new[] { "Star Citizen no envía su estado en directo. Pulsa \"Configurar Star Citizen...\".", "Star Citizen n'envoie pas son état en direct. Cliquez sur \"Configurer Star Citizen...\".", "Star Citizen sendet keinen Live-Status. Klicke auf \"Star Citizen einrichten...\"." } },
         { "Star Citizen {0} doesn't offer live state right now.", new[] { "Star Citizen {0} no ofrece estado en directo por ahora.", "Star Citizen {0} ne propose pas d'état en direct pour l'instant.", "Star Citizen {0} bietet derzeit keinen Live-Status." } },
-        { "SpoolUp couldn't find the game's data definitions in StarCitizen.exe.", new[] { "SpoolUp no encontró las definiciones de datos del juego en StarCitizen.exe.", "SpoolUp n'a pas trouvé les définitions de données du jeu dans StarCitizen.exe.", "SpoolUp konnte die Datendefinitionen des Spiels in StarCitizen.exe nicht finden." } },
+        { "SpoolUp couldn't read what it needs from StarCitizen.exe.", new[] { "SpoolUp no pudo leer lo que necesita de StarCitizen.exe.", "SpoolUp n'a pas pu lire ce dont il a besoin dans StarCitizen.exe.", "SpoolUp konnte aus StarCitizen.exe nicht lesen, was es braucht." } },
         { "This build asks for something SpoolUp doesn't know yet.", new[] { "Esta versión pide algo que SpoolUp aún no conoce.", "Cette version demande quelque chose que SpoolUp ne connaît pas encore.", "Diese Version verlangt etwas, das SpoolUp noch nicht kennt." } },
         { "Star Citizen refused the connection.", new[] { "Star Citizen rechazó la conexión.", "Star Citizen a refusé la connexion.", "Star Citizen hat die Verbindung abgelehnt." } },
         { "Waiting for you to spawn.", new[] { "Esperando a que aparezcas.", "En attente de votre apparition.", "Warte, bis du im Spiel erscheinst." } },
@@ -411,18 +411,18 @@ static class Lang
         { "Set up Star Citizen", new[] { "Configurar Star Citizen", "Configurer Star Citizen", "Star Citizen einrichten" } },
         { "WHAT THIS DOES", new[] { "QUÉ HACE ESTO", "CE QUE ÇA FAIT", "WAS DAS BEWIRKT" } },
         { "Light the deck from the game's live state", new[] { "Iluminar el deck con el estado en directo del juego", "Allumer le deck d'après l'état en direct du jeu", "Deck nach dem Live-Status des Spiels beleuchten" } },
-        { "Off: every lit button is what SpoolUp pressed, as before.", new[] { "Desactivado: cada botón iluminado es lo que SpoolUp pulsó, como antes.", "Désactivé : chaque voyant reflète ce que SpoolUp a pressé, comme avant.", "Aus: Jede leuchtende Taste zeigt, was SpoolUp gedrückt hat, wie bisher." } },
+        { "Off: lit buttons follow your taps and the readouts are hidden, as before 2.3.", new[] { "Desactivado: los botones iluminados siguen tus pulsaciones y las lecturas se ocultan, como antes de la 2.3.", "Désactivé : les voyants suivent vos appuis et les relevés sont masqués, comme avant la 2.3.", "Aus: Die Tastenbeleuchtung folgt deinem Tippen und die Messwerte sind ausgeblendet, wie vor 2.3." } },
         { "Buttons use", new[] { "Los botones usan", "Les boutons utilisent", "Deck-Tasten nutzen" } },
         { "Keys only", new[] { "Solo teclas", "Touches seulement", "Nur Tastendrücke" } },
         { "Game actions, keys as a backup", new[] { "Acciones del juego, teclas de reserva", "Actions du jeu, touches en secours", "Spielaktionen, Tastendrücke als Reserve" } },
         { "Game actions only", new[] { "Solo acciones del juego", "Actions du jeu seulement", "Nur Spielaktionen" } },
-        { "Game actions let every program on this PC send these actions to Star Citizen, not only SpoolUp.", new[] { "Las acciones del juego permiten que cualquier programa de este PC envíe estas acciones a Star Citizen, no solo SpoolUp.", "Les actions du jeu permettent à tout programme de ce PC d'envoyer ces actions à Star Citizen, pas seulement à SpoolUp.", "Mit Spielaktionen kann jedes Programm auf diesem PC diese Aktionen an Star Citizen senden, nicht nur SpoolUp." } },
-        { "Star Citizen can tell programs on this PC what your ship is doing: gear, power, warnings. SpoolUp uses that to light the deck's buttons from the game. To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows setting for your account (GRPC_CLIENT_SERVER_ENABLED). It keeps a copy of user.cfg first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\nAny program on this PC can then read the same, your aUEC balance included. Other computers can't: SpoolUp never opens it to your network.\n\nUndo removes SpoolUp's lines and that Windows setting, if SpoolUp made it. Nothing else in user.cfg is touched.", new[] { "Star Citizen puede decir a los programas de este PC qué hace tu nave: tren de aterrizaje, energía, avisos. SpoolUp lo usa para iluminar los botones del deck según el juego. Para activarlo, SpoolUp añade sus propias líneas a user.cfg en la carpeta del juego y ajusta una opción de Windows para tu cuenta (GRPC_CLIENT_SERVER_ENABLED). Antes guarda una copia de user.cfg. Después cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.\n\nCualquier programa de este PC podrá leer lo mismo, incluido tu saldo de aUEC. Otros ordenadores no: SpoolUp nunca lo abre a tu red.\n\nDeshacer quita las líneas de SpoolUp y esa opción de Windows, si la creó SpoolUp. No se toca nada más de user.cfg.", "Star Citizen peut indiquer aux programmes de ce PC ce que fait votre vaisseau : train d'atterrissage, énergie, alertes. SpoolUp s'en sert pour allumer les boutons du deck d'après le jeu. Pour l'activer, SpoolUp ajoute ses propres lignes à user.cfg dans le dossier du jeu et règle un paramètre Windows pour votre compte (GRPC_CLIENT_SERVER_ENABLED). Il garde d'abord une copie de user.cfg. Quittez ensuite le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.\n\nTout programme de ce PC peut alors lire la même chose, y compris votre solde d'aUEC. Les autres ordinateurs ne le peuvent pas : SpoolUp ne l'ouvre jamais à votre réseau.\n\nDéfaire retire les lignes de SpoolUp et ce paramètre Windows, si SpoolUp l'a créé. Rien d'autre n'est modifié dans user.cfg.", "Star Citizen kann Programmen auf diesem PC mitteilen, was dein Schiff gerade tut: Fahrwerk, Energie, Warnungen. SpoolUp nutzt das, um die Tasten des Decks nach dem Spiel zu beleuchten. Zum Einschalten fügt SpoolUp eigene Zeilen in die user.cfg im Spielordner ein und setzt eine Windows-Einstellung für dein Konto (GRPC_CLIENT_SERVER_ENABLED). Vorher legt es eine Kopie der user.cfg an. Beende danach den RSI Launcher, auch im Infobereich, und starte das Spiel neu.\n\nJedes Programm auf diesem PC kann dann dasselbe lesen, auch deinen aUEC-Kontostand. Andere Computer können das nicht: SpoolUp öffnet es nie für dein Netzwerk.\n\nRückgängig entfernt die Zeilen von SpoolUp und diese Windows-Einstellung, falls SpoolUp sie angelegt hat. Sonst wird in der user.cfg nichts verändert." } },
+        { "Game actions let every program on this PC send these actions to Star Citizen, not only SpoolUp.", new[] { "Las acciones del juego permiten que cualquier programa de este PC envíe estas acciones a Star Citizen, no solo SpoolUp.", "Avec les actions du jeu, tout programme de ce PC, et pas seulement SpoolUp, peut envoyer ces actions à Star Citizen.", "Mit Spielaktionen kann jedes Programm auf diesem PC diese Aktionen an Star Citizen senden, nicht nur SpoolUp." } },
+        { "Star Citizen can tell programs on this PC what your ship is doing: gear, power, warnings. SpoolUp uses that to light the deck's buttons from the game. To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows variable for your account (GRPC_CLIENT_SERVER_ENABLED). If there is a user.cfg already, SpoolUp keeps a copy of it first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\nAny program on this PC can then read the same, your aUEC balance included. Other computers can't: the service stays on this PC.\n\nUndo removes SpoolUp's lines and that Windows variable, if SpoolUp made it. The rest of user.cfg stays as it is.", new[] { "Star Citizen puede decir a los programas de este PC qué hace tu nave: tren de aterrizaje, energía, avisos. SpoolUp lo usa para iluminar los botones del deck según el juego. Para activarlo, SpoolUp añade sus propias líneas a user.cfg en la carpeta del juego y ajusta una variable de Windows para tu cuenta (GRPC_CLIENT_SERVER_ENABLED). Si ya hay un user.cfg, SpoolUp guarda antes una copia. Después cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.\n\nCualquier programa de este PC podrá leer lo mismo, incluido tu saldo de aUEC. Otros ordenadores no: el servicio se queda en este PC.\n\nDeshacer quita las líneas de SpoolUp y esa variable de Windows, si la creó SpoolUp. El resto de user.cfg queda como está.", "Star Citizen peut indiquer aux programmes de ce PC ce que fait votre vaisseau : train d'atterrissage, énergie, alertes. SpoolUp s'en sert pour allumer les boutons du deck d'après le jeu. Pour l'activer, SpoolUp ajoute ses propres lignes à user.cfg dans le dossier du jeu et règle une variable Windows pour votre compte (GRPC_CLIENT_SERVER_ENABLED). S'il y a déjà un user.cfg, SpoolUp en garde d'abord une copie. Quittez ensuite le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.\n\nTout programme de ce PC peut alors lire la même chose, y compris votre solde d'aUEC. Les autres ordinateurs ne le peuvent pas : le service reste sur ce PC.\n\nDéfaire retire les lignes de SpoolUp et cette variable Windows, si SpoolUp l'a créée. Le reste de user.cfg reste tel quel.", "Star Citizen kann Programmen auf diesem PC mitteilen, was dein Schiff gerade tut: Fahrwerk, Energie, Warnungen. SpoolUp nutzt das, um die Tasten des Decks nach dem Spiel zu beleuchten. Zum Einschalten fügt SpoolUp eigene Zeilen in die user.cfg im Spielordner ein und setzt eine Windows-Variable für dein Konto (GRPC_CLIENT_SERVER_ENABLED). Gibt es schon eine user.cfg, legt SpoolUp vorher eine Kopie davon an. Beende danach den RSI Launcher, auch im Infobereich, und starte das Spiel neu.\n\nJedes Programm auf diesem PC kann dann dasselbe lesen, auch deinen aUEC-Kontostand. Andere Computer können das nicht: Der Dienst bleibt auf diesem PC.\n\nRückgängig entfernt die Zeilen von SpoolUp und diese Windows-Variable, falls SpoolUp sie angelegt hat. Der Rest der user.cfg bleibt, wie er ist." } },
         { "Turn on", new[] { "Activar", "Activer", "Einschalten" } },
         { "Undo", new[] { "Deshacer", "Défaire", "Rückgängig" } },
-        { "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows setting if SpoolUp made it", new[] { "Quita las líneas de SpoolUp de user.cfg en todas las copias de la lista, y la opción de Windows si la creó SpoolUp", "Retire les lignes de SpoolUp de user.cfg dans toutes les copies listées, et le paramètre Windows si SpoolUp l'a créé", "Entfernt die Zeilen von SpoolUp aus der user.cfg jeder aufgeführten Kopie und die Windows-Einstellung, falls SpoolUp sie angelegt hat" } },
+        { "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows variable if SpoolUp made it", new[] { "Quita las líneas de SpoolUp de user.cfg en todas las copias de la lista, y la variable de Windows si la creó SpoolUp", "Retire les lignes de SpoolUp de user.cfg dans toutes les copies listées, et la variable Windows si SpoolUp l'a créée", "Entfernt die Zeilen von SpoolUp aus der user.cfg jeder aufgeführten Kopie und die Windows-Variable, falls SpoolUp sie angelegt hat" } },
         { "Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN.", new[] { "No se encontró Star Citizen. Elige su carpeta en Ajustes, en STAR CITIZEN.", "Star Citizen est introuvable. Choisissez son dossier dans les Réglages, sous STAR CITIZEN.", "Star Citizen wurde nicht gefunden. Wähle seinen Ordner in den Einstellungen unter STAR CITIZEN." } },
-        { "Tick the copies of the game to turn live state on for, then click Turn on.", new[] { "Marca las copias del juego en las que activar el estado en directo y pulsa Activar.", "Cochez les copies du jeu pour lesquelles activer l'état en direct, puis cliquez sur Activer.", "Hake die Kopien des Spiels an, für die der Live-Status eingeschaltet werden soll, und klicke auf Einschalten." } },
+        { "Tick the copies of the game you want live state for, then click Turn on.", new[] { "Marca las copias del juego para las que quieres el estado en directo y pulsa Activar.", "Cochez les copies du jeu pour lesquelles vous voulez l'état en direct, puis cliquez sur Activer.", "Hake die Kopien des Spiels an, für die du den Live-Status willst, und klicke auf Einschalten." } },
         { "That setting couldn't be saved.", new[] { "No se pudo guardar ese ajuste.", "Ce réglage n'a pas pu être enregistré.", "Diese Einstellung konnte nicht gespeichert werden." } },
         { "Saved. Click Turn on to write this choice to user.cfg as well.", new[] { "Guardado. Pulsa Activar para escribir también esta elección en user.cfg.", "Enregistré. Cliquez sur Activer pour écrire aussi ce choix dans user.cfg.", "Gespeichert. Klicke auf Einschalten, um diese Wahl auch in die user.cfg zu schreiben." } },
         { "this build offers no live state", new[] { "esta versión no ofrece estado en directo", "cette version ne propose pas d'état en direct", "diese Version bietet keinen Live-Status" } },
@@ -438,19 +438,19 @@ static class Lang
         { "{0}: user.cfg couldn't be read.", new[] { "{0}: no se pudo leer user.cfg.", "{0} : impossible de lire user.cfg.", "{0}: Die user.cfg konnte nicht gelesen werden." } },
         { "{0}: user.cfg is a link to a file used elsewhere, so it wasn't changed.", new[] { "{0}: user.cfg es un enlace a un archivo que se usa en otro sitio, así que no se cambió.", "{0} : user.cfg est un lien vers un fichier utilisé ailleurs, il n'a donc pas été modifié.", "{0}: Die user.cfg ist eine Verknüpfung zu einer Datei, die auch anderswo genutzt wird, und wurde daher nicht geändert." } },
         { "{0}: user.cfg couldn't be written.", new[] { "{0}: no se pudo escribir user.cfg.", "{0} : impossible d'écrire user.cfg.", "{0}: Die user.cfg konnte nicht geschrieben werden." } },
-        { "Nothing ticked. Tick the copies of the game to turn live state on for.", new[] { "No hay nada marcado. Marca las copias del juego en las que activar el estado en directo.", "Rien n'est coché. Cochez les copies du jeu pour lesquelles activer l'état en direct.", "Nichts angehakt. Hake die Kopien des Spiels an, für die der Live-Status eingeschaltet werden soll." } },
+        { "Nothing ticked. Tick the copies of the game you want live state for.", new[] { "No hay nada marcado. Marca las copias del juego para las que quieres el estado en directo.", "Rien n'est coché. Cochez les copies du jeu pour lesquelles vous voulez l'état en direct.", "Nichts angehakt. Hake die Kopien des Spiels an, für die du den Live-Status willst." } },
         { "The Windows variable {0} is set, which offers Star Citizen's service to your whole network. Turn on waits until it is removed. Remove it in Windows (Edit environment variables for your account), then click Turn on again.", new[] { "La variable de Windows {0} está definida, lo que ofrece el servicio de Star Citizen a toda tu red. Activar espera hasta que se quite. Quítala en Windows (Editar las variables de entorno de esta cuenta) y pulsa Activar otra vez.", "La variable Windows {0} est définie, ce qui ouvre le service de Star Citizen à tout votre réseau. Activer attend qu'elle soit retirée. Retirez-la dans Windows (Modifier les variables d'environnement de votre compte), puis cliquez de nouveau sur Activer.", "Die Windows-Variable {0} ist gesetzt und bietet den Dienst von Star Citizen deinem ganzen Netzwerk an. Einschalten wartet, bis sie entfernt ist. Entferne sie in Windows (Umgebungsvariablen für dieses Konto bearbeiten) und klicke noch einmal auf Einschalten." } },
-        { "The setup didn't run (exit code {0}). Nothing was changed.", new[] { "La configuración no se ejecutó (código de salida {0}). No se cambió nada.", "La configuration ne s'est pas exécutée (code de sortie {0}). Rien n'a été modifié.", "Die Einrichtung lief nicht (Exit-Code {0}). Nichts wurde geändert." } },
+        { "The setup didn't run (error {0}). Nothing was changed.", new[] { "La configuración no se ejecutó (error {0}). No se cambió nada.", "La configuration ne s'est pas exécutée (erreur {0}). Rien n'a été modifié.", "Die Einrichtung lief nicht (Fehler {0}). Nichts wurde geändert." } },
         { "{0}: your own actions line in user.cfg was left as it is.", new[] { "{0}: tu propia línea de acciones en user.cfg se dejó como está.", "{0} : votre propre ligne d'actions dans user.cfg a été laissée telle quelle.", "{0}: Deine eigene Aktionen-Zeile in der user.cfg blieb, wie sie ist." } },
-        { "Couldn't set the Windows setting {0}: {1}", new[] { "No se pudo ajustar la opción de Windows {0}: {1}", "Impossible de régler le paramètre Windows {0} : {1}", "Die Windows-Einstellung {0} konnte nicht gesetzt werden: {1}" } },
+        { "Couldn't set the Windows variable {0}: {1}", new[] { "No se pudo ajustar la variable de Windows {0}: {1}", "Impossible de régler la variable Windows {0} : {1}", "Die Windows-Variable {0} konnte nicht gesetzt werden: {1}" } },
         { "Test mode: nothing was written.", new[] { "Modo prueba: no se escribió nada.", "Mode test : rien n'a été écrit.", "Testmodus: Nichts wurde geschrieben." } },
         { "Turned on for {0}.", new[] { "Activado para {0}.", "Activé pour {0}.", "Eingeschaltet für {0}." } },
         { "Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says.", new[] { "Ahora cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego. El panel ENLACE CON EL JUEGO mostrará entonces lo que dice el juego.", "Quittez maintenant le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu. Le panneau LIAISON AVEC LE JEU affichera alors ce que dit le jeu.", "Beende jetzt den RSI Launcher, auch im Infobereich, und starte das Spiel neu. Das Feld SPIELVERBINDUNG zeigt dann, was das Spiel meldet." } },
         { "Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", new[] { "Se quitaron las líneas de SpoolUp de user.cfg para {0}. La copia que guardó SpoolUp, user.cfg.spoolup-backup, sigue junto a él.", "Les lignes de SpoolUp ont été retirées de user.cfg pour {0}. La copie gardée par SpoolUp, user.cfg.spoolup-backup, est toujours à côté.", "Die Zeilen von SpoolUp wurden für {0} aus der user.cfg entfernt. Die Kopie von SpoolUp, user.cfg.spoolup-backup, liegt weiter daneben." } },
-        { "Removed the Windows setting {0}.", new[] { "Se quitó la opción de Windows {0}.", "Le paramètre Windows {0} a été retiré.", "Die Windows-Einstellung {0} wurde entfernt." } },
-        { "Put the Windows setting {0} back as it was.", new[] { "La opción de Windows {0} volvió a como estaba.", "Le paramètre Windows {0} a été remis comme avant.", "Die Windows-Einstellung {0} ist wieder wie zuvor." } },
-        { "Left the Windows setting {0} as it is: it was changed since SpoolUp set it.", new[] { "La opción de Windows {0} se dejó como está: cambió desde que SpoolUp la ajustó.", "Le paramètre Windows {0} a été laissé tel quel : il a changé depuis que SpoolUp l'a réglé.", "Die Windows-Einstellung {0} blieb, wie sie ist: Sie wurde geändert, seit SpoolUp sie gesetzt hat." } },
-        { "Left the Windows setting {0} as it is: SpoolUp didn't create it.", new[] { "La opción de Windows {0} se dejó como está: no la creó SpoolUp.", "Le paramètre Windows {0} a été laissé tel quel : ce n'est pas SpoolUp qui l'a créé.", "Die Windows-Einstellung {0} blieb, wie sie ist: SpoolUp hat sie nicht angelegt." } },
+        { "Removed the Windows variable {0}.", new[] { "Se quitó la variable de Windows {0}.", "La variable Windows {0} a été retirée.", "Die Windows-Variable {0} wurde entfernt." } },
+        { "Put the Windows variable {0} back as it was.", new[] { "La variable de Windows {0} volvió a como estaba.", "La variable Windows {0} a été remise comme avant.", "Die Windows-Variable {0} ist wieder wie zuvor." } },
+        { "Left the Windows variable {0} as it is: it was changed since SpoolUp set it.", new[] { "La variable de Windows {0} se dejó como está: cambió desde que SpoolUp la ajustó.", "La variable Windows {0} a été laissée telle quelle : elle a changé depuis que SpoolUp l'a réglée.", "Die Windows-Variable {0} blieb, wie sie ist: Sie wurde geändert, seit SpoolUp sie gesetzt hat." } },
+        { "Left the Windows variable {0} as it is: SpoolUp didn't create it.", new[] { "La variable de Windows {0} se dejó como está: no la creó SpoolUp.", "La variable Windows {0} a été laissée telle quelle : ce n'est pas SpoolUp qui l'a créée.", "Die Windows-Variable {0} blieb, wie sie ist: SpoolUp hat sie nicht angelegt." } },
         { "Nothing of SpoolUp's was found in user.cfg.", new[] { "No se encontró nada de SpoolUp en user.cfg.", "Rien de SpoolUp n'a été trouvé dans user.cfg.", "In der user.cfg wurde nichts von SpoolUp gefunden." } },
         { "Quit the RSI Launcher, from the tray too, before you start the game again.", new[] { "Cierra el RSI Launcher, también desde la bandeja, antes de volver a iniciar el juego.", "Quittez le RSI Launcher, y compris dans la zone de notification, avant de relancer le jeu.", "Beende den RSI Launcher, auch im Infobereich, bevor du das Spiel wieder startest." } },
     };
@@ -1734,7 +1734,7 @@ class DeckWindow : Form
             case "connecting": line = "CONNECTING"; break;
             case "no-schema":
                 dot = Hud.Warn; line = "CAN'T READ THIS BUILD";
-                note = Lang.T("SpoolUp couldn't find the game's data definitions in StarCitizen.exe.");
+                note = Lang.T("SpoolUp couldn't read what it needs from StarCitizen.exe.");
                 break;
             case "unsupported":
                 dot = Hud.Warn; line = "NEEDS A NEWER SPOOLUP";
@@ -3245,7 +3245,7 @@ class GameLinkWindow : HudDialog
 
         Panel("SPOOLUP", 16, 218, 396, 190);
         liveState = Switch("Light the deck from the game's live state", true, 32, 258, 364);
-        liveState.Tip = "Off: every lit button is what SpoolUp pressed, as before.";
+        liveState.Tip = "Off: lit buttons follow your taps and the readouts are hidden, as before 2.3.";
         liveState.Click = delegate { Save("liveState", liveState.On ? "on" : "off"); };
         Caption("Buttons use", 32, 296);
         Field(buttonsUse, 32, 314, 364, 32);
@@ -3258,10 +3258,10 @@ class GameLinkWindow : HudDialog
 
         Panel("WHAT THIS DOES", 428, 16, 396, 392);
         var what = Hint("Star Citizen can tell programs on this PC what your ship is doing: gear, power, warnings. SpoolUp uses that to light the deck's buttons from the game. " +
-            "To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows setting for your account (GRPC_CLIENT_SERVER_ENABLED). " +
-            "It keeps a copy of user.cfg first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\n" +
-            "Any program on this PC can then read the same, your aUEC balance included. Other computers can't: SpoolUp never opens it to your network.\n\n" +
-            "Undo removes SpoolUp's lines and that Windows setting, if SpoolUp made it. Nothing else in user.cfg is touched.", 444, 56, 364, 344);
+            "To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows variable for your account (GRPC_CLIENT_SERVER_ENABLED). " +
+            "If there is a user.cfg already, SpoolUp keeps a copy of it first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\n" +
+            "Any program on this PC can then read the same, your aUEC balance included. Other computers can't: the service stays on this PC.\n\n" +
+            "Undo removes SpoolUp's lines and that Windows variable, if SpoolUp made it. The rest of user.cfg stays as it is.", 444, 56, 364, 344);
         what.Color = Hud.Ink;
 
         Panel("STATUS", 16, 420, 808, 184);
@@ -3269,7 +3269,7 @@ class GameLinkWindow : HudDialog
 
         turnOn = Primary("Turn on", 496, 616, 112, delegate { TurnOn(); });
         undo = Button("Undo", 616, 616, 100, delegate { Undo(); });
-        undo.Tip = "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows setting if SpoolUp made it";
+        undo.Tip = "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows variable if SpoolUp made it";
         Button("Close", 724, 616, 100, delegate { Close(); });
         Accept = delegate { if (turnOn.Enabled) TurnOn(); };
         Cancel = Close;
@@ -3284,13 +3284,13 @@ class GameLinkWindow : HudDialog
         }
         Fill(true);
         // The command itself didn't answer: that isn't "no game" (its exit code 2).
-        if (!ran && ranCode != 2) ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", ranCode), Hud.Bad);
+        if (!ran && ranCode != 2) ShowStatus(Lang.F("The setup didn't run (error {0}). Nothing was changed.", ranCode), Hud.Bad);
         else if (copies.Count == 0) ShowStatus(Lang.T("Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN."), Hud.Warn);
         else if (AllOn())
             // Set up already, and the panel may still say it isn't: the game was started by a
             // launcher that was running before the variable was set.
             ShowStatus(Lang.F("Live state is turned on for {0}. If the GAME LINK panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", AllNames(), Lang.T("NOT SET UP")), Hud.Dim);
-        else ShowStatus(Lang.T("Tick the copies of the game to turn live state on for, then click Turn on."), Hud.Dim);
+        else ShowStatus(Lang.T("Tick the copies of the game you want live state for, then click Turn on."), Hud.Dim);
     }
 
     bool AllOn()
@@ -3543,7 +3543,7 @@ class GameLinkWindow : HudDialog
             if (list.GetItemChecked(i)) ids.Add(GameFolder.Text(copies[i], "id"));
         if (ids.Count == 0)
         {
-            ShowStatus(Lang.T("Nothing ticked. Tick the copies of the game to turn live state on for."), Hud.Warn);
+            ShowStatus(Lang.T("Nothing ticked. Tick the copies of the game you want live state for."), Hud.Warn);
             return;
         }
         if (OpenToNetwork())
@@ -3558,7 +3558,7 @@ class GameLinkWindow : HudDialog
         var result = Run("apply --copy " + string.Join(" --copy ", ids.ToArray()) + " --actions " + (mode == "keys" ? "off" : "on"), out code);
         if (result == null)
         {
-            ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
+            ShowStatus(Lang.F("The setup didn't run (error {0}). Nothing was changed.", code), Hud.Bad);
             return;
         }
         var done = new List<string>();
@@ -3582,7 +3582,7 @@ class GameLinkWindow : HudDialog
         if (done.Count > 0 && !dryRun)
         {
             try { SetVariable(); }
-            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows setting {0}: {1}", Variable, ex.Message)); }
+            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows variable {0}: {1}", Variable, ex.Message)); }
         }
         // What went wrong first: the box shows the top of a long report.
         var text = new StringBuilder();
@@ -3613,7 +3613,7 @@ class GameLinkWindow : HudDialog
             var result = Run("undo --copy " + string.Join(" --copy ", ids.ToArray()), out code);
             if (result == null)
             {
-                ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
+                ShowStatus(Lang.F("The setup didn't run (error {0}). Nothing was changed.", code), Hud.Bad);
                 return;
             }
             foreach (var c in Channels(result))
@@ -3631,7 +3631,7 @@ class GameLinkWindow : HudDialog
         if (!dryRun)
         {
             try { variable = UndoVariable(); }
-            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows setting {0}: {1}", Variable, ex.Message)); }
+            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows variable {0}: {1}", Variable, ex.Message)); }
         }
         var text = new StringBuilder();
         if (dryRun) Add(text, Lang.T("Test mode: nothing was written."));
@@ -3639,11 +3639,11 @@ class GameLinkWindow : HudDialog
         if (done.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}.", string.Join(", ", done.ToArray())));
         if (copied.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", string.Join(", ", copied.ToArray())));
         if (created.Count > 0) Add(text, Lang.F("Removed the user.cfg SpoolUp created for {0}.", string.Join(", ", created.ToArray())));
-        if (variable == "removed") Add(text, Lang.F("Removed the Windows setting {0}.", Variable));
-        else if (variable == "restored") Add(text, Lang.F("Put the Windows setting {0} back as it was.", Variable));
-        else if (variable == "left") Add(text, Lang.F("Left the Windows setting {0} as it is: it was changed since SpoolUp set it.", Variable));
+        if (variable == "removed") Add(text, Lang.F("Removed the Windows variable {0}.", Variable));
+        else if (variable == "restored") Add(text, Lang.F("Put the Windows variable {0} back as it was.", Variable));
+        else if (variable == "left") Add(text, Lang.F("Left the Windows variable {0} as it is: it was changed since SpoolUp set it.", Variable));
         else if (!dryRun && !string.IsNullOrEmpty(ReadVariable(Variable, EnvironmentVariableTarget.User)))
-            Add(text, Lang.F("Left the Windows setting {0} as it is: SpoolUp didn't create it.", Variable));
+            Add(text, Lang.F("Left the Windows variable {0} as it is: SpoolUp didn't create it.", Variable));
         if (!undone && variable == "" && problems.Length == 0 && !dryRun) Add(text, Lang.T("Nothing of SpoolUp's was found in user.cfg."));
         else if (undone || variable == "removed" || variable == "restored")
             Add(text, Lang.T("Quit the RSI Launcher, from the tray too, before you start the game again."));
