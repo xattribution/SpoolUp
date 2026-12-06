@@ -79,10 +79,13 @@
   const PLACE_MS = 1000;
   let strip = null;
   let placedAt = 0;
+  let before = false; // placed before the status, not after it
 
   // The strip goes in the top bar's free space: right after the connection status, up to
-  // the next button. Items that don't fit are left out, the last of ITEMS first, and with
-  // no room at all (a phone) the strip stays away. It never lies over a button.
+  // the next button, or before the status where it sits against the next button (the
+  // tabbed layout). Items that don't fit are left out, the last of ITEMS first, and with
+  // no room at all (a phone held upright) the strip stays away. It is no wider than the
+  // room it was given, so a number that grows doesn't push it over a button.
   const statusBox = () => [...document.querySelectorAll(".hud-status, #status")].find((el) => el.getClientRects().length);
   // Where the status text ends.
   function statusEnd(anchor) {
@@ -104,14 +107,32 @@
       const r = el.getBoundingClientRect();
       if (r.width && r.bottom > top && r.top < top + height && r.right > left && r.left - 10 < right) right = r.left - 10;
     }
-    strip.style.left = `${left}px`;
     strip.style.top = `${Math.max(0, top)}px`;
+    strip.style.maxWidth = "";
     const pad = strip.offsetWidth - strip.clientWidth + 24; // the border and the padding
-    let used = pad;
-    let fit = 0;
-    for (const item of strip.children) {
-      used += item.offsetWidth + (fit ? 14 : 0);
-      if (used > right - left) item.hidden = true; else fit++;
+    const into = (from, to) => {
+      let used = pad;
+      let fit = 0;
+      for (const item of strip.children) {
+        item.hidden = false;
+        used += item.offsetWidth + (fit ? 14 : 0);
+        if (used > to - from) item.hidden = true; else fit++;
+      }
+      strip.style.left = `${from}px`;
+      strip.style.maxWidth = `${Math.max(0, to - from)}px`;
+      return fit;
+    };
+    let fit = into(left, right);
+    before = false;
+    if (!fit) {
+      let from = 8;
+      for (const el of anchor.parentElement.children) {
+        if (el === anchor) break;
+        const r = el.getBoundingClientRect();
+        if (r.width) from = Math.max(from, Math.round(r.right + 14));
+      }
+      fit = into(from, Math.round(a.left - 14));
+      before = fit > 0;
     }
     strip.classList.toggle("nofit", !fit);
   }
@@ -122,6 +143,7 @@
     if (!strip || !strip.classList.contains("show")) return;
     const anchor = statusBox();
     if (!anchor) { place(); return; }
+    if (before) { if (strip.getBoundingClientRect().right > anchor.getBoundingClientRect().left - 8) place(); return; }
     const gap = (parseFloat(strip.style.left) || 0) - statusEnd(anchor);
     if (gap < 8 || gap > 40) place();
   }
@@ -143,6 +165,7 @@
     const redrawn = have !== shown.map(([key]) => key).join(" ");
     if (redrawn) {
       strip.textContent = "";
+      strip.setAttribute("aria-label", tr("Readouts from the game")); // in the language of now
       for (const [key, label] of shown) {
         const item = document.createElement("span");
         item.dataset.key = key;
@@ -165,7 +188,6 @@
 
   // Button id -> the reading shown in its corner: what is left to launch.
   const COUNTS = { "cb-decoy": "cm.decoy", "cb-noise": "cm.noise" };
-      strip.setAttribute("aria-label", tr("Readouts from the game")); // in the language of now
   function count(el, key) {
     const v = get(key);
     let badge = el.querySelector(":scope > .tele-count");

@@ -22,8 +22,10 @@ offers today.
   before.
 - **Readouts.** The deck's top bar shows speed, fuel, altitude and G from the
   game (hull and shields when a build sends them), and Decoy and Noise show how
-  many are left. **Readouts** in Deck settings turns the strip off on a device,
-  and the new **Game link** line there says how the link stands.
+  many are left. A phone held upright has no room for the strip. **Readouts**
+  in Deck settings turns the strip off on a device, and the new **Game link**
+  line there says how the link stands. **Reset button lights** now leaves a
+  button the game reports as the game says.
 - **Set up Star Citizen...** The app window has a new **GAME LINK** panel that
   says how the link stands: not set up, connecting, waiting for you to spawn,
   or live. Its **Set up Star Citizen...** (also in Settings) turns live state on

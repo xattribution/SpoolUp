@@ -559,8 +559,10 @@ that is on, SpoolUp reads it and shows it on every paired deck:
   unlit and shows a **?** where it would say OFF.
 - **Readouts.** The top bar shows speed, fuel, altitude above ground and G, and
   hull and shields on a build that sends them. Decoy and Noise show how many
-  are left. **Readouts** in Deck settings turns the strip off on that device,
-  and **Game link** there says how the link stands.
+  are left. The strip sits in the top bar's free space and leaves out what
+  doesn't fit; a phone held upright has no room for it. **Readouts** in Deck
+  settings turns the strip off on that device, and **Game link** there says
+  how the link stands.
 
 It only changes what the deck shows: SpoolUp presses no key and sends the game
 nothing because of what the game reports. It connects to the game on this PC
