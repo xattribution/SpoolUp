@@ -92,7 +92,9 @@ them when you touch one of its modules). For everything else, check by hand
 before you call a change done:
 
 1. `node --check` every JavaScript file you changed.
-2. `node tools/make-profile.js --check` (the installer build runs it too).
+2. `node tools/make-profile.js --check` (the installer build runs it too), and
+   `node tools/check-api-actions.js` if you touched `data/sc-api-actions.json`
+   or a button's `scAction`.
 3. Rerun the generators if you touched a layout, make sure their output is
    committed, and run `node tools/check-grid.js`.
 4. Run a dry-run server, which presses no keys:

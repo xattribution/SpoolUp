@@ -134,9 +134,62 @@ node --test tools/test-grpcwire.js tools/test-scschema.js tools/test-sclocal.js 
 
 `--game-link-port <n> --game-exe <file>`, only together with `--dry-run`, point
 the link at a made-up game and its made-up exe; the showcase then lists the
-readouts above its key log. With `SPOOLUP_SC_FIXTURES=<folder>` set,
+readouts above its key log, and says for each press whether it went to the game
+as an action. With `SPOOLUP_SC_FIXTURES=<folder>` set,
 `tools/test-gamestate.js` also reads real recorded frames from that folder.
 Nothing here has been run against the game itself yet.
+
+#### Game actions
+
+With `"gameActions": "auto"` or `"api"`, a press may go to the game as a game
+action (`TriggerGameAction`) instead of keys. `route(btn, "tap" | "hold")` in
+`server.js` decides, once, when the press arrives: `queueTap()` for taps, voice
+and steps, the top of the `down` handler for holds. Its answer (`via`) rides
+with the press through `queueTap()` and `tapButton()`, so a setting or the link
+changing meanwhile can't split one press across two paths, and a hold's release
+follows the path its press took. A button goes by action when it has an
+`scAction` that the game lists on this connection and `data/sc-api-actions.json`
+allows (`link.action()`), and it is a plain tap, or a hold the game holds itself
+(Radar Ping). The table lists every action the game has listed with a `route`:
+`keys` for eject, self-destruct, engage quantum and emergency exit, for the door
+and port actions (the game answered `FAILED` for them) and for the on-foot maps
+(the game answers `MAP_INACTIVE` from a seat). An action that isn't in the table
+is never sent. `node tools/check-api-actions.js` checks it.
+
+`link.trigger()` sends one request and maps the answer to a result:
+
+| the game's answer | result | `auto` | `api` |
+|---|---|---|---|
+| `OK` | `ok` | done, never sent again | the same |
+| `UNKNOWN_ACTION`, `FAILED`, `HOLD_NOT_ALLOWED`, `FILTERED`, or a request the transport proves was never handled | `nothing` | the button's keys, after the focus, unbound, held-modifier and tablet-gone checks again | no key; the tablet hears `refused` |
+| `MAP_INACTIVE`, `RATE_LIMITED` | `inactive`, `limited` | no key; `refused` | the same |
+| status 0, a number SpoolUp doesn't know, an answer it can't read, no answer in 1.8 s, the connection closing after the request went out | `unknown` | no key; `noanswer`; actions pause until the game has listed them again | the same |
+
+An action tap waits in `tapsAhead` by its button's keys, like a key tap. An
+action hold puts no key down and sends nothing while the finger is down; the
+lift queues one tap with `hold_ms` (at least `tapMs`, at most 5000), and a hold
+that is dropped (the tablet gone, 2 minutes) sends nothing. A dry run sends
+actions only to a made-up game named with the two flags above.
+
+```
+node --test tools/test-routing.js     every row above, the queue, the holds; about a minute
+node --test tools/test-setup.js       --game-link-setup against a made-up game folder
+```
+
+#### Set up Star Citizen
+
+`--game-link-setup status | apply | undo --channel <name> [--actions on|off]`
+is the only thing that writes the game's `user.cfg`; the app window's
+**Set up Star Citizen...** runs it (`GameLinkWindow` in `native/launcher.cs`)
+and sets the `GRPC_CLIENT_SERVER_ENABLED` variable for the Windows account
+itself. It prints one line of JSON and exits 0, 1 (bad arguments), 2 (no copy
+of the game) or 4 (a file couldn't be written, or was left alone because it
+opens the service to the network). It writes one marked block with the
+telemetry line and the actions line, keeps the file's bytes, line ends and
+byte-order mark, copies the file to `user.cfg.spoolup-backup` before the block
+first goes in, and `undo` removes its own lines only. With `--dry-run` it says
+what it would write and writes nothing. The comment above it in `server.js`
+has the rest.
 
 ### The apps' discovery
 
@@ -170,7 +223,7 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |
-| `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile |
+| `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile; the game actions SpoolUp may send through the game link, and the ones that stay on keys (`sc-api-actions.json`) |
 | `native/` | C# sources: `launcher.cs` (the app window), `keysender.cs`, `voice.cs`, `sound.cs` |
 | `tools/` | generators for the phone layout, starter layouts and keybind profile, the grid layout check (`check-grid.js`) and the demo recorder |
 | `scripts/` | the installer build and release notes |

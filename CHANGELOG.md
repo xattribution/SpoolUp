@@ -18,6 +18,23 @@ before tagging a release.
   game (hull and shields when a build sends them), and Decoy and Noise show how
   many are left. **Readouts** in Deck settings turns the strip off on a device,
   and the new **Game link** line there says how the link stands.
+- **Set up Star Citizen...** The app window has a new **GAME LINK** panel that
+  says how the link stands: not set up, connecting, waiting for you to spawn,
+  or live. Its **Set up Star Citizen...** (also in Settings) turns live state on
+  for the copies of the game you tick: it adds SpoolUp's own lines to
+  `user.cfg`, after keeping a copy as `user.cfg.spoolup-backup`, and sets
+  `GRPC_CLIENT_SERVER_ENABLED` for your Windows account. **Undo** removes
+  SpoolUp's lines and that setting again, if SpoolUp made it. It never opens
+  the game's service to your network, and leaves a file that does alone.
+- **Game actions, off unless you choose them.** A build of Star Citizen that
+  lists actions can take some buttons as actions instead of key presses.
+  **Buttons use** in Set up Star Citizen... picks **Keys only** (the default),
+  **Game actions, keys as a backup** or **Game actions only**. A press is still
+  one press: an action is sent once, keys follow only when the game says it did
+  nothing, and when the game doesn't answer the deck says "No answer from the
+  game" and presses nothing. Eject, self-destruct, engage quantum and emergency
+  exit always press keys. No build lists actions as of 6 Dec 2026, so today
+  every button presses keys whichever you choose.
 - It only changes what the deck shows. SpoolUp presses no key and sends the game
   nothing because of what the game reports, connects to this PC only
   (`127.0.0.1`), and keeps your aUEC balance, player name and the ids of your

@@ -246,6 +246,9 @@ stands still if Windows' "Show animations" is off).
   check, tap length, voice on/off and language, what to do about a Public
   network, the [Star Citizen folder](#star-citizen-folder), the window's
   [language](#languages), and **Install keybind profile**.
+- **GAME LINK** says how the link to the game's
+  [live state](#live-state-from-the-game) stands, and **Set up Star
+  Citizen...** turns it on.
 - **Edit layout** opens the [layout editor](#layout-editor).
 - **Start with Windows** starts it in the tray when you log in. **Settings
   folder** opens the folder with `config.json` and your own layouts.
@@ -506,7 +509,16 @@ balance, player name and the ids of your ship and seat on the PC. Stream Decks
 get the lit buttons and no readouts. `"liveState": false` in `config.json`
 turns it off.
 
-**Turning it on in the game.** The game reads this once when it starts:
+**Turning it on in the game.** Click **Set up Star Citizen...** in the app
+window's GAME LINK panel (it is in Settings too), tick the copies of the game
+and click **Turn on**. SpoolUp adds its own marked lines to `user.cfg` in each
+ticked copy's folder, after keeping a copy of the file beside it as
+`user.cfg.spoolup-backup`, and sets the variable below for your Windows
+account. Then quit the RSI Launcher, from the tray too, and start the game
+again: the game reads this once when it starts. The GAME LINK panel then says
+what the game answers. **Undo** takes SpoolUp's lines out of `user.cfg` again
+and removes the variable if SpoolUp created it; nothing else in the file is
+touched. By hand, it is:
 
 - LIVE 4.10: add a Windows environment variable for your user,
   `GRPC_CLIENT_SERVER_ENABLED` with the value `true` (Windows Settings, search
@@ -526,6 +538,32 @@ Star Citizen's service is undocumented, and CIG can change or remove it with
 any patch. SpoolUp then goes back to lights that follow your taps. This part was
 built from what community projects found and checked against recordings of real
 sessions; it hasn't been run against the game itself yet.
+
+### Game actions
+
+Some builds of Star Citizen also take a press as a game action from programs on
+your PC, with no key involved. **Buttons use** in **Set up Star Citizen...**
+chooses what the deck's buttons send:
+
+- **Keys only**, the default: every button presses keys, as always.
+- **Game actions, keys as a backup:** a button whose action the game lists is
+  sent as that action. If the game says it did nothing, SpoolUp presses the
+  button's keys instead.
+- **Game actions only:** the same buttons go by action, and when the game
+  refuses one the deck says so and no key is pressed.
+
+Every other button presses keys in all three. A press is still one press: an
+action is sent once and never again. When the game doesn't answer in time, the
+deck shows "No answer from the game" and SpoolUp presses nothing, because the
+press may have landed. The "only while Star Citizen is in front" check applies
+to actions as it does to keys. Eject, self-destruct, engage quantum and
+emergency exit always press keys, and so do the door buttons, mobiGlas, the
+Star Map and emotes, which the game refuses in the places they are used most.
+
+Turning actions on in the game lets every program on your PC send them, not
+only SpoolUp. No build of Star Citizen lists actions as of 6 Dec 2026, so today
+every button presses keys whichever you choose, and this part hasn't been run
+against the game.
 
 ### Open websites on the PC
 
@@ -733,6 +771,7 @@ Uninstalling keeps them unless you choose to delete them.
 | `gameFolders` | the Star Citizen folder to use instead of finding it automatically: a `StarCitizen` folder, the folder holding it, or one channel's folder (`D:\Games\StarCitizen\PTU`); set with Settings → Star Citizen → **Change...** | `[]` (automatic) |
 | `gameLog` | `false` stops reading Star Citizen's Game.log for battle alerts | on |
 | `liveState` | `false` stops reading [live state](#live-state-from-the-game) from the game: every lit button follows your taps | on |
+| `gameActions` | what buttons send: `keys`, `auto` ([game actions](#game-actions) where the game lists them, keys as a backup) or `api` (game actions only, for those buttons); set with **Set up Star Citizen...** | `keys` |
 | `discovery` | answers the SpoolUp apps on your local network so they can list this PC (mDNS, `_spoolup._tcp`, UDP 5353), with its name, port and version; `false` turns it off (Settings → Network → Let the SpoolUp app find this PC) | on |
 | `tapMs` | how long a tap holds the key, in milliseconds (20 to 200: Star Citizen takes a longer press for a hold) | `60` |
 | `onlyWhenGameFocused` | only press keys while Star Citizen is in front; `false` sends them to whatever window is in front | `true` |

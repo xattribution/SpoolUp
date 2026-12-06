@@ -68,6 +68,13 @@ groups the game answers for. A press of such a button sends no `state`: the
 lamp changes when the game says so. The deck's readouts (`{t:"tele", ...}`) are
 not sent to `device=streamdeck`.
 
+With `gameActions` set to `auto` or `api`, the server may send a button to the
+game as a game action instead of keys. Nothing changes for a client: it still
+sends `tap`, `down` and `up` with a button id. Where a tablet hears
+`{t:"refused", id, why}` (the game didn't take the action) or
+`{t:"noanswer", id}` (the game didn't answer, so no key was pressed either), a
+`device=streamdeck` client hears `{t:"blocked", id}`.
+
 One press per tap holds for the plugin as for the deck: a key press is one `tap`,
 and a dial notch is one `tap` (at most 5 per turn).
 

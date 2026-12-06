@@ -36,8 +36,17 @@ SpoolUp is meant to be safe on your own home network. These are in scope:
   public**.
 - The updater installing anything that **isn't the release's installer**, or
   installing it when its checksum doesn't match.
-- SpoolUp reading or changing the **game's memory or program files**, or
-  any data beyond what the README describes.
+- SpoolUp reading or changing the **game's memory**, changing its **program
+  files**, or reading or writing any data beyond what the README describes. In
+  the game's folder it writes the keybind profile, and its own marked lines in
+  `user.cfg` when you click **Turn on** in Set up Star Citizen...; it reads
+  `StarCitizen.exe` on disk for the game's description of its data.
+- SpoolUp **opening Star Citizen's local service to your network**, connecting
+  to it anywhere but on this PC (`127.0.0.1`), or sending a deck your aUEC
+  balance, player name or the ids of your ship.
+- A tablet being able to **name a game action** (it can only press the
+  layout's buttons), change what buttons send, or cause a write to `user.cfg`.
+- **One press reaching the game twice**, as a game action and as keys.
 
 ## Known limits (not vulnerabilities)
 
