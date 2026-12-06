@@ -318,26 +318,66 @@ for (const [name, answer] of [
   ["a timeout", () => ({ handled: "unknown", grpc: null, body: null, why: "timeout" })],
   ["the socket closing", () => ({ handled: "unknown", grpc: null, body: null, why: "socket-closed" })],
 ]) {
-  run(`${name}: unknown, no second request, and actions pause until the game has listed them again`, { settings: { liveState: true, gameActions: "auto" } }, async (w) => {
+  run(`${name}: unknown, no second request, and actions pause for 30 seconds whatever the game lists`, { settings: { liveState: true, gameActions: "auto" } }, async (w) => {
     await live(w);
     w.answer = answer;
+    const sent = () => w.calls.filter((c) => c.path.includes("TriggerGameAction")).length;
     const verdict = await w.link.trigger("v_lights");
     assert.equal(verdict.result, "unknown");
-    assert.equal(w.calls.filter((c) => c.path.includes("TriggerGameAction")).length, 1);
+    assert.equal(sent(), 1);
     assert.equal(w.link.status().actions, "paused");
     assert.equal(w.link.action("v_lights"), null);
     assert.deepEqual(await w.link.trigger("v_lights"), { result: "nothing", status: "not-listed" }, "the next press is told to use keys, with no request");
-    assert.equal(w.calls.filter((c) => c.path.includes("TriggerGameAction")).length, 1);
-    // A new connection, and still paused until its list has arrived.
+    assert.equal(sent(), 1);
+    // A new connection at once, for the lamps. Its list doesn't end the pause.
     await w.pass(600);
     assert.equal(w.opened.length, 2);
-    assert.equal(w.link.action("v_lights"), null);
-    assert.equal(w.link.status().actions, "paused");
     w.frame(VEHICLE); await settle();
+    assert.equal(w.state(), "live");
+    assert.deepEqual([w.link.status().actions, w.link.status().listed], ["paused", 3], "listed again, and still paused");
+    assert.equal(w.link.action("v_lights"), null);
+    assert.deepEqual(await w.link.trigger("v_lights"), { result: "nothing", status: "not-listed" });
+    await w.pass(28000);
+    assert.equal(w.link.status().actions, "paused");
+    assert.equal(sent(), 1, "one request in half a minute, however often the button is pressed");
+    await w.pass(2000);
     assert.equal(w.link.status().actions, "ready");
     assert.ok(w.link.action("v_lights"));
+    assert.equal(w.opened.length, 2, "the pause ending opens nothing");
   });
 }
+
+run("actions pause twice as long when the next answer can't be read either, and setting buttons back to keys ends a pause", { settings: { liveState: true, gameActions: "auto" } }, async (w) => {
+  await live(w);
+  const hang = () => ({ handled: "unknown", grpc: null, body: null, why: "timeout" });
+  const again = async () => { await w.pass(600); w.frame(VEHICLE); await settle(); };
+  w.answer = hang;
+  await w.link.trigger("v_lights"); await again();
+  await w.pass(30000);
+  assert.equal(w.link.status().actions, "ready");
+  await w.link.trigger("v_lights"); await again();
+  await w.pass(31000);
+  assert.equal(w.link.status().actions, "paused", "the second pause is longer than 30 seconds");
+  await w.pass(29000);
+  assert.equal(w.link.status().actions, "ready");
+  // The clock set back an hour: a pause can't be left standing for that hour.
+  await w.link.trigger("v_lights"); await again();
+  assert.equal(w.link.status().actions, "paused");
+  w.t -= 3600000; w.frame(VEHICLE); await w.pass(1000);
+  assert.equal(w.link.status().actions, "ready");
+  // An answer the game gives ends the doubling; keys and back ends the pause itself.
+  w.answer = () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: "ok" })), why: "ok" });
+  assert.equal((await w.link.trigger("v_lights")).result, "ok");
+  w.answer = hang;
+  await w.link.trigger("v_lights"); await again();
+  assert.equal(w.link.status().actions, "paused");
+  assert.ok(w.logs.filter((l) => l.includes("actions pause for 30 seconds")).length === 2, w.logs.filter((l) => l.includes("actions pause")).join(" | "));
+  w.settings.gameActions = "keys"; w.link.again(); await settle();
+  assert.equal(w.link.status().actions, "off");
+  w.settings.gameActions = "auto"; w.link.again(); await settle();
+  w.frame(VEHICLE); await settle();
+  assert.equal(w.link.status().actions, "ready");
+});
 
 run("more frames than a second needs are counted, not read, and a flood ends the connection for a minute", async (w) => {
   await live(w);

@@ -458,6 +458,15 @@ function actions(title, makeGame, real = false) {
   describe(title, { skip: noSocket }, () => {
     let game, srv, deck;
     const relisted = (lists) => until("the game to list its actions again", () => game.lists > lists && srv.link.state === "live" && srv.link.actions === "ready", 15000);
+    // After an answer nobody could read: connected and listed again, and paused all the same.
+    const relistedPaused = (lists) => until("the game to list its actions again", () => game.lists > lists && srv.link.state === "live" && srv.link.listed > 0 && srv.link.actions === "paused", 15000);
+    // Setting buttons back to keys ends a pause, so the next test needn't wait half a minute.
+    const unpause = async () => {
+      srv.set("gameActions", "keys");
+      await until("actions off", () => srv.link.actions === "off");
+      srv.set("gameActions", "auto");
+      await srv.actionsReady();
+    };
     // One tap of Lights, and what came of it.
     const tapLights = async (wait = 400) => {
       const m = mark(srv, deck, game);
@@ -555,30 +564,30 @@ function actions(title, makeGame, real = false) {
       ["a status no one knows", { number: 99 }],
     ];
     for (const [what, how] of lost) {
-      test(`${what}: no key, "No answer from the game", and the request is never sent again`, async () => {
+      test(`${what}: no key, "No answer from the game", the request is never sent again, and the next tap presses keys`, async () => {
         const lists = game.lists;
         game.answers.set("v_lights", how);
-        if (how.hang) game.listDelayMs = 1000; // keeps "before the game has listed again" open
         const m = mark(srv, deck, game);
         deck.tap("fa-lights");
         await until("the tablet to hear", () => deck.heard.slice(m.heard).some((msg) => msg.t === "noanswer"), 5000);
         const took = Date.now() - m.at;
         if (how.hang || how.delayMs) assert.ok(took >= 1500 && took < 3000, `told after ${took} ms`);
-        // The next tap, before the game has listed its actions anew, is keys from the start.
-        game.answers.clear();
-        if (how.hang) {
-          deck.tap("fa-lights");
-          await until("the keys", () => srv.keys.length >= m.keys + 2);
-          game.listDelayMs = 0;
-        }
-        await relisted(lists);
-        // Past the late answer, and past the new connection: still one request, no key.
+        // Connected again, the actions listed again, and past the late answer: for half a
+        // minute the next tap is keys from the start all the same, with the game still
+        // answering as it did.
+        await relistedPaused(lists);
         await sleep(how.delayMs ? 1200 : 300);
+        assert.equal(since(m, srv, deck, game).downs, 0, "no key for the unanswered tap");
+        deck.tap("fa-lights");
+        await until("the keys", () => srv.keys.length >= m.keys + 2);
+        await quiet();
+        game.answers.clear();
         const got = since(m, srv, deck, game);
         assert.equal(got.calls.length, 1);
-        assert.equal(got.downs, how.hang ? 1 : 0);
-        assert.equal(got.ups, got.downs);
+        assert.equal(got.downs, 1);
+        assert.equal(got.ups, 1);
         assert.deepEqual(got.heard.filter((msg) => msg.t === "noanswer" || msg.t === "refused"), [{ t: "noanswer", id: "fa-lights" }]);
+        await unpause();
       });
     }
 

@@ -34,8 +34,8 @@ const OUTCOMES = {
   "busy": "no",            // four calls were already open; this one was never sent
   "bad-request": "no",     // a path or body this module won't send
   "never-written": "no",   // the connection went away while the request still waited to go out
-  "refused-stream": "no",  // HTTP/2 promises a refused stream wasn't processed
-  "goaway": "no",          // the game said it stopped reading before this request
+  "refused-stream": "no",  // HTTP/2 promises a refused stream wasn't processed (none of its answer had arrived)
+  "goaway": "no",          // the game said it stopped reading before this request (and had answered none of it)
   "unimplemented": "no",   // an answer of status 12 and nothing else: this build has no such call
 };
 
@@ -182,6 +182,9 @@ function open({ port, log = () => {} } = {}) {
     }
     const stop = (why) => {
       if (over) return;
+      // A GOAWAY says the game read nothing past a stream id. If this call's answer had
+      // already begun, that can't be so: it proves nothing, like "going-away".
+      if (why === "goaway" && gotHeaders) why = "going-away";
       stopped = why;
       // A timeout or a GOAWAY settles the call now: whatever arrives later is dropped.
       if (why !== "canceled") finish(why);
@@ -205,8 +208,10 @@ function open({ port, log = () => {} } = {}) {
       if (bad) return finish(bad);
       // Without a stream id the request never left this side.
       if (req.id === undefined && !gotHeaders) return finish("never-written");
-      if (req.rstCode === NGHTTP2_REFUSED_STREAM) return finish("refused-stream");
-      if (goawayBelow !== null && req.id > goawayBelow) return finish("goaway");
+      // "Refused" and "not read" count only for a call that got no answer at all. A peer
+      // that says either after its answer began may have answered OK: unknown, below.
+      if (!gotHeaders && req.rstCode === NGHTTP2_REFUSED_STREAM) return finish("refused-stream");
+      if (!gotHeaders && goawayBelow !== null && req.id > goawayBelow) return finish("goaway");
       if (grpc === 12 && trailersOnly) return finish("unimplemented");
       if (grpc !== null) return finish(grpc === 0 ? "ok" : `status ${grpc}`);
       if (req.rstCode) return finish(`reset ${req.rstCode}`);

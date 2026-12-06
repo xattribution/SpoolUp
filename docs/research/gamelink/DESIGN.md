@@ -176,8 +176,9 @@ Outcome = {
 | what happened | `handled` |
 |---|---|
 | the session was closed, or closing, before the request was written | `no` |
-| the stream was reset with `REFUSED_STREAM` | `no` |
-| a `GOAWAY` whose last stream id is lower than this request's | `no` |
+| the stream was reset with `REFUSED_STREAM`, before any of its answer arrived | `no` |
+| a `GOAWAY` whose last stream id is lower than this request's, before any of its answer arrived | `no` |
+| either of those two after the answer's headers arrived (the peer contradicts itself) | `unknown` |
 | a trailers-only answer with `grpc-status: 12` | `no` |
 | `grpc-status: 0` and exactly one message | `yes` |
 | `grpc-status: 0` and no message, or two | `unknown` |
@@ -291,9 +292,11 @@ Verdict = {
 6. `Link.action(name)` answers only when `actions` is `ready`, the game listed `name` in
    this connection, and the table's entry for `name` says `route: "api"`.
 7. Any trigger that ends as `unknown` sets `actions: "paused"`, closes the connection and
-   opens a new one. Actions are `ready` again only when a new list has arrived. So after a
-   timeout the next presses take the key path from the start instead of each waiting out
-   another timeout.
+   opens a new one. The pause is a time of its own: 30 seconds, and twice as long each
+   time it happens again, up to 8 minutes. A new list doesn't end it (as built first it
+   did, and a game that listed its actions and answered none got every press, each
+   waiting out the timeout). So after a timeout the next presses take the key path from
+   the start. Setting buttons back to keys, or the game starting again, ends a pause.
 8. A status 2 answer (`UNKNOWN_ACTION`) takes that name off this connection's list.
 9. `liveState` off with `gameActions` on keeps the connection and the stream (the stream is
    how the link knows the game is there) but sends no lamps and no values.
@@ -684,10 +687,10 @@ keys, whatever the link does meanwhile.
 | `FILTERED` (7) | `nothing` | keys | no key | the same |
 | `MAP_INACTIVE` (3) | `inactive` | **no key** | no key | `refused`, why `inactive` |
 | `RATE_LIMITED` (4) | `limited` | **no key**, not sent again | no key | `refused`, why `limited` |
-| `UNSPECIFIED` (0), which is also what an empty answer decodes to | `unknown` | **no key**; actions pause until listed again | no key | `noanswer` |
-| a number SpoolUp doesn't know, or an answer that doesn't decode | `unknown` | **no key**; actions pause until listed again | no key | `noanswer` |
+| `UNSPECIFIED` (0), which is also what an empty answer decodes to | `unknown` | **no key**; actions pause for 30 s or longer | no key | `noanswer` |
+| a number SpoolUp doesn't know, or an answer that doesn't decode | `unknown` | **no key**; actions pause for 30 s or longer | no key | `noanswer` |
 | transport `handled: "no"` (never written, `REFUSED_STREAM`, `GOAWAY` below this request, status 12) | `nothing` | keys | no key | `refused`, why `nothing` (in `api`) |
-| transport `handled: "unknown"` (timeout, status 4, a reset after the write, the socket closing, any other status) | `unknown` | **no key**; actions pause until listed again | no key | `noanswer` |
+| transport `handled: "unknown"` (timeout, status 4, a reset after the write, the socket closing, any other status) | `unknown` | **no key**; actions pause for 30 s or longer | no key | `noanswer` |
 
 One request has 1500 ms (`grpc-timeout: 1500m`, the module's timer at 1800 ms).
 
@@ -1034,8 +1037,9 @@ what stops it.
 5. *An action tap overtaking a key tap of the same button, or the other way round.* Both
    wait in `tapsAhead` by the button's keys.
 6. *Presses piling up behind timeouts and all landing later.* The first unknown outcome
-   pauses actions, so the next presses are key presses from the start; `TAPS_WAITING`
-   still drops what waited too long, and a tap whose tablet left is dropped.
+   pauses actions for 30 seconds or longer, so the next presses are key presses from the
+   start; `TAPS_WAITING` still drops what waited too long, and a tap whose tablet left is
+   dropped.
 7. *The fallback pressing keys in the wrong window or into a held modifier.* The focus
    check, `btn.unbound`, `client.gone` and `heldModifierAgainst` are all checked again
    right before the fallback keys.

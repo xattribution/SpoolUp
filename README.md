@@ -614,7 +614,8 @@ chooses what the deck's buttons send:
 Every other button presses keys in all three. A press is still one press: an
 action is sent once and never again. When the game doesn't answer in time, the
 deck shows "No answer from the game" and SpoolUp presses nothing, because the
-press may have landed. The "only while Star Citizen is in front" check applies
+press may have landed. For the next 30 seconds every button presses keys, and
+the GAME LINK panel shows ACTIONS: PAUSED. The "only while Star Citizen is in front" check applies
 to actions as it does to keys. Eject, self-destruct, engage quantum and
 emergency exit always press keys, and so do the door buttons, mobiGlas, the
 Star Map and emotes, which the game refuses in the places they are used most.

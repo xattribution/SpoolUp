@@ -116,6 +116,32 @@ test("REFUSED_STREAM: no; another reset: unknown", async () => {
   link.close(); await f.stop();
 });
 
+test("REFUSED_STREAM or a GOAWAY below the request after an answer had begun: unknown", async () => {
+  // HTTP/2 says a refused stream wasn't processed, and a GOAWAY names the last stream that
+  // was. A peer that says so after it has answered contradicts itself: its answer may
+  // have been an OK, so neither proves the game did nothing, and no key may follow.
+  let n = 0; let firstId = 0;
+  const f = await fake((s) => {
+    s.on("error", () => {});
+    n++;
+    if (n === 1) { s.respond(GRPC); s.write(frame(Buffer.from([8, 1])), () => s.close(http2.constants.NGHTTP2_REFUSED_STREAM)); return; }
+    if (n === 2) { firstId = s.id; return; } // left open: its id is the one the GOAWAY names
+    s.respond(GRPC); s.write(frame(Buffer.from([8, 1])), () => s.session.goaway(0, firstId));
+  });
+  const link = sclocal.open({ port: f.port });
+  try {
+    const a = await link.unary(P, Buffer.alloc(0));
+    assert.deepEqual([a.handled, a.body], ["unknown", null], a.why);
+    const open = link.unary(P, Buffer.alloc(0), { timeoutMs: 5000 });
+    await new Promise((r) => setTimeout(r, 50));
+    const b = await link.unary(P, Buffer.alloc(0));
+    assert.deepEqual([b.handled, b.body], ["unknown", null], b.why);
+    assert.equal(f.seen.length, 3);
+    link.close();
+    await open;
+  } finally { link.close(); await f.stop(); }
+});
+
 test("the socket closing after the request arrived: unknown", async () => {
   const f = await fake((s) => s.session.destroy());
   const link = sclocal.open({ port: f.port });

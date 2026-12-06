@@ -108,10 +108,11 @@ const framed = (body) => { const head = Buffer.alloc(5); head.writeUInt32BE(body
 //   { lateMs: 2500, ... }        any of the above, late
 //   { hang: true }               no answer
 //   { refuse: true }             the stream is refused (REFUSED_STREAM)
+//   { answerThenRefuse: true }   an OK is sent, then the stream is refused all the same
 //   { grpc: 12 }                 a gRPC status and no message
 //   { hangUp: true }             the connection closes once the request is in
 function fakeGame(listed) {
-  // listDelayMs: how long the list takes, to keep "before the game has listed again" open.
+  // listDelayMs: how long the list takes.
   const game = { calls: [], script: () => ({ status: "OK" }), port: 0, lists: 0, listed, listDelayMs: 0 };
   const path = (call) => `/${PACK}.GameTelemetryService/${call}`;
   const GRPC = { ":status": 200, "content-type": "application/grpc" };
@@ -154,6 +155,11 @@ function fakeGame(listed) {
       const how = game.script(name, holdMs) || {};
       if (how.hang) return;
       if (how.refuse) { stream.close(http2.constants.NGHTTP2_REFUSED_STREAM); return; }
+      if (how.answerThenRefuse) {
+        stream.respond(GRPC);
+        stream.write(framed(num(no("TriggerGameActionResponse", "status"), STATUS.OK)), () => stream.close(http2.constants.NGHTTP2_REFUSED_STREAM));
+        return;
+      }
       if (how.hangUp) { stream.session.destroy(); return; }
       if (how.grpc !== undefined) { stream.respond({ ...GRPC, "grpc-status": String(how.grpc) }, { endStream: true }); return; }
       const body = how.raw || num(no("TriggerGameActionResponse", "status"), how.number !== undefined ? how.number : STATUS[how.status]);
@@ -292,9 +298,17 @@ async function setMode(mode) {
   await until(`gameActions ${mode}`, () => srv.link.mode === mode);
   if (mode !== "keys") await srv.actionsReady();
 }
-// After an answer nobody could read, actions pause and the game is asked for its list anew.
+// After an answer nobody could read, the game is asked for its list anew at once, and
+// actions stay paused for half a minute all the same.
 async function listedAgain(lists) {
-  await until("a new list", () => game.lists > lists && srv.link.actions === "ready", 15000);
+  await until("a new list", () => game.lists > lists && srv.link.listed > 0 && srv.link.state === "live", 15000);
+}
+// Setting the buttons back to keys ends a pause, so the next test needn't wait it out.
+async function unpause() {
+  const mode = srv.link.mode;
+  await setMode("keys");
+  await until("actions off", () => srv.link.actions === "off");
+  await setMode(mode);
 }
 
 test.before(async () => {
@@ -388,32 +402,43 @@ for (const mode of ["auto", "api"]) {
     ["status 0", { status: "UNSPECIFIED" }], ["a status number nobody named", { number: 99 }], ["an empty answer", { raw: Buffer.alloc(0) }],
     ["an answer that isn't a message", { raw: Buffer.from([0xff, 0xff, 0xff, 0xff]) }], ["a gRPC error", { grpc: 13 }],
     ["the connection closing after the request", { hangUp: true }],
+    // A peer that contradicts itself: its answer said OK, so "refused" proves nothing.
+    ["a stream refused after its answer had begun", { answerThenRefuse: true }],
   ];
   // The slow ones once each: they wait out the 1.8 s timer.
   if (mode === "auto") unreadable.push(["no answer at all", { hang: true }], ["OK after 2.5 s", { status: "OK", lateMs: 2500 }]);
   for (const [what, how] of unreadable) {
-    test(`${mode}: ${what} presses no key, and the next press is keys from the start`, async () => {
+    test(`${mode}: ${what} presses no key, and the next presses are keys from the start, with the game listing its actions again or not`, async () => {
       await setMode(mode);
       game.script = () => how;
-      game.listDelayMs = 700;
       const m = mark();
       const lists = game.lists;
       const t0 = Date.now();
       deck.tap("fa-lights");
       await until("noanswer", () => deck.of("noanswer").length > 0 && deck.heard.length > m.heard, 6000);
       if (how.hang || how.lateMs) assert.ok(Date.now() - t0 >= 1700 && Date.now() - t0 < 2400, `told after ${Date.now() - t0} ms`);
-      // Straight away, before the game has listed its actions again: keys, and no request.
-      game.script = () => ({ status: "OK" });
+      // Straight away: keys, and no request.
       const second = mark();
       deck.tap("fa-lights");
       await quiet(how.lateMs ? 1200 : 350); // past the late answer too
+      assert.equal(since(second).calls.length, 0);
+      assert.equal(since(second).downs, 1, "the next press is one key press");
+      // And with the new connection up and the list there again: still keys. A game that
+      // lists its actions and answers none would get every press otherwise, each one
+      // waiting 1.8 s and pressing nothing.
+      await listedAgain(lists);
+      assert.equal(srv.link.actions, "paused");
+      const third = mark();
+      const t1 = Date.now();
+      deck.tap("fa-lights");
+      await until("the key press", () => since(third).downs > 0, 3000);
+      assert.ok(Date.now() - t1 < 1000, `pressed after ${Date.now() - t1} ms`);
+      await quiet();
       const got = since(m);
       assert.equal(got.calls.length, 1, "one request, never a second");
       assert.deepEqual(got.heard.filter((x) => x.t !== "state"), [{ t: "noanswer", id: "fa-lights" }]);
-      assert.equal(since(second).calls.length, 0);
-      assert.equal(since(second).downs, 1, "the next press is one key press");
-      assert.equal(got.downs, 1, "and the unanswered one pressed nothing");
-      await listedAgain(lists);
+      assert.equal(got.downs, 2, "two key presses for the two later taps, none for the unanswered one");
+      await unpause();
     });
   }
 
@@ -556,6 +581,43 @@ test("hold: HOLD_NOT_ALLOWED in auto is one key press for the time held, and key
   assert.ok(held >= 350 && held <= 700, `keys held for ${held} ms`);
   // Not holdable on this connection any more: an ordinary key hold, down and up.
   game.script = () => ({ status: "OK" });
+  const again = mark();
+  deck.send({ t: "down", id: "md-ping" });
+  await until("the key to go down", () => since(again).downs > 0);
+  deck.send({ t: "up", id: "md-ping" });
+  await until("the key to come up", () => since(again).ups > 0);
+  assert.equal(since(again).calls.length, 0);
+});
+
+test("hold: a second hold while the first one's keys are still down is skipped and the deck is told, not swallowed", async () => {
+  // A new connection to the game, so Radar Ping is holdable again.
+  await game.stop();
+  await until("the link to notice", () => srv.link.actions !== "ready");
+  await game.start();
+  await srv.actionsReady();
+  await setMode("auto");
+  game.script = () => ({ status: "HOLD_NOT_ALLOWED" });
+  const m = mark();
+  deck.send({ t: "down", id: "md-ping" });
+  await sleep(600);
+  deck.send({ t: "up", id: "md-ping" });      // the game says no: the keys go down now, for 600 ms
+  await until("the key to go down", () => since(m).downs > 0);
+  await sleep(100);
+  // The same button again, as a key hold now, while those keys are down. On its own it
+  // would only raise the key's count: the game would see one press for two holds.
+  deck.send({ t: "down", id: "md-ping" });
+  await sleep(200);
+  deck.send({ t: "up", id: "md-ping" });
+  await until("the key to come up", () => since(m).ups > 0, 4000);
+  await quiet(200);
+  const got = since(m);
+  assert.equal(got.calls.length, 1);
+  assert.deepEqual([got.downs, got.ups], [1, 1], "one press reached the game");
+  assert.deepEqual(got.heard.filter((x) => x.t === "blocked"), [{ t: "blocked", id: "md-ping" }], "and the deck knows the second didn't");
+  const keys = srv.keys.slice(m.keys);
+  const held = keys.find((k) => k.dir === "u").at - keys.find((k) => k.dir === "d").at;
+  assert.ok(held >= 500 && held <= 900, `the first press's keys stayed down for their ${held} ms`);
+  // Once they are up, the next hold is an ordinary key hold.
   const again = mark();
   deck.send({ t: "down", id: "md-ping" });
   await until("the key to go down", () => since(again).downs > 0);

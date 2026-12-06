@@ -1302,6 +1302,7 @@ async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mo
   ui({ t: "press", label: btn.label });
   report(btn, kind, after === undefined ? { ms } : { ms, via: "keys", action: via.action, status: after });
   applyState(btn);
+  if (via.holdMs !== undefined) via.pressed = true; // an action hold's lift, now on its keys: see lateTapHolds()
   await pressCombo(btn.scancodes);
   // Ends early if Star Citizen loses focus meanwhile (a long press is up to a few seconds).
   await new Promise((resolve) => {
@@ -1326,10 +1327,12 @@ async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mo
 const MODIFIER_KEYS = new Set(["lalt", "ralt", "lctrl", "rctrl", "lshift", "rshift"].map((k) => SCANCODES[k].join(":")));
 const keyIds = (btn) => new Set(btn.scancodes.map((sc) => sc.join(":")));
 const TAPS_WAITING = 6;
-const tapsAhead = []; // { keys, mod, done } for taps waiting or pressing, oldest first
+const tapsAhead = []; // { keys, mod, done, late } for taps waiting or pressing, oldest first
 function queueTap(btn, client, ms, kind, via = route(btn, "tap")) {
   const keys = keyIds(btn);
-  const me = { keys, mod: [...keys].some((k) => MODIFIER_KEYS.has(k)) };
+  // late: the lift of an action hold (its `via`). Its keys, if it comes to them, go down
+  // after the finger is up; lateTapHolds() below is why that is noted.
+  const me = { keys, mod: [...keys].some((k) => MODIFIER_KEYS.has(k)), late: via.holdMs === undefined ? null : via };
   const ahead = tapsAhead.filter((t) => t.mod || me.mod || [...t.keys].some((k) => keys.has(k)));
   if (ahead.length >= TAPS_WAITING) return Promise.resolve();
   me.done = Promise.all(ahead.map((t) => t.done))
@@ -1342,6 +1345,15 @@ function queueTap(btn, client, ms, kind, via = route(btn, "tap")) {
     .finally(() => tapsAhead.splice(tapsAhead.indexOf(me), 1));
   tapsAhead.push(me);
   return me.done;
+}
+
+// An action hold is sent when the finger lifts, and when the game says it did nothing its
+// keys go down then, for as long as the finger was held (up to 5 s). A key hold of one of
+// those keys in that time would only raise the key's count: the game would see one press
+// for two. True while such a tap is waiting, asking the game, or has that key down.
+function lateTapHolds(btn) {
+  const keys = keyIds(btn);
+  return tapsAhead.some((t) => t.late && [...t.keys].some((k) => keys.has(k) && (!t.late.pressed || keyHolds.has(k))));
 }
 
 // Modifier keys held down by hold buttons (Proximity PTT holds LAlt, Engage Quantum RAlt),
@@ -2085,6 +2097,11 @@ server.on("upgrade", (req, socket) => {
       if (heldModifierAgainst(btn)) {
         held.delete(btn.id);
         skipped(btn, client, "a held button is holding a modifier key");
+        return;
+      }
+      if (lateTapHolds(btn)) {
+        held.delete(btn.id);
+        skipped(btn, client, "the last press of it isn't over yet");
         return;
       }
       console.log(`${btn.label} (${btn.keys}) down`);

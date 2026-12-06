@@ -10,7 +10,7 @@
 //   - What the game reports changes what the deck shows, never what is pressed. Nothing
 //     here starts, repeats or holds back a press.
 //   - A request is written once. A lost answer is reported as unknown, never sent again;
-//     after one, actions pause until the game has listed them anew.
+//     after one, actions pause for a while (ACTIONS_PAUSE_MS) and presses go by keys.
 //   - It reaches this PC only (sclocal.js). From the log, the player's file and the
 //     environment it takes a port number and nothing else.
 //   - The player's StarCitizen.exe is opened (read only, by scschema.js) only after the
@@ -37,6 +37,8 @@ const FRAMES_READ = 120;         // frames read in one second; the game sends ab
 const FRAMES_FLOOD = 20000;      // this many in one second isn't the game: its fastest setting sends 1000
 const LIST_MAX = 256 << 10;
 const ANSWER_MS = 1500;          // what one request may take
+const ACTIONS_PAUSE_MS = 30000;  // after an answer nobody can read, no action is sent for this long ...
+const ACTIONS_PAUSE_MAX_MS = 480000; // ... twice as long each time it happens again, up to this
 const SCHEMA_AGAIN_MS = 600000;  // an exe that couldn't be read is tried again this often
 const LOG_GREW_MS = 60000;       // a Game.log that grew this recently means the game runs
 const HEALTH = "/grpc.health.v1.Health/Check"; // any gRPC server answers it, served or not
@@ -81,6 +83,8 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
   let gameKey = "";
   let live = true;              // liveState, as of the last look
   let lastStatus = "";
+  let pausedUntil = 0;          // no action is sent before this time: see trigger()
+  let pauseMs = ACTIONS_PAUSE_MS;
   const states = new Map();     // schema id -> gamestate State; what a lamp has proven is per build
 
   const want = () => {
@@ -103,6 +107,9 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     const list = [f && f.port, mine, Number(env.GRPC_CLIENT_SERVER_PORT), DEFAULT_PORT, OTHER_PORT];
     return [...new Set(list.filter(validPort))];
   };
+
+  // A pause further ahead than any pause lasts means the clock was set back: over.
+  const pausing = () => pausedUntil > now() && pausedUntil - now() <= ACTIONS_PAUSE_MAX_MS;
 
   function status() {
     const g = theGame();
@@ -311,7 +318,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     }
     c.listed = c.list.size;
     c.usable = [...c.list.keys()].filter((name) => sendable(name)).length;
-    actions = want().mode === "keys" ? "off" : c.listed ? "ready" : "none";
+    actions = want().mode === "keys" ? "off" : !c.listed ? "none" : pausing() ? "paused" : "ready";
     if (c.listed) log(`Game link: Star Citizen lists ${c.listed} actions; SpoolUp sends ${c.usable} of them.`);
     publish();
   }
@@ -357,11 +364,15 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     const result = (out.handled === "yes" && Object.prototype.hasOwnProperty.call(VERDICTS, word) && VERDICTS[word]) || "unknown";
     if (word === "unknown_action") { c.list.delete(name); c.usable = [...c.list.keys()].filter(sendable).length; publish(); }
     if (word === "hold_not_allowed" && c.list.has(name)) c.list.get(name).holdable = false;
+    if (out.handled === "yes" && result !== "unknown") pauseMs = ACTIONS_PAUSE_MS;
     if (result === "unknown") {
-      // Nobody can say whether the game took it. Stop sending until it has listed its
-      // actions again, on a new connection, so the next presses don't each wait out a
-      // timeout.
-      log(`Game link: no clear answer to ${name} (${word}); actions pause.`);
+      // Nobody can say whether the game took it. Stop sending for a while, so the next
+      // presses go by keys instead of each waiting out a timeout. The connection is made
+      // anew at once (the lamps need it), and its list doesn't end the pause: a game
+      // that lists its actions and answers none would get every press otherwise.
+      log(`Game link: no clear answer to ${name} (${word}); actions pause for ${Math.round(pauseMs / 1000)} seconds.`);
+      pausedUntil = now() + pauseMs;
+      pauseMs = Math.min(pauseMs * 2, ACTIONS_PAUSE_MAX_MS);
       if (conn === c) {
         drop();
         actions = "paused";
@@ -378,6 +389,8 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
   function look() {
     if (!started) return;
     const w = want();
+    // Buttons set back to keys: a pause is over with it.
+    if (w.mode === "keys") { pausedUntil = 0; pauseMs = ACTIONS_PAUSE_MS; }
     if (!w.live && w.mode === "keys") { drop(); actions = "off"; runningSince = 0; setState("off"); return; }
     const g = theGame();
     const f = facts();
@@ -388,6 +401,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
       if (key !== gameKey && conn) drop();
       gameKey = key;
       runningSince = now(); nextTry = 0; portAt = 0; fails = 0; allFails = 0; rarely = false; schemaFail = null;
+      pausedUntil = 0; pauseMs = ACTIONS_PAUSE_MS;
     }
     const c = conn;
     if (c) {
@@ -401,14 +415,16 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
           hz = Math.round((c.hzFrames * 1000) / (now() - c.hzAt));
           c.hzFrames = 0; c.hzAt = now();
         }
-        if (w.mode === "keys") { if (actions !== "off") { actions = "off"; c.listAsked = false; c.list.clear(); c.listed = 0; c.usable = 0; } } else if (actions === "off") actions = "none";
+        if (w.mode === "keys") { if (actions !== "off") { actions = "off"; c.listAsked = false; c.list.clear(); c.listed = 0; c.usable = 0; } }
+        else if (actions === "off") actions = "none";
+        else if (actions === "paused" && c.listAsked && !pausing()) actions = c.listed ? "ready" : "none";
       }
       live = w.live;
       publish();
       return;
     }
     live = w.live;
-    if (w.mode === "keys") actions = "off"; else if (actions === "off") actions = "none";
+    if (w.mode === "keys") actions = "off"; else if (actions === "off" || (actions === "paused" && !pausing())) actions = "none";
     if (now() >= nextTry) connect(g, f); else publish();
   }
 

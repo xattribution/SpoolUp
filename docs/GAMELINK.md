@@ -163,8 +163,11 @@ value against `VALUES` again (`teleOk`).
 | `live` | frames are arriving |
 
 `actions` beside it is `off` (the setting is `keys`), `none` (the game lists
-none), `ready` or `paused` (an answer was lost; ready again once the game has
-listed its actions on a new connection).
+none), `ready` or `paused` (an answer was lost: for 30 seconds every button
+presses keys, and for twice as long each time it happens again, up to 8
+minutes. The connection is made anew at once, for the lit buttons, and its list
+doesn't end the pause. Setting buttons back to keys, or the game starting again,
+does).
 
 ## Messages
 
@@ -225,14 +228,17 @@ action.
 | `OK` | `ok` | done, never sent again | the same |
 | `UNKNOWN_ACTION`, `FAILED`, `HOLD_NOT_ALLOWED`, `FILTERED`, or a request the transport proves was never handled | `nothing` | the button's keys, after the focus, unbound, held-modifier and tablet-gone checks again | no key; `refused` |
 | `MAP_INACTIVE`, `RATE_LIMITED` | `inactive`, `limited` | no key; `refused` | the same |
-| status 0, an unknown number, an answer that can't be read, no answer in 1.8 s, the connection closing after the request went out | `unknown` | no key; `noanswer`; actions pause | the same |
+| status 0, an unknown number, an answer that can't be read, no answer in 1.8 s, the connection closing after the request went out | `unknown` | no key; `noanswer`; actions pause for 30 seconds, and presses go by keys meanwhile | the same |
 
 The last row is the one that matters most: when nobody can say whether the
 game took the press, no key follows, because that could be a second press.
 
 An action hold puts no key down and sends nothing while the finger is down.
 The lift queues one tap with `hold_ms` (at least `tapMs`, at most 5000). A hold
-that is dropped (the tablet gone, 2 minutes) sends nothing. The focus check
+that is dropped (the tablet gone, 2 minutes) sends nothing. When the game
+answers `HOLD_NOT_ALLOWED` and the keys go down for the time held instead, a
+new hold of a button sharing one of those keys is skipped until they are up
+again, and the deck is told (`blocked`). The focus check
 applies to actions as to keys, and no action is sent while the key sender, which
 answers the focus check, is away.
 
