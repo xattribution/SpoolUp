@@ -373,6 +373,77 @@ static class Lang
         { "Up to 12 links, please.", new[] { "Como máximo 12 enlaces, por favor.", "12 liens au maximum, s'il vous plaît.", "Höchstens 12 Links, bitte." } },
         { "The pairing code can only have letters and numbers (up to 32).", new[] { "El código de emparejamiento solo puede tener letras y números (hasta 32).", "Le code d'appairage ne peut contenir que des lettres et des chiffres (32 au maximum).", "Der Kopplungscode darf nur Buchstaben und Ziffern haben (bis zu 32)." } },
         { "The voice language should look like en-US.", new[] { "El idioma de voz debe tener la forma en-US.", "La langue vocale doit ressembler à en-US.", "Die Sprache für Befehle sollte wie en-US aussehen." } },
+        // ---- the game link: the GAME LINK panel and "Set up Star Citizen..." ----
+        { "GAME LINK", new[] { "ENLACE CON EL JUEGO", "LIAISON AVEC LE JEU", "SPIELVERBINDUNG" } },
+        { "OFF", new[] { "APAGADO", "DÉSACTIVÉ", "AUS" } },
+        { "STAR CITIZEN ISN'T RUNNING", new[] { "STAR CITIZEN NO ESTÁ EN MARCHA", "STAR CITIZEN N'EST PAS LANCÉ", "STAR CITIZEN LÄUFT NICHT" } },
+        { "NOT SET UP", new[] { "SIN CONFIGURAR", "NON CONFIGURÉ", "NICHT EINGERICHTET" } },
+        { "NOT IN THIS BUILD", new[] { "NO EN ESTA VERSIÓN", "PAS DANS CETTE VERSION", "NICHT IN DIESER VERSION" } },
+        { "CONNECTING", new[] { "CONECTANDO", "CONNEXION EN COURS", "VERBINDET" } },
+        { "CAN'T READ THIS BUILD", new[] { "VERSIÓN ILEGIBLE", "VERSION ILLISIBLE", "VERSION NICHT LESBAR" } },
+        { "NEEDS A NEWER SPOOLUP", new[] { "NECESITA UN SPOOLUP MÁS NUEVO", "NÉCESSITE UN SPOOLUP PLUS RÉCENT", "BRAUCHT EIN NEUERES SPOOLUP" } },
+        { "THE GAME SAID NO", new[] { "EL JUEGO DIJO QUE NO", "LE JEU A REFUSÉ", "DAS SPIEL HAT ABGELEHNT" } },
+        { "CONNECTED, WAITING", new[] { "CONECTADO, ESPERANDO", "CONNECTÉ, EN ATTENTE", "VERBUNDEN, WARTET" } },
+        { "LIVE", new[] { "EN DIRECTO", "EN DIRECT", "LIVE" } },
+        { "Live state is turned off.", new[] { "El estado en directo está desactivado.", "L'état en direct est désactivé.", "Der Live-Status ist ausgeschaltet." } },
+        { "Star Citizen isn't sending live state. Click \"Set up Star Citizen...\".", new[] { "Star Citizen no envía su estado en directo. Pulsa \"Configurar Star Citizen...\".", "Star Citizen n'envoie pas son état en direct. Cliquez sur \"Configurer Star Citizen...\".", "Star Citizen sendet keinen Live-Status. Klicke auf \"Star Citizen einrichten...\"." } },
+        { "Star Citizen {0} doesn't offer live state right now.", new[] { "Star Citizen {0} no ofrece estado en directo por ahora.", "Star Citizen {0} ne propose pas d'état en direct pour l'instant.", "Star Citizen {0} bietet derzeit keinen Live-Status." } },
+        { "SpoolUp couldn't find the game's data definitions in StarCitizen.exe.", new[] { "SpoolUp no encontró las definiciones de datos del juego en StarCitizen.exe.", "SpoolUp n'a pas trouvé les définitions de données du jeu dans StarCitizen.exe.", "SpoolUp konnte die Datendefinitionen des Spiels in StarCitizen.exe nicht finden." } },
+        { "This build asks for something SpoolUp doesn't know yet.", new[] { "Esta versión pide algo que SpoolUp aún no conoce.", "Cette version demande quelque chose que SpoolUp ne connaît pas encore.", "Diese Version verlangt etwas, das SpoolUp noch nicht kennt." } },
+        { "Star Citizen refused the connection.", new[] { "Star Citizen rechazó la conexión.", "Star Citizen a refusé la connexion.", "Star Citizen hat die Verbindung abgelehnt." } },
+        { "Waiting for you to spawn.", new[] { "Esperando a que aparezcas.", "En attente de votre apparition.", "Warte, bis du im Spiel erscheinst." } },
+        { "{0}: {1} updates a second. Nothing leaves this PC except to your paired decks.", new[] { "{0}: {1} actualizaciones por segundo. Nada sale de este PC salvo hacia tus decks emparejados.", "{0} : {1} mises à jour par seconde. Rien ne quitte ce PC, sauf vers vos decks appairés.", "{0}: {1} Updates pro Sekunde. Nichts verlässt diesen PC, außer an deine gekoppelten Decks." } },
+        { "Nothing leaves this PC except to your paired decks.", new[] { "Nada sale de este PC salvo hacia tus decks emparejados.", "Rien ne quitte ce PC, sauf vers vos decks appairés.", "Nichts verlässt diesen PC, außer an deine gekoppelten Decks." } },
+        { "OPEN TO YOUR NETWORK", new[] { "ABIERTO A TU RED", "OUVERT À VOTRE RÉSEAU", "FÜR DEIN NETZWERK OFFEN" } },
+        { "SpoolUp didn't set that. Remove grpc.client.server.external from user.cfg.", new[] { "No lo hizo SpoolUp. Quita grpc.client.server.external de user.cfg.", "SpoolUp n'y est pour rien. Retirez grpc.client.server.external de user.cfg.", "Das war nicht SpoolUp. Entferne grpc.client.server.external aus der user.cfg." } },
+        { "{0}: {1} updates a second.", new[] { "{0}: {1} actualizaciones por segundo.", "{0} : {1} mises à jour par seconde.", "{0}: {1} Updates pro Sekunde." } },
+        { "The actions setting and Star Citizen's file disagree. Click \"Set up Star Citizen...\".", new[] { "El ajuste de acciones y el archivo de Star Citizen no coinciden. Pulsa \"Configurar Star Citizen...\".", "Le réglage des actions et le fichier de Star Citizen diffèrent. Cliquez sur \"Configurer Star Citizen...\".", "Aktionen-Einstellung und Datei von Star Citizen passen nicht zusammen. Klicke auf \"Star Citizen einrichten...\"." } },
+        { "The game lists no actions right now, so every button presses keys.", new[] { "El juego no lista acciones por ahora, así que todos los botones pulsan teclas.", "Le jeu ne liste aucune action pour l'instant, donc chaque bouton presse des touches.", "Das Spiel nennt derzeit keine Aktionen, also werden für jede Deck-Taste Tasten gedrückt." } },
+        { "ACTIONS: KEYS", new[] { "ACCIONES: TECLAS", "ACTIONS : TOUCHES", "AKTIONEN: TASTENDRÜCKE" } },
+        { "ACTIONS: {0} OF THE GAME'S {1}", new[] { "ACCIONES: {0} DE LAS {1} DEL JUEGO", "ACTIONS : {0} SUR LES {1} DU JEU", "AKTIONEN: {0} VON {1} DES SPIELS" } },
+        { "ACTIONS: PAUSED", new[] { "ACCIONES: EN PAUSA", "ACTIONS : EN PAUSE", "AKTIONEN: PAUSIERT" } },
+        { "ACTIONS: THE GAME LISTS NONE", new[] { "ACCIONES: EL JUEGO NO LISTA NINGUNA", "ACTIONS : LE JEU N'EN LISTE AUCUNE", "AKTIONEN: DAS SPIEL NENNT KEINE" } },
+        { "Set up Star Citizen...", new[] { "Configurar Star Citizen...", "Configurer Star Citizen...", "Star Citizen einrichten..." } },
+        { "Turn Star Citizen's live state on or off, and choose what buttons send", new[] { "Activa o desactiva el estado en directo de Star Citizen y elige qué envían los botones", "Active ou désactive l'état en direct de Star Citizen et choisit ce qu'envoient les boutons", "Schaltet den Live-Status von Star Citizen ein oder aus und legt fest, was die Deck-Tasten senden" } },
+        { "Set up Star Citizen", new[] { "Configurar Star Citizen", "Configurer Star Citizen", "Star Citizen einrichten" } },
+        { "WHAT THIS DOES", new[] { "QUÉ HACE ESTO", "CE QUE ÇA FAIT", "WAS DAS BEWIRKT" } },
+        { "Light the deck from the game's live state", new[] { "Iluminar el deck con el estado en directo del juego", "Allumer le deck d'après l'état en direct du jeu", "Deck nach dem Live-Status des Spiels beleuchten" } },
+        { "Off: every lit button is what SpoolUp pressed, as before.", new[] { "Desactivado: cada botón iluminado es lo que SpoolUp pulsó, como antes.", "Désactivé : chaque voyant reflète ce que SpoolUp a pressé, comme avant.", "Aus: Jede leuchtende Taste zeigt, was SpoolUp gedrückt hat, wie bisher." } },
+        { "Buttons use", new[] { "Los botones usan", "Les boutons utilisent", "Deck-Tasten nutzen" } },
+        { "Keys only", new[] { "Solo teclas", "Touches seulement", "Nur Tastendrücke" } },
+        { "Game actions, keys as a backup", new[] { "Acciones del juego, teclas de reserva", "Actions du jeu, touches en secours", "Spielaktionen, Tastendrücke als Reserve" } },
+        { "Game actions only", new[] { "Solo acciones del juego", "Actions du jeu seulement", "Nur Spielaktionen" } },
+        { "Game actions let every program on this PC send these actions to Star Citizen, not only SpoolUp.", new[] { "Las acciones del juego permiten que cualquier programa de este PC envíe estas acciones a Star Citizen, no solo SpoolUp.", "Les actions du jeu permettent à tout programme de ce PC d'envoyer ces actions à Star Citizen, pas seulement à SpoolUp.", "Mit Spielaktionen kann jedes Programm auf diesem PC diese Aktionen an Star Citizen senden, nicht nur SpoolUp." } },
+        { "Star Citizen can tell programs on this PC what your ship is doing: gear, power, warnings. SpoolUp uses that to light the deck's buttons from the game. To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows setting for your account (GRPC_CLIENT_SERVER_ENABLED). It keeps a copy of user.cfg first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\nAny program on this PC can then read the same, your aUEC balance included. Other computers can't: SpoolUp never opens it to your network.\n\nUndo removes SpoolUp's lines and that Windows setting, if SpoolUp made it. Nothing else in user.cfg is touched.", new[] { "Star Citizen puede decir a los programas de este PC qué hace tu nave: tren de aterrizaje, energía, avisos. SpoolUp lo usa para iluminar los botones del deck según el juego. Para activarlo, SpoolUp añade sus propias líneas a user.cfg en la carpeta del juego y ajusta una opción de Windows para tu cuenta (GRPC_CLIENT_SERVER_ENABLED). Antes guarda una copia de user.cfg. Después cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.\n\nCualquier programa de este PC podrá leer lo mismo, incluido tu saldo de aUEC. Otros ordenadores no: SpoolUp nunca lo abre a tu red.\n\nDeshacer quita las líneas de SpoolUp y esa opción de Windows, si la creó SpoolUp. No se toca nada más de user.cfg.", "Star Citizen peut indiquer aux programmes de ce PC ce que fait votre vaisseau : train d'atterrissage, énergie, alertes. SpoolUp s'en sert pour allumer les boutons du deck d'après le jeu. Pour l'activer, SpoolUp ajoute ses propres lignes à user.cfg dans le dossier du jeu et règle un paramètre Windows pour votre compte (GRPC_CLIENT_SERVER_ENABLED). Il garde d'abord une copie de user.cfg. Quittez ensuite le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.\n\nTout programme de ce PC peut alors lire la même chose, y compris votre solde d'aUEC. Les autres ordinateurs ne le peuvent pas : SpoolUp ne l'ouvre jamais à votre réseau.\n\nDéfaire retire les lignes de SpoolUp et ce paramètre Windows, si SpoolUp l'a créé. Rien d'autre n'est modifié dans user.cfg.", "Star Citizen kann Programmen auf diesem PC mitteilen, was dein Schiff gerade tut: Fahrwerk, Energie, Warnungen. SpoolUp nutzt das, um die Tasten des Decks nach dem Spiel zu beleuchten. Zum Einschalten fügt SpoolUp eigene Zeilen in die user.cfg im Spielordner ein und setzt eine Windows-Einstellung für dein Konto (GRPC_CLIENT_SERVER_ENABLED). Vorher legt es eine Kopie der user.cfg an. Beende danach den RSI Launcher, auch im Infobereich, und starte das Spiel neu.\n\nJedes Programm auf diesem PC kann dann dasselbe lesen, auch deinen aUEC-Kontostand. Andere Computer können das nicht: SpoolUp öffnet es nie für dein Netzwerk.\n\nRückgängig entfernt die Zeilen von SpoolUp und diese Windows-Einstellung, falls SpoolUp sie angelegt hat. Sonst wird in der user.cfg nichts verändert." } },
+        { "Turn on", new[] { "Activar", "Activer", "Einschalten" } },
+        { "Undo", new[] { "Deshacer", "Défaire", "Rückgängig" } },
+        { "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows setting if SpoolUp made it", new[] { "Quita las líneas de SpoolUp de user.cfg en todas las copias de la lista, y la opción de Windows si la creó SpoolUp", "Retire les lignes de SpoolUp de user.cfg dans toutes les copies listées, et le paramètre Windows si SpoolUp l'a créé", "Entfernt die Zeilen von SpoolUp aus der user.cfg jeder aufgeführten Kopie und die Windows-Einstellung, falls SpoolUp sie angelegt hat" } },
+        { "Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN.", new[] { "No se encontró Star Citizen. Elige su carpeta en Ajustes, en STAR CITIZEN.", "Star Citizen est introuvable. Choisissez son dossier dans les Réglages, sous STAR CITIZEN.", "Star Citizen wurde nicht gefunden. Wähle seinen Ordner in den Einstellungen unter STAR CITIZEN." } },
+        { "Tick the copies of the game to turn live state on for, then click Turn on.", new[] { "Marca las copias del juego en las que activar el estado en directo y pulsa Activar.", "Cochez les copies du jeu pour lesquelles activer l'état en direct, puis cliquez sur Activer.", "Hake die Kopien des Spiels an, für die der Live-Status eingeschaltet werden soll, und klicke auf Einschalten." } },
+        { "That setting couldn't be saved.", new[] { "No se pudo guardar ese ajuste.", "Ce réglage n'a pas pu être enregistré.", "Diese Einstellung konnte nicht gespeichert werden." } },
+        { "Saved. Click Turn on to write this choice to user.cfg as well.", new[] { "Guardado. Pulsa Activar para escribir también esta elección en user.cfg.", "Enregistré. Cliquez sur Activer pour écrire aussi ce choix dans user.cfg.", "Gespeichert. Klicke auf Einschalten, um diese Wahl auch in die user.cfg zu schreiben." } },
+        { "this build offers no live state", new[] { "esta versión no ofrece estado en directo", "cette version ne propose pas d'état en direct", "diese Version bietet keinen Live-Status" } },
+        { "on", new[] { "activado", "activé", "eingeschaltet" } },
+        { "not set up", new[] { "sin configurar", "non configuré", "nicht eingerichtet" } },
+        { "{0}: user.cfg opens Star Citizen's service to your whole network (grpc.client.server.external), so SpoolUp left the file alone. Remove that line, then try again.", new[] { "{0}: user.cfg abre el servicio de Star Citizen a toda tu red (grpc.client.server.external), así que SpoolUp no tocó el archivo. Quita esa línea y vuelve a intentarlo.", "{0} : user.cfg ouvre le service de Star Citizen à tout votre réseau (grpc.client.server.external), SpoolUp n'a donc pas touché au fichier. Retirez cette ligne, puis réessayez.", "{0}: Die user.cfg öffnet den Dienst von Star Citizen für dein ganzes Netzwerk (grpc.client.server.external), daher hat SpoolUp die Datei nicht angefasst. Entferne diese Zeile und versuche es erneut." } },
+        { "{0}: user.cfg is read-only, so it wasn't changed.", new[] { "{0}: user.cfg es de solo lectura, así que no se cambió.", "{0} : user.cfg est en lecture seule, il n'a donc pas été modifié.", "{0}: Die user.cfg ist schreibgeschützt und wurde daher nicht geändert." } },
+        { "{0}: user.cfg couldn't be read.", new[] { "{0}: no se pudo leer user.cfg.", "{0} : impossible de lire user.cfg.", "{0}: Die user.cfg konnte nicht gelesen werden." } },
+        { "{0}: user.cfg couldn't be written.", new[] { "{0}: no se pudo escribir user.cfg.", "{0} : impossible d'écrire user.cfg.", "{0}: Die user.cfg konnte nicht geschrieben werden." } },
+        { "Nothing ticked. Tick the copies of the game to turn live state on for.", new[] { "No hay nada marcado. Marca las copias del juego en las que activar el estado en directo.", "Rien n'est coché. Cochez les copies du jeu pour lesquelles activer l'état en direct.", "Nichts angehakt. Hake die Kopien des Spiels an, für die der Live-Status eingeschaltet werden soll." } },
+        { "Windows has {0} set, which offers Star Citizen's service to your whole network. SpoolUp didn't set that, and won't turn live state on while it is there. Remove that variable in Windows (Edit environment variables for your account), then try again.", new[] { "Windows tiene definida {0}, que ofrece el servicio de Star Citizen a toda tu red. SpoolUp no la definió y no activará el estado en directo mientras esté ahí. Quita esa variable en Windows (Editar las variables de entorno de esta cuenta) y vuelve a intentarlo.", "Windows a la variable {0} définie, ce qui propose le service de Star Citizen à tout votre réseau. Ce n'est pas SpoolUp qui l'a définie, et il n'activera pas l'état en direct tant qu'elle est là. Retirez cette variable dans Windows (Modifier les variables d'environnement de votre compte), puis réessayez.", "In Windows ist {0} gesetzt, was den Dienst von Star Citizen deinem ganzen Netzwerk anbietet. SpoolUp hat das nicht gesetzt und schaltet den Live-Status nicht ein, solange es so ist. Entferne diese Variable in Windows (Umgebungsvariablen für dieses Konto bearbeiten) und versuche es erneut." } },
+        { "The setup didn't run (exit code {0}). Nothing was changed.", new[] { "La configuración no se ejecutó (código de salida {0}). No se cambió nada.", "La configuration ne s'est pas exécutée (code de sortie {0}). Rien n'a été modifié.", "Die Einrichtung lief nicht (Exit-Code {0}). Nichts wurde geändert." } },
+        { "{0}: your own actions line in user.cfg was left as it is.", new[] { "{0}: tu propia línea de acciones en user.cfg se dejó como está.", "{0} : votre propre ligne d'actions dans user.cfg a été laissée telle quelle.", "{0}: Deine eigene Aktionen-Zeile in der user.cfg blieb, wie sie ist." } },
+        { "Couldn't set the Windows setting {0}: {1}", new[] { "No se pudo ajustar la opción de Windows {0}: {1}", "Impossible de régler le paramètre Windows {0} : {1}", "Die Windows-Einstellung {0} konnte nicht gesetzt werden: {1}" } },
+        { "Test mode: nothing was written.", new[] { "Modo prueba: no se escribió nada.", "Mode test : rien n'a été écrit.", "Testmodus: Nichts wurde geschrieben." } },
+        { "Turned on for {0}.", new[] { "Activado para {0}.", "Activé pour {0}.", "Eingeschaltet für {0}." } },
+        { "Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says.", new[] { "Ahora cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego. El panel ENLACE CON EL JUEGO mostrará entonces lo que dice el juego.", "Quittez maintenant le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu. Le panneau LIAISON AVEC LE JEU affichera alors ce que dit le jeu.", "Beende jetzt den RSI Launcher, auch im Infobereich, und starte das Spiel neu. Das Feld SPIELVERBINDUNG zeigt dann, was das Spiel meldet." } },
+        { "Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", new[] { "Se quitaron las líneas de SpoolUp de user.cfg para {0}. La copia que guardó SpoolUp, user.cfg.spoolup-backup, sigue junto a él.", "Les lignes de SpoolUp ont été retirées de user.cfg pour {0}. La copie gardée par SpoolUp, user.cfg.spoolup-backup, est toujours à côté.", "Die Zeilen von SpoolUp wurden für {0} aus der user.cfg entfernt. Die Kopie von SpoolUp, user.cfg.spoolup-backup, liegt weiter daneben." } },
+        { "Removed the Windows setting {0}.", new[] { "Se quitó la opción de Windows {0}.", "Le paramètre Windows {0} a été retiré.", "Die Windows-Einstellung {0} wurde entfernt." } },
+        { "Put the Windows setting {0} back as it was.", new[] { "La opción de Windows {0} volvió a como estaba.", "Le paramètre Windows {0} a été remis comme avant.", "Die Windows-Einstellung {0} ist wieder wie zuvor." } },
+        { "Left the Windows setting {0} as it is: it was changed since SpoolUp set it.", new[] { "La opción de Windows {0} se dejó como está: cambió desde que SpoolUp la ajustó.", "Le paramètre Windows {0} a été laissé tel quel : il a changé depuis que SpoolUp l'a réglé.", "Die Windows-Einstellung {0} blieb, wie sie ist: Sie wurde geändert, seit SpoolUp sie gesetzt hat." } },
+        { "Left the Windows setting {0} as it is: SpoolUp didn't create it.", new[] { "La opción de Windows {0} se dejó como está: no la creó SpoolUp.", "Le paramètre Windows {0} a été laissé tel quel : ce n'est pas SpoolUp qui l'a créé.", "Die Windows-Einstellung {0} blieb, wie sie ist: SpoolUp hat sie nicht angelegt." } },
+        { "Nothing of SpoolUp's was found in user.cfg.", new[] { "No se encontró nada de SpoolUp en user.cfg.", "Rien de SpoolUp n'a été trouvé dans user.cfg.", "In der user.cfg wurde nichts von SpoolUp gefunden." } },
+        { "Quit the RSI Launcher, from the tray too, before you start the game again.", new[] { "Cierra el RSI Launcher, también desde la bandeja, antes de volver a iniciar el juego.", "Quittez le RSI Launcher, y compris dans la zone de notification, avant de relancer le jeu.", "Beende den RSI Launcher, auch im Infobereich, bevor du das Spiel wieder startest." } },
     };
 }
 
@@ -1324,7 +1395,13 @@ class DeckWindow : Form
     int pressCount, blockedCount;
     string lastPress = "";
     // Panel boxes, set by Arrange.
-    RectangleF connectBox, linkBox, telemetryBox, voiceBox, systemBox, logBox, bannerBox, networkBox;
+    RectangleF connectBox, linkBox, telemetryBox, voiceBox, systemBox, logBox, bannerBox, networkBox, gameLinkBox;
+    // The server's last "gamelink" event: how its connection to Star Citizen's own local
+    // service stands (gamelink.js). null until the server has said, and while it's stopped.
+    Dictionary<string, object> gameLink;
+    readonly HudView.Item gameLinkSetup;
+    // Wide enough for two lines of a note at the window's smallest size, in each language.
+    const float GameLinkWidth = 320;
 
     readonly HudView.Item addressLink, copyButton, settingsButton, editButton, restartButton;
     readonly HudView.Item voiceListButton, strictness, startWithWindows, autoUpdate, folderLink, checkLink, feedbackLink;
@@ -1440,6 +1517,8 @@ class DeckWindow : Form
         checkLink = hud.Add(HudView.Kind.Link, "Check for updates now", delegate { CheckForUpdates(true); });
         feedbackLink = hud.Add(HudView.Kind.Link, "Feedback & ideas", delegate { Process.Start(FeedbackPage); });
         feedbackLink.Tip = "Report a problem or suggest an idea on GitHub";
+        gameLinkSetup = hud.Add(HudView.Kind.Link, "Set up Star Citizen...", delegate { OpenGameLinkSetup(this); });
+        gameLinkSetup.Tip = "Turn Star Citizen's live state on or off, and choose what buttons send";
 
         // The update banner, above the panels when there's news.
         bannerWhatsNew = hud.Add(HudView.Kind.Button, "What's new", delegate { if (whatsNewUrl != "") Process.Start(whatsNewUrl); });
@@ -1545,6 +1624,10 @@ class DeckWindow : Form
         voiceBox = new RectangleF(16, top + 324, w - 360, 152);
         systemBox = new RectangleF(w - 332, top + 324, 316, 152);
         logBox = new RectangleF(16, top + 488, w - 32, Math.Max(84, area.Height - top - 488 - 16));
+        // GAME LINK takes the right of the log's row and grows with the window as the log does.
+        gameLinkBox = new RectangleF(logBox.Right - GameLinkWidth, logBox.Y, GameLinkWidth, logBox.Height);
+        logBox.Width -= GameLinkWidth + 12;
+        gameLinkSetup.Box = new RectangleF(gameLinkBox.X + 16, gameLinkBox.Bottom - 23, gameLinkBox.Width - 32, 19);
 
         float x = linkBox.X + 16, right = linkBox.Right - 16, row = linkBox.Bottom - 48;
         addressLink.Box = new RectangleF(x, linkBox.Y + 58, right - x, 26);
@@ -1589,7 +1672,7 @@ class DeckWindow : Form
     void DrawHud(Graphics g)
     {
         var area = hud.Area;
-        hud.Covers.AddRange(new[] { connectBox, linkBox, telemetryBox, voiceBox, systemBox, logBox });
+        hud.Covers.AddRange(new[] { connectBox, linkBox, telemetryBox, voiceBox, systemBox, logBox, gameLinkBox });
         DrawHeader(g, area.Width);
         if (publicNetwork != "") DrawNetworkBanner(g);
         if (bannerShown)
@@ -1607,6 +1690,137 @@ class DeckWindow : Form
         Hud.PanelBox(g, systemBox, "SYSTEM");
         Hud.PanelBox(g, logBox, "LOG");
         Hud.Box(g, new RectangleF(logBox.X + 12, logBox.Y + 40, logBox.Width - 24, logBox.Height - 52), 4, Hud.Back, Hud.Line);
+        DrawGameLink(g);
+    }
+
+    // The GAME LINK panel: a dot and a line for the state, the actions line while buttons
+    // may send game actions, a note or a warning in what room is left, and the way into
+    // "Set up Star Citizen...". At the window's smallest size that is two lines of text.
+    void DrawGameLink(Graphics g)
+    {
+        var r = gameLinkBox;
+        float x = r.X + 16, w = r.Width - 32;
+        Hud.PanelBox(g, r, "GAME LINK");
+        var ev = gameLink ?? new Dictionary<string, object>();
+        string state = Str(ev, "state"), mode = Str(ev, "mode"), channel = Str(ev, "channel"), build = Str(ev, "build");
+        if (mode != "auto" && mode != "api") mode = "keys";
+        int hz = (int)Num(ev, "hz");
+        Color dot = Hud.Dim;
+        string line, note = "";
+        switch (state)
+        {
+            case "off": line = "OFF"; note = Lang.T("Live state is turned off."); break;
+            case "no-game": line = "STAR CITIZEN ISN'T RUNNING"; break;
+            case "not-enabled":
+                dot = Hud.Warn; line = "NOT SET UP";
+                note = Lang.T("Star Citizen isn't sending live state. Click \"Set up Star Citizen...\".");
+                break;
+            case "no-service":
+                line = "NOT IN THIS BUILD";
+                note = Lang.F("Star Citizen {0} doesn't offer live state right now.", (channel + " " + build).Trim()).Replace("  ", " ");
+                break;
+            case "connecting": line = "CONNECTING"; break;
+            case "no-schema":
+                dot = Hud.Warn; line = "CAN'T READ THIS BUILD";
+                note = Lang.T("SpoolUp couldn't find the game's data definitions in StarCitizen.exe.");
+                break;
+            case "unsupported":
+                dot = Hud.Warn; line = "NEEDS A NEWER SPOOLUP";
+                note = Lang.T("This build asks for something SpoolUp doesn't know yet.");
+                break;
+            case "refused": dot = Hud.Warn; line = "THE GAME SAID NO"; note = Lang.T("Star Citizen refused the connection."); break;
+            case "waiting": dot = Hud.Good; line = "CONNECTED, WAITING"; note = Lang.T("Waiting for you to spawn."); break;
+            case "live":
+                dot = Hud.Good; line = "LIVE";
+                note = channel != "" && hz > 0 ? Lang.F("{0}: {1} updates a second. Nothing leaves this PC except to your paired decks.", channel, hz)
+                    : Lang.T("Nothing leaves this PC except to your paired decks.");
+                break;
+            default: line = serverReady ? "CONNECTING" : chip == "STOPPED" ? "OFFLINE" : "WAITING FOR THE SERVER"; break;
+        }
+        // Three things worth more than the note. The first takes the state's line too: the
+        // game is offering its service to the whole network, which SpoolUp never sets.
+        // With buttons on game actions, the actions line takes one of the two lines there
+        // is room for at the smallest size, so a note that is about actions itself stands
+        // in for it, and the live note is cut to what fits beside it.
+        string actions = Str(ev, "actions");
+        bool actionsLine = mode != "keys";
+        if (Bool(ev, "external"))
+        {
+            dot = Hud.Warn;
+            line = "OPEN TO YOUR NETWORK";
+            note = Lang.T("SpoolUp didn't set that. Remove grpc.client.server.external from user.cfg.");
+            actionsLine = false;
+        }
+        else if (Str(ev, "cfg") == "differs")
+        {
+            note = Lang.T("The actions setting and Star Citizen's file disagree. Click \"Set up Star Citizen...\".");
+            actionsLine = false;
+        }
+        else if (mode != "keys" && actions != "ready" && actions != "paused" && (state == "live" || state == "waiting"))
+        {
+            note = Lang.T("The game lists no actions right now, so every button presses keys.");
+            actionsLine = false;
+        }
+        else if (actionsLine && state == "live") note = channel != "" && hz > 0 ? Lang.F("{0}: {1} updates a second.", channel, hz) : "";
+
+        Hud.Dot(g, dot, x + 4, r.Y + 41);
+        Hud.Text(g, Lang.T(line), Hud.Label(12.5f), Hud.Ink, new RectangleF(x + 16, r.Y + 31, w - 16, 20));
+        float top = r.Y + 52, bottom = gameLinkSetup.Box.Y;
+        if (!actionsLine)
+        {
+            // Beside the title, when the title's language leaves room.
+            string tag = Lang.T("ACTIONS: KEYS");
+            float title = Hud.SpacedWidth(g, Lang.T("GAME LINK"), Hud.Head(12.5f), 1.4f), tw = Hud.SpacedWidth(g, tag, Hud.Label(11), 1f);
+            if (gameLink != null && mode == "keys" && r.X + 26 + title + 14 + tw <= r.Right - 16) Hud.Spaced(g, tag, Hud.Label(11), Hud.Dim, r.Right - 16 - tw, r.Y + 15, 1f);
+        }
+        else
+        {
+            string text = actions == "ready" ? Lang.F("ACTIONS: {0} OF THE GAME'S {1}", (int)Num(ev, "usable"), (int)Num(ev, "listed"))
+                : actions == "paused" ? Lang.T("ACTIONS: PAUSED") : Lang.T("ACTIONS: THE GAME LISTS NONE");
+            Hud.Text(g, text, Hud.Label(11.5f), Hud.Dim, new RectangleF(x, top, w, 16));
+            top += 17;
+        }
+        // Whole lines only: a line cut in half reads worse than one left out.
+        var font = Hud.Body(12);
+        float lineHeight = font.GetHeight(g);
+        int lines = (int)((bottom - top + 1) / lineHeight);
+        if (note != "" && lines > 0) Hud.Wrapped(g, note, font, Hud.Ink, new RectangleF(x, top, w, lines * lineHeight + 1));
+    }
+
+    // "Set up Star Citizen...", from the GAME LINK panel or from Settings.
+    public void OpenGameLinkSetup(IWin32Window owner)
+    {
+        using (var dialog = new GameLinkWindow(Path.Combine(appDir, "TabletDeckServer.exe"), Icon, serverArgs.Contains("--dry-run"), SaveSetting))
+            dialog.ShowDialog(owner);
+    }
+
+    // One setting: to the running server ("set name value" on stdin), or, while it's
+    // stopped, through TabletDeckServer.exe --set. False when it couldn't be saved.
+    bool SaveSetting(string name, string value)
+    {
+        if (serverReady && server != null && !server.HasExited)
+        {
+            SendToServer("set " + name + " " + value);
+            return true;
+        }
+        try
+        {
+            var psi = new ProcessStartInfo(Path.Combine(appDir, "TabletDeckServer.exe"), "--set " + GameFolder.Quote(name + "=" + value))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using (var proc = Process.Start(psi))
+            {
+                proc.WaitForExit(10000);
+                return proc.HasExited && proc.ExitCode == 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog(Lang.F("Couldn't save the settings: {0}", ex.Message), Hud.Warn);
+            return false;
+        }
     }
 
     // Solid amber across the window, dark text, and the one button that fixes it.
@@ -1780,6 +1994,7 @@ class DeckWindow : Form
     void StartServer()
     {
         serverReady = false;
+        gameLink = null;
         fatalText = "";
         restartButton.Visible = false;
         copyButton.Enabled = false;
@@ -1881,6 +2096,7 @@ class DeckWindow : Form
     void Stopped(Func<string> why)
     {
         serverReady = false;
+        gameLink = null;
         // The address means nothing now; the reason takes its place.
         link = "";
         addressLink.Visible = false;
@@ -2026,6 +2242,9 @@ class DeckWindow : Form
                 break;
             case "fatal":
                 fatalText = Str(ev, "text");
+                break;
+            case "gamelink":
+                gameLink = ev;
                 break;
         }
         hud.Redraw();
@@ -2414,6 +2633,7 @@ class DeckWindow : Form
         using (var dialog = new SettingsWindow(current ?? new Dictionary<string, object>(), serverArgs.Contains("--port"), Icon,
             Path.Combine(appDir, "keybinds", "TabletDeck-StarCitizen.xml"), publicNetwork, running ? readyGame : null))
         {
+            dialog.SetUpGame = delegate { OpenGameLinkSetup(dialog); };
             var result = dialog.ShowDialog(this);
             if (result == DialogResult.OK && dialog.LanguageChanged) ApplyLanguage();
             if (result != DialogResult.OK || dialog.Changes.Count == 0) return;
@@ -2943,6 +3163,395 @@ class KeybindProfileWindow : HudDialog
     }
 }
 
+// "Set up Star Citizen...": turns the game's live state on, or off again, for the copies of
+// the game the player ticks, and holds the two settings that go with it (liveState and
+// gameActions in config.json). Star Citizen offers its state to programs on this PC only
+// when told to at its start, in two places:
+//
+//   - its user.cfg. TabletDeckServer.exe --game-link-setup writes that file and nothing
+//     else does (server.js says exactly which lines); this window only runs it, for
+//     channels named by the server itself.
+//   - one variable of the player's Windows account, GRPC_CLIENT_SERVER_ENABLED, which is
+//     what LIVE 4.10 goes by. This window sets it, and notes in the registry whether it
+//     was there before, so Undo removes it only if SpoolUp created it and it still reads
+//     true (or puts back the value it had).
+//
+// It never sets the game's switch for other computers on the network or its port, as a
+// file line or as a variable, and it won't turn live state on while one of them is set.
+class GameLinkWindow : HudDialog
+{
+    const string Variable = "GRPC_CLIENT_SERVER_ENABLED";
+    const string ExternalVariable = "GRPC_CLIENT_SERVER_EXTERNAL";
+    const string AppKey = @"Software\Tablet Deck"; // the old name, like Lang's key
+    const string NoteValue = "GameLinkVariable";   // "created", or "was:<the value it had>"
+    static readonly string[] Modes = { "keys", "auto", "api" };
+
+    readonly string server; // TabletDeckServer.exe
+    readonly bool dryRun;   // test mode: the command says what it would write, and nothing is set
+    readonly Func<string, string, bool> save; // one setting, to the server or its config.json
+    readonly List<Dictionary<string, object>> copies = new List<Dictionary<string, object>>(); // same order as list
+    readonly CheckedListBox list = new CheckedListBox();
+    readonly ComboBox buttonsUse = new ComboBox();
+    readonly HudView.Item liveState, turnOn, undo;
+    readonly Note status;
+    bool filling;
+
+    // gameActions as the window words it; also for the GAME LINK panel.
+    public static string ModeName(string mode)
+    {
+        return mode == "auto" ? "Game actions, keys as a backup" : mode == "api" ? "Game actions only" : "Keys only";
+    }
+
+    public GameLinkWindow(string server, Icon icon, bool dryRun, Func<string, string, bool> save) : base("Set up Star Citizen", icon, 840, 630)
+    {
+        this.server = server;
+        this.dryRun = dryRun;
+        this.save = save;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        Panel("STAR CITIZEN COPIES", 16, 16, 396, 190);
+        Field(list, 32, 56, 364, 134);
+        list.CheckOnClick = true;
+        list.HorizontalScrollbar = true;
+        list.Font = new Font("Segoe UI", 10f);
+
+        Panel("SPOOLUP", 16, 218, 396, 190);
+        liveState = Switch("Light the deck from the game's live state", true, 32, 258, 364);
+        liveState.Tip = "Off: every lit button is what SpoolUp pressed, as before.";
+        liveState.Click = delegate { Save("liveState", liveState.On ? "on" : "off"); };
+        Caption("Buttons use", 32, 296);
+        Field(buttonsUse, 32, 314, 364, 32);
+        buttonsUse.DropDownStyle = ComboBoxStyle.DropDownList;
+        buttonsUse.FlatStyle = FlatStyle.Flat;
+        foreach (var mode in Modes) buttonsUse.Items.Add(Lang.T(ModeName(mode)));
+        buttonsUse.SelectedIndex = 0;
+        buttonsUse.SelectedIndexChanged += delegate { if (!filling) Save("gameActions", Modes[Math.Max(0, buttonsUse.SelectedIndex)]); };
+        Hint("Game actions let every program on this PC send these actions to Star Citizen, not only SpoolUp.", 32, 354, 364, 46);
+
+        Panel("WHAT THIS DOES", 428, 16, 396, 392);
+        var what = Hint("Star Citizen can tell programs on this PC what your ship is doing: gear, power, warnings. SpoolUp uses that to light the deck's buttons from the game. " +
+            "To turn it on, SpoolUp adds its own lines to user.cfg in the game's folder and sets one Windows setting for your account (GRPC_CLIENT_SERVER_ENABLED). " +
+            "It keeps a copy of user.cfg first. Then quit the RSI Launcher, from the tray too, and start the game again.\n\n" +
+            "Any program on this PC can then read the same, your aUEC balance included. Other computers can't: SpoolUp never opens it to your network.\n\n" +
+            "Undo removes SpoolUp's lines and that Windows setting, if SpoolUp made it. Nothing else in user.cfg is touched.", 444, 56, 364, 344);
+        what.Color = Hud.Ink;
+
+        Panel("STATUS", 16, 420, 808, 150);
+        status = Hint("", 32, 460, 776, 102);
+
+        turnOn = Primary("Turn on", 496, 582, 112, delegate { TurnOn(); });
+        undo = Button("Undo", 616, 582, 100, delegate { Undo(); });
+        undo.Tip = "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows setting if SpoolUp made it";
+        Button("Close", 724, 582, 100, delegate { Close(); });
+        Accept = delegate { if (turnOn.Enabled) TurnOn(); };
+        Cancel = Close;
+        ResumeLayout(false);
+
+        if (!File.Exists(server))
+        {
+            ShowStatus(Lang.F("{0} is missing. Reinstall SpoolUp.", server), Hud.Bad);
+            turnOn.Enabled = undo.Enabled = liveState.Enabled = false;
+            buttonsUse.Enabled = false;
+            return;
+        }
+        Fill(true);
+        ShowStatus(copies.Count == 0 ? Lang.T("Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN.")
+            : Lang.T("Tick the copies of the game to turn live state on for, then click Turn on."), copies.Count == 0 ? Hud.Warn : Hud.Dim);
+    }
+
+    // The status in Ink, with its state as a dot: Dim for plain news.
+    void ShowStatus(string text, Color color)
+    {
+        status.Text = text;
+        status.Mark = color == Hud.Dim ? Color.Empty : color;
+        status.Color = Hud.Ink;
+        Redraw();
+    }
+
+    void Save(string name, string value)
+    {
+        if (!save(name, value)) ShowStatus(Lang.T("That setting couldn't be saved."), Hud.Warn);
+        else if (name == "gameActions" && copies.Count > 0) ShowStatus(Lang.T("Saved. Click Turn on to write this choice to user.cfg as well."), Hud.Dim);
+    }
+
+    // Runs TabletDeckServer.exe --game-link-setup and returns the one line of JSON it
+    // prints, or null. code is its exit code: 0 done, 2 no copy of the game, 4 a file
+    // couldn't be written (the JSON says which and why).
+    Dictionary<string, object> Run(string args, out int code)
+    {
+        code = -1;
+        try
+        {
+            var psi = new ProcessStartInfo(server, "--game-link-setup " + args + (dryRun ? " --dry-run" : ""))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                StandardOutputEncoding = Encoding.UTF8,
+            };
+            using (var proc = Process.Start(psi))
+            {
+                string output = proc.StandardOutput.ReadToEnd();
+                if (!proc.WaitForExit(15000)) return null;
+                code = proc.ExitCode;
+                foreach (var line in output.Split('\n'))
+                    if (line.Trim().StartsWith("{"))
+                        return new JavaScriptSerializer().DeserializeObject(line.Trim()) as Dictionary<string, object>;
+            }
+        }
+        catch (Exception) { }
+        return null;
+    }
+
+    static Dictionary<string, object> Part(Dictionary<string, object> d, string key)
+    {
+        object v;
+        return d != null && d.TryGetValue(key, out v) ? v as Dictionary<string, object> : null;
+    }
+
+    static bool Flag(Dictionary<string, object> d, string key)
+    {
+        object v;
+        return d != null && d.TryGetValue(key, out v) && v is bool && (bool)v;
+    }
+
+    static List<Dictionary<string, object>> Channels(Dictionary<string, object> result)
+    {
+        var found = new List<Dictionary<string, object>>();
+        object v;
+        if (result != null && result.TryGetValue("channels", out v) && v is object[])
+            foreach (var item in (object[])v)
+            {
+                var c = item as Dictionary<string, object>;
+                // A channel is a name such as LIVE; nothing else goes on a command line.
+                if (c != null && System.Text.RegularExpressions.Regex.IsMatch(GameFolder.Text(c, "channel"), "^[A-Z0-9-]{1,20}$")) found.Add(c);
+            }
+        return found;
+    }
+
+    // Live state is on for this copy: its user.cfg says so and the Windows setting is there.
+    static bool IsOn(Dictionary<string, object> copy)
+    {
+        return Flag(Part(copy, "effective"), "telemetry") && IsTrue(ReadVariable(Variable, EnvironmentVariableTarget.User));
+    }
+
+    // Lists the copies as --game-link-setup status finds them, ticked unless live state is
+    // on already. The first time, the two settings are shown as config.json has them.
+    void Fill(bool first)
+    {
+        int code;
+        var result = Run("status", out code);
+        copies.Clear();
+        list.Items.Clear();
+        foreach (var copy in Channels(result))
+        {
+            bool on = IsOn(copy);
+            string state = GameFolder.Text(Part(copy, "log"), "service") == "none" ? "this build offers no live state" : on ? "on" : "not set up";
+            copies.Add(copy);
+            // The state before the folder: a long path would push it out of sight.
+            list.Items.Add(GameFolder.Text(copy, "channel") + "  (" + Lang.T(state) + ")  -  " + Path.GetDirectoryName(GameFolder.Text(copy, "file")), !on);
+        }
+        turnOn.Enabled = copies.Count > 0;
+        if (!first) return;
+        var settings = Part(result, "settings");
+        filling = true;
+        liveState.On = settings == null || Flag(settings, "liveState");
+        buttonsUse.SelectedIndex = Math.Max(0, Array.IndexOf(Modes, GameFolder.Text(settings, "gameActions")));
+        filling = false;
+    }
+
+    static string ReadVariable(string name, EnvironmentVariableTarget target)
+    {
+        try { return Environment.GetEnvironmentVariable(name, target); }
+        catch (Exception) { return null; }
+    }
+
+    static bool IsTrue(string value)
+    {
+        return value != null && (value.Trim() == "1" || string.Equals(value.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Windows is set to offer the game's service to the whole network, for this account or
+    // for the PC. SpoolUp didn't do that, and doesn't turn live state on while it is so.
+    static bool OpenToNetwork()
+    {
+        foreach (var target in new[] { EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
+        {
+            string v = (ReadVariable(ExternalVariable, target) ?? "").Trim();
+            if (v != "" && v != "0" && !string.Equals(v, "false", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    static string ReadNote()
+    {
+        try
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(AppKey))
+                return key == null ? "" : (key.GetValue(NoteValue) as string ?? "");
+        }
+        catch (Exception) { return ""; }
+    }
+
+    static void WriteNote(string note)
+    {
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(AppKey))
+            {
+                if (note == "") key.DeleteValue(NoteValue, false);
+                else key.SetValue(NoteValue, note);
+            }
+        }
+        catch (Exception) { }
+    }
+
+    // Sets the account's variable to true, noting first what was there. One that already
+    // reads true is left as it is, and so is the note: it is the player's, or SpoolUp's
+    // from an earlier Turn on.
+    static void SetVariable()
+    {
+        string now = ReadVariable(Variable, EnvironmentVariableTarget.User);
+        if (IsTrue(now)) return;
+        WriteNote(string.IsNullOrEmpty(now) ? "created" : "was:" + now);
+        Environment.SetEnvironmentVariable(Variable, "true", EnvironmentVariableTarget.User);
+    }
+
+    // Takes the variable back to what it was before SpoolUp set it: "removed", "restored",
+    // "left" (it no longer reads true, so someone changed it since), or "" when SpoolUp
+    // never set it.
+    static string UndoVariable()
+    {
+        string note = ReadNote();
+        if (note == "") return "";
+        string now = ReadVariable(Variable, EnvironmentVariableTarget.User);
+        WriteNote("");
+        if (!IsTrue(now)) return "left";
+        if (note.StartsWith("was:"))
+        {
+            Environment.SetEnvironmentVariable(Variable, note.Substring(4), EnvironmentVariableTarget.User);
+            return "restored";
+        }
+        Environment.SetEnvironmentVariable(Variable, null, EnvironmentVariableTarget.User);
+        return "removed";
+    }
+
+    static string Problem(string channel, string error)
+    {
+        return error == "external" ? Lang.F("{0}: user.cfg opens Star Citizen's service to your whole network (grpc.client.server.external), so SpoolUp left the file alone. Remove that line, then try again.", channel)
+            : error == "read-only" ? Lang.F("{0}: user.cfg is read-only, so it wasn't changed.", channel)
+            : error == "unreadable" ? Lang.F("{0}: user.cfg couldn't be read.", channel)
+            : Lang.F("{0}: user.cfg couldn't be written.", channel);
+    }
+
+    static void Add(StringBuilder text, string more)
+    {
+        text.Append((text.Length > 0 ? "\n\n" : "") + more);
+    }
+
+    void TurnOn()
+    {
+        var names = new List<string>();
+        for (int i = 0; i < copies.Count; i++)
+        {
+            string name = GameFolder.Text(copies[i], "channel");
+            if (list.GetItemChecked(i) && !names.Contains(name)) names.Add(name);
+        }
+        if (names.Count == 0)
+        {
+            ShowStatus(Lang.T("Nothing ticked. Tick the copies of the game to turn live state on for."), Hud.Warn);
+            return;
+        }
+        if (OpenToNetwork())
+        {
+            ShowStatus(Lang.F("Windows has {0} set, which offers Star Citizen's service to your whole network. SpoolUp didn't set that, and won't turn live state on while it is there. Remove that variable in Windows (Edit environment variables for your account), then try again.", ExternalVariable), Hud.Warn);
+            return;
+        }
+        string mode = Modes[Math.Max(0, buttonsUse.SelectedIndex)];
+        save("liveState", liveState.On ? "on" : "off");
+        save("gameActions", mode);
+        int code;
+        var result = Run("apply --channel " + string.Join(" --channel ", names.ToArray()) + " --actions " + (mode == "keys" ? "off" : "on"), out code);
+        if (result == null)
+        {
+            ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
+            return;
+        }
+        var done = new List<string>();
+        var problems = new StringBuilder();
+        foreach (var c in Channels(result))
+        {
+            string name = GameFolder.Text(c, "channel"), error = GameFolder.Text(c, "error");
+            if (error != "") { Add(problems, Problem(name, error)); continue; }
+            done.Add(name);
+            if (GameFolder.Text(c, "note") == "actions-left") Add(problems, Lang.F("{0}: your own actions line in user.cfg was left as it is.", name));
+        }
+        if (done.Count > 0 && !dryRun)
+        {
+            try { SetVariable(); }
+            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows setting {0}: {1}", Variable, ex.Message)); }
+        }
+        var text = new StringBuilder();
+        if (dryRun) Add(text, Lang.T("Test mode: nothing was written."));
+        if (done.Count > 0)
+            Add(text, Lang.F("Turned on for {0}.", string.Join(", ", done.ToArray())) + " "
+                + Lang.T("Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says."));
+        if (problems.Length > 0) Add(text, problems.ToString());
+        Fill(false);
+        ShowStatus(text.ToString(), problems.Length > 0 ? Hud.Warn : Hud.Good);
+    }
+
+    // Every copy listed that holds SpoolUp's lines, whatever is ticked, and the variable.
+    void Undo()
+    {
+        var names = new List<string>();
+        foreach (var copy in copies)
+        {
+            string name = GameFolder.Text(copy, "channel");
+            if (Part(copy, "ours") != null && !names.Contains(name)) names.Add(name);
+        }
+        var done = new List<string>();
+        var problems = new StringBuilder();
+        if (names.Count > 0)
+        {
+            int code;
+            var result = Run("undo --channel " + string.Join(" --channel ", names.ToArray()), out code);
+            if (result == null)
+            {
+                ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
+                return;
+            }
+            foreach (var c in Channels(result))
+            {
+                string name = GameFolder.Text(c, "channel"), error = GameFolder.Text(c, "error");
+                if (error != "") Add(problems, Problem(name, error)); else done.Add(name);
+            }
+        }
+        string variable = "";
+        if (!dryRun)
+        {
+            try { variable = UndoVariable(); }
+            catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows setting {0}: {1}", Variable, ex.Message)); }
+        }
+        var text = new StringBuilder();
+        if (dryRun) Add(text, Lang.T("Test mode: nothing was written."));
+        if (done.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", string.Join(", ", done.ToArray())));
+        if (variable == "removed") Add(text, Lang.F("Removed the Windows setting {0}.", Variable));
+        else if (variable == "restored") Add(text, Lang.F("Put the Windows setting {0} back as it was.", Variable));
+        else if (variable == "left") Add(text, Lang.F("Left the Windows setting {0} as it is: it was changed since SpoolUp set it.", Variable));
+        else if (!dryRun && !string.IsNullOrEmpty(ReadVariable(Variable, EnvironmentVariableTarget.User)))
+            Add(text, Lang.F("Left the Windows setting {0} as it is: SpoolUp didn't create it.", Variable));
+        if (done.Count == 0 && variable == "" && problems.Length == 0 && !dryRun) Add(text, Lang.T("Nothing of SpoolUp's was found in user.cfg."));
+        else if (done.Count > 0 || variable == "removed" || variable == "restored")
+            Add(text, Lang.T("Quit the RSI Launcher, from the tray too, before you start the game again."));
+        if (problems.Length > 0) Add(text, problems.ToString());
+        Fill(false);
+        ShowStatus(text.ToString(), problems.Length > 0 ? Hud.Warn : Hud.Good);
+    }
+}
+
 // Settings that would otherwise mean editing config.json. Only what changed ends up in
 // Changes, as setting name -> text value (see SETTINGS in server.js).
 class SettingsWindow : HudDialog
@@ -2967,6 +3576,7 @@ class SettingsWindow : HudDialog
     readonly Note gameNote;
     readonly HudView.Item resetFolder;
     public bool LanguageChanged; // saved already; the window shows it once Settings closes
+    public MethodInvoker SetUpGame; // opens "Set up Star Citizen..." (the main window's)
 
     // config.json's links as editable lines.
     string LinksText()
@@ -3178,6 +3788,11 @@ class SettingsWindow : HudDialog
         {
             using (var dialog = new KeybindProfileWindow(keybindProfile, Icon)) dialog.ShowDialog(this);
         });
+        // Live state from the game is set up in a window of its own; its link sits in the
+        // STAR CITIZEN panel's title row, where there is room in every language.
+        var setUp = hud.Add(HudView.Kind.Link, "Set up Star Citizen...", delegate { if (SetUpGame != null) SetUpGame(); });
+        setUp.Box = new RectangleF(600, 683, 208, 20);
+        setUp.Tip = "Turn Star Citizen's live state on or off, and choose what buttons send";
         // The window's own language; the tablet picks its language in Deck settings.
         Caption("Language", 268, 785);
         Field(windowLanguage, 352, 776, 176, 32);
