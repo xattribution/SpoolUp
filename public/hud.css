@@ -530,6 +530,10 @@ html[data-keys][data-large] .hud-key { font-size: 10px; }
 .compact .hud-menu .opts .hud-btn { padding: 8px 10px; font-size: 13px; }
 .compact .hud-grid .hud-btn { font-size: 12px; padding: 0 8px; gap: 6px; justify-content: flex-start; }
 .compact .hud-grid .hud-ico svg { width: 20px; height: 20px; }
+/* A grouped button with an icon (Flight Ready) and a wide one (Reset All) get the same
+   compact type, so the icon, the label and the state word fit the cell on a phone. */
+.compact .hud-group > .hud-btn.s-std:has(> .hud-ico), .compact .hud-group > .hud-btn.s-wide { font-size: 12px; padding-left: 6px; padding-right: 6px; gap: 6px; }
+.compact .hud-group > .hud-btn.s-std > .hud-ico svg { width: 20px; height: 20px; }
 
 /* Wide (phone) layouts need landscape; show a hint in portrait. */
 .hud-rotate { display: none; }
