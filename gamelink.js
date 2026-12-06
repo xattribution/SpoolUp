@@ -245,7 +245,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     // the stream each time would fill the log otherwise.
     if (!told.has(c.port)) {
       told.add(c.port); c.told = true;
-      log(`Game link: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for frames.`);
+      log(`Game link: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for the game to send.`);
     }
     setState("waiting");
     c.stream = c.link.stream(call.path, Buffer.alloc(0), {
