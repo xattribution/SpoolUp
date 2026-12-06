@@ -87,6 +87,7 @@
     "BIND": ["ASIGNAR", "ASSIGNER", "BELEGEN"],
     "Keys released: Star Citizen lost focus": ["Teclas soltadas: Star Citizen ya no está en primer plano", "Touches relâchées : Star Citizen n'est plus au premier plan", "Tasten losgelassen: Star Citizen ist nicht mehr im Vordergrund"],
     "Keys released after 2 minutes": ["Teclas soltadas tras 2 minutos", "Touches relâchées après 2 minutes", "Tasten nach 2 Minuten losgelassen"],
+    "Held for 2 minutes: nothing was sent": ["Pulsado 2 minutos: no se envió nada", "Maintenu 2 minutes : rien n'a été envoyé", "2 Minuten gehalten: Es wurde nichts gesendet"],
     "Not connected to the PC": ["Sin conexión con el PC", "Pas connecté au PC", "Nicht mit dem PC verbunden"],
     // Battle alerts (battle.js), from Star Citizen's Game.log.
     "Battle alerts": ["Alertas de combate", "Alertes de combat", "Kampfmeldungen"],

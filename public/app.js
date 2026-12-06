@@ -756,8 +756,9 @@
         toast(msg.why === "inactive" ? "Not available right now" : msg.why === "limited" ? "Too fast" : "The game didn't take that", 2600);
         buzz([30, 60, 30]); window.DeckSound.play("deny"); denied(msg.id);
       }
-      // The PC let go of a hold: Star Citizen lost focus, or it was held for 2 minutes.
-      else if (msg.t === "released") toast(msg.reason === "focus" ? "Keys released: Star Citizen lost focus" : "Keys released after 2 minutes", 2600);
+      // The PC let go of a hold: Star Citizen lost focus, or it was held for 2 minutes. A
+      // hold that would have gone to the game as an action (via "api") had no key down.
+      else if (msg.t === "released") toast(msg.via === "api" ? "Held for 2 minutes: nothing was sent" : msg.reason === "focus" ? "Keys released: Star Citizen lost focus" : "Keys released after 2 minutes", 2600);
       else if (msg.t === "hello") { applyVoiceStatus(msg.voiceStatus || { state: msg.voice ? "ready" : "off" }); states = msg.states || {}; stateSrc = msg.stateSrc || {}; showStates(); S.status(msg.soundStatus); gameInUse = msg.game || null; fillGame(); }
       else if (msg.t === "game") { gameInUse = msg.game || null; fillGame(); }
       else if (msg.t === "sound-status") S.status(msg);

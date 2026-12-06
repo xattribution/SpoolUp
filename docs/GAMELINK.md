@@ -235,7 +235,9 @@ game took the press, no key follows, because that could be a second press.
 
 An action hold puts no key down and sends nothing while the finger is down.
 The lift queues one tap with `hold_ms` (at least `tapMs`, at most 5000). A hold
-that is dropped (the tablet gone, 2 minutes) sends nothing. When the game
+that is dropped (the tablet gone, 2 minutes) sends nothing; after 2 minutes its
+client hears `{t:"released", id, reason:"limit", via:"api"}`, and the deck shows
+"Held for 2 minutes: nothing was sent". When the game
 answers `HOLD_NOT_ALLOWED` and the keys go down for the time held instead, a
 new hold of a button sharing one of those keys is skipped until they are up
 again, and the deck is told (`blocked`). The focus check

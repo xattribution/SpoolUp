@@ -1188,8 +1188,10 @@ function refused(btn, client, kind, verdict, extra = {}) {
   ui({ t: "press", label: btn.label, blocked: true });
   report(btn, kind, { via: "api", refused: verdict.result, status, ...extra });
   if (!client) return;
-  if (client.device === "streamdeck") client.send({ t: "blocked", id: btn.id });
-  else client.send(noAnswer ? { t: "noanswer", id: btn.id } : { t: "refused", id: btn.id, why: verdict.result });
+  // Chosen for each client: a voice command after push-to-talk on the PC is answered to
+  // all of them (onVoice), Stream Decks among them.
+  const tell = (c) => c.send(c.device === "streamdeck" ? { t: "blocked", id: btn.id } : noAnswer ? { t: "noanswer", id: btn.id } : { t: "refused", id: btn.id, why: verdict.result });
+  if (client.each) client.each(tell); else tell(client);
 }
 
 // ---------- sandbox event stream (dry run only) ----------
@@ -1501,7 +1503,7 @@ function sendPushToTalk() {
 
 async function onVoice(id, confidence, text) {
   // After push-to-talk on the PC there's no tablet holding the mic, so all of them hear back.
-  const client = voiceFromKey ? { send: (obj) => { for (const c of tablets) c.send(obj); } } : voiceOwner;
+  const client = voiceFromKey ? { send: (obj) => { for (const c of tablets) c.send(obj); }, each: (fn) => { for (const c of tablets) fn(c); } } : voiceOwner;
   const btn = id ? loadLayout().buttons.get(id) : null;
   if (!btn || confidence < config.voiceConfidence) {
     console.log(btn ? `Voice: "${text}" ignored (confidence ${confidence.toFixed(2)})` : "Voice: didn't catch that");
@@ -2099,7 +2101,8 @@ server.on("upgrade", (req, socket) => {
           held.delete(btn.id);
           clearTimeout(hold.limit);
           console.log(`${btn.label} let go: held for ${HOLD_LIMIT_MS / 1000} s, nothing sent`);
-          client.send({ t: "released", id: btn.id, reason });
+          // via: no key was down, and the press is dropped. The deck says so in its own words.
+          client.send({ t: "released", id: btn.id, reason, via: "api" });
         };
         hold.limit = setTimeout(() => hold.drop("limit"), HOLD_LIMIT_MS);
         return;

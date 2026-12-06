@@ -15,6 +15,7 @@
 // action while the game isn't in front" can't be shown here.
 "use strict";
 const test = require("node:test");
+const { describe, before, after } = test;
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
@@ -226,12 +227,12 @@ function copyTree(to) {
   fs.writeFileSync(path.join(to, "layouts", "hud.json"), JSON.stringify(layout));
 }
 
-async function startServer(dir, game, mode, flags = true) {
+async function startServer(dir, game, mode, flags = true, more = {}) {
   const port = await freePort();
   fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify({
     port, token: TOKEN, layout: "layouts/hud.json", phoneLayout: "layouts/hud-phone.json", actionmaps: [], gameFolders: [], tapMs: 60,
     onlyWhenGameFocused: false, voice: false, voiceLanguage: "en-US", voiceConfidence: 0.6, links: [], gameLog: false, discovery: false,
-    liveState: true, gameActions: mode,
+    liveState: true, gameActions: mode, ...more,
   }));
   const args = ["server.js", "--dry-run", "--ui", "--port", String(port)];
   if (flags) args.push("--game-link-port", String(game.port), "--game-exe", path.join(dir, "FakeCitizen.exe"));
@@ -715,30 +716,101 @@ test("a message that is the text null is passed over: the server runs on and the
   await until("the key coming up", () => since(m).ups === 1);
 });
 
-test("an error nobody caught lets the held keys go before the server stops", async () => {
-  // A copy of the server with one line added that throws, since nothing a tablet can send does.
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-fatal-"));
-  let other = null;
-  try {
+// What the first server can't show. This one runs from a copy with three things changed: a
+// hold is let go after 1.5 s instead of 2 minutes, a made-up voice listener stands in for
+// native/voice.exe (which is Windows' speech recognition), and one added line throws.
+describe("a second server, from a changed copy", () => {
+  const VOICE = `#!${process.execPath}
+const fs = require("fs"), path = require("path");
+const say = path.join(__dirname, "say.txt");
+process.stdin.on("data", (d) => { if (/^ready$/m.test(String(d))) process.stdout.write("ready en-US\\n"); });
+process.stdin.on("end", () => process.exit(0));
+setInterval(() => { let text; try { text = fs.readFileSync(say, "utf8"); fs.unlinkSync(say); } catch { return; } process.stdout.write(text); }, 50);
+`;
+  const windows = process.platform === "win32" && "a script can't stand in for voice.exe on Windows";
+  let copy, other, pad, sd;
+  const change = (text, from, to) => { assert.equal(text.split(from).length, 2, `the line the test changes: ${from}`); return text.replace(from, to); };
+  before(async () => {
+    copy = fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-routing-2-"));
     copyTree(copy);
-    const file = path.join(copy, "server.js");
-    const at = '    if (msg.t === "open") {';
-    const text = fs.readFileSync(file, "utf8");
-    assert.equal(text.split(at).length, 2, "the line the test adds its throw before");
-    fs.writeFileSync(file, text.replace(at, `    if (msg.t === "test-throw") throw new Error("thrown for the test");\n${at}`));
-    other = await startServer(copy, game, "keys", false);
-    const pad = await tablet(other);
+    fs.copyFileSync(path.join(dir, "FakeCitizen.exe"), path.join(copy, "FakeCitizen.exe"));
+    let text = fs.readFileSync(path.join(copy, "server.js"), "utf8");
+    text = change(text, "const HOLD_LIMIT_MS = 120000;", "const HOLD_LIMIT_MS = 1500;");
+    text = change(text, '    if (msg.t === "open") {', '    if (msg.t === "test-throw") throw new Error("thrown for the test");\n    if (msg.t === "open") {');
+    fs.writeFileSync(path.join(copy, "server.js"), text);
+    if (!windows) {
+      fs.mkdirSync(path.join(copy, "native"));
+      fs.writeFileSync(path.join(copy, "native", "voice.cs"), "// stands in\n");
+      const old = new Date(Date.now() - 86400000);
+      fs.utimesSync(path.join(copy, "native", "voice.cs"), old, old);
+      fs.writeFileSync(path.join(copy, "native", "voice.exe"), VOICE, { mode: 0o755 });
+    }
+    await setMode("keys"); // the first server stays out of it
+    other = await startServer(copy, game, "auto", true, { voice: !windows });
+    pad = await tablet(other);
+    sd = await tablet(other, "&device=streamdeck");
+    await other.actionsReady();
+  });
+  after(async () => {
+    for (const t of [pad, sd]) if (t) t.close();
+    if (other && other.proc.exitCode === null) await other.stop();
+    if (copy) fs.rmSync(copy, { recursive: true, force: true });
+  });
+  const pressWords = (t, from) => t.heard.slice(from).filter((x) => ["blocked", "refused", "noanswer", "released"].includes(x.t));
+
+  test("a command spoken after push-to-talk on the PC, refused or unanswered: a Stream Deck hears blocked, a tablet refused or noanswer", { skip: windows }, async () => {
+    await until("the voice listener", () => other.lines.some((l) => l.includes("Voice commands ready")), 8000);
+    const say = (text) => fs.writeFileSync(path.join(copy, "native", "say.txt"), text);
+    game.script = () => ({ status: "MAP_INACTIVE" });
+    let calls = game.calls.length, p0 = pad.heard.length, s0 = sd.heard.length;
+    say("ptt 1\nptt 0\nheard fa-lights 0.93 lights\n");
+    await until("the refusal", () => pressWords(pad, p0).length > 0 && pressWords(sd, s0).length > 0, 5000);
+    assert.equal(game.calls.length, calls + 1);
+    assert.deepEqual(pressWords(pad, p0), [{ t: "refused", id: "fa-lights", why: "inactive" }]);
+    assert.deepEqual(pressWords(sd, s0), [{ t: "blocked", id: "fa-lights" }]);
+    game.script = () => ({ hang: true });
+    calls = game.calls.length; p0 = pad.heard.length; s0 = sd.heard.length;
+    say("ptt 1\nptt 0\nheard fa-lights 0.93 lights\n");
+    await until("no answer", () => pressWords(pad, p0).length > 0 && pressWords(sd, s0).length > 0, 6000);
+    assert.equal(game.calls.length, calls + 1);
+    assert.deepEqual(pressWords(pad, p0), [{ t: "noanswer", id: "fa-lights" }]);
+    assert.deepEqual(pressWords(sd, s0), [{ t: "blocked", id: "fa-lights" }]);
+    assert.equal(other.downs(), 0);
+    // Out of the pause that follows, for the next test.
+    game.script = () => ({ status: "OK" });
+    other.set("gameActions", "keys");
+    await until("actions off", () => other.link.actions === "off");
+    other.set("gameActions", "auto");
+    await other.actionsReady();
+  });
+
+  test("a hold let go at the limit: an action hold says nothing was sent, a key hold says its keys were released", async () => {
+    const calls = game.calls.length, p0 = pad.heard.length;
+    pad.send({ t: "down", id: "md-ping" });
+    await until("the action hold let go", () => pressWords(pad, p0).length > 0, 4000);
+    assert.deepEqual(pressWords(pad, p0), [{ t: "released", id: "md-ping", reason: "limit", via: "api" }]);
+    pad.send({ t: "up", id: "md-ping" });
+    await quiet();
+    assert.equal(game.calls.length, calls, "nothing was sent to the game");
+    assert.equal(other.keys.length, 0, "and no key went down");
+    const p1 = pad.heard.length;
     pad.send({ t: "down", id: "cm-ptt" });
-    await until("the key going down", () => other.downs() === 1);
+    await until("the key hold let go", () => pressWords(pad, p1).length > 0, 4000);
+    assert.deepEqual(pressWords(pad, p1), [{ t: "released", id: "cm-ptt", reason: "limit" }]);
+    await until("the key coming up", () => other.keys.length === 2);
+    assert.deepEqual(other.keys.map((k) => k.dir), ["d", "u"]);
+  });
+
+  test("an error nobody caught lets the held keys go before the server stops", async () => {
+    const k0 = other.keys.length;
+    pad.send({ t: "down", id: "cm-ptt" });
+    await until("the key going down", () => other.keys.length === k0 + 1);
     pad.send({ t: "test-throw" });
     await until("the server stopping", () => other.proc.exitCode !== null, 5000);
     assert.equal(other.proc.exitCode, 1);
     assert.match(other.err, /thrown for the test/);
-    assert.deepEqual(other.keys.map((k) => k.dir), ["d", "u"], other.lines.slice(-6).join(" | "));
-  } finally {
-    if (other && other.proc.exitCode === null) await other.stop();
-    fs.rmSync(copy, { recursive: true, force: true });
-  }
+    assert.deepEqual(other.keys.slice(k0).map((k) => k.dir), ["d", "u"], other.lines.slice(-6).join(" | "));
+  });
 });
 
 test("at the end, every key that went down came up", async () => {
