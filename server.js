@@ -61,18 +61,27 @@ const FAKE_GAME = (() => {
 function fatal(message) {
   console.error(message);
   ui({ t: "fatal", text: message });
-  if (INSTALLED && process.stdin.isTTY) spawnSync("cmd.exe", ["/c", "pause"], { stdio: "inherit" });
-  process.exit(1);
+  // Every key that is down comes up first: the key sender leaves a key down when its
+  // input closes. The key-ups get a moment to be written, as in shutdown().
+  let down = 0;
+  try {
+    for (const k of [...keyHolds.keys()]) { sendKey("u", k.split(":").map(Number)); down++; }
+    keyHolds.clear();
+  } catch { /* an error at the start, before the key code is there: no key is down */ }
+  const end = () => {
+    if (INSTALLED && process.stdin.isTTY) spawnSync("cmd.exe", ["/c", "pause"], { stdio: "inherit" });
+    process.exit(1);
+  };
+  if (down) setTimeout(end, 100); else end();
 }
 
 // A status line for the app window; nothing without --ui.
 function ui(event) {
   if (UI) console.log(`@ui ${JSON.stringify(event)}`);
 }
-if (INSTALLED) {
-  process.title = "SpoolUp";
-  process.on("uncaughtException", (err) => fatal(err.stack || String(err)));
-}
+if (INSTALLED) process.title = "SpoolUp";
+// An error nobody caught ends the server, from source too: through fatal(), for its key-ups.
+process.on("uncaughtException", (err) => fatal(err.stack || String(err)));
 
 // ---------- files ----------
 
@@ -2011,6 +2020,7 @@ server.on("upgrade", (req, socket) => {
     lastSeen = Date.now();
     let msg;
     try { msg = JSON.parse(text); } catch { return; }
+    if (!msg || typeof msg !== "object") return; // "null" is JSON too
     // Answered, so the tablet can show the round trip and notice a link that died without
     // closing (this PC asleep, Wi-Fi gone), which it would otherwise still show as connected.
     if (msg.t === "hb") { client.send({ t: "hb", n: Number(msg.n) || 0 }); return; }

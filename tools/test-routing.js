@@ -701,6 +701,46 @@ test("a Stream Deck hears blocked where a tablet hears refused or noanswer", asy
   sd.close();
 });
 
+test("a message that is the text null is passed over: the server runs on and the held key comes up", async () => {
+  await setMode("keys");
+  const m = mark();
+  deck.send({ t: "down", id: "cm-ptt" });
+  await until("the key going down", () => since(m).downs === 1);
+  deck.ws.send("null");
+  deck.ws.send("5");
+  deck.ws.send("[]");
+  await sleep(300);
+  assert.equal(srv.proc.exitCode, null, `the server stopped: ${srv.err.slice(-300)}`);
+  deck.send({ t: "up", id: "cm-ptt" });
+  await until("the key coming up", () => since(m).ups === 1);
+});
+
+test("an error nobody caught lets the held keys go before the server stops", async () => {
+  // A copy of the server with one line added that throws, since nothing a tablet can send does.
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "spoolup-fatal-"));
+  let other = null;
+  try {
+    copyTree(copy);
+    const file = path.join(copy, "server.js");
+    const at = '    if (msg.t === "open") {';
+    const text = fs.readFileSync(file, "utf8");
+    assert.equal(text.split(at).length, 2, "the line the test adds its throw before");
+    fs.writeFileSync(file, text.replace(at, `    if (msg.t === "test-throw") throw new Error("thrown for the test");\n${at}`));
+    other = await startServer(copy, game, "keys", false);
+    const pad = await tablet(other);
+    pad.send({ t: "down", id: "cm-ptt" });
+    await until("the key going down", () => other.downs() === 1);
+    pad.send({ t: "test-throw" });
+    await until("the server stopping", () => other.proc.exitCode !== null, 5000);
+    assert.equal(other.proc.exitCode, 1);
+    assert.match(other.err, /thrown for the test/);
+    assert.deepEqual(other.keys.map((k) => k.dir), ["d", "u"], other.lines.slice(-6).join(" | "));
+  } finally {
+    if (other && other.proc.exitCode === null) await other.stop();
+    fs.rmSync(copy, { recursive: true, force: true });
+  }
+});
+
 test("at the end, every key that went down came up", async () => {
   await quiet(500);
   const down = new Map();
