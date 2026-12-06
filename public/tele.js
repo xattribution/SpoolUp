@@ -218,7 +218,7 @@
     "waiting": "Connected to Star Citizen. Waiting for you to spawn.",
     "connecting": "Looking for Star Citizen's live state…",
     "no-game": "Star Citizen isn't running. Lit buttons follow your taps.",
-    "not-enabled": "Star Citizen isn't sending live state. Turn it on on the PC: click \"Set up Star Citizen...\" in the SpoolUp window.",
+    "not-enabled": "Star Citizen isn't sending live state. On the PC, click \"Set up Star Citizen...\" in the SpoolUp window.",
     "no-service": "This build of Star Citizen doesn't offer live state right now. Lit buttons follow your taps.",
     "off": "Live state is turned off on the PC. Lit buttons follow your taps.",
   };
