@@ -853,7 +853,7 @@ Node alone (`node --test`, `node:assert`; no packages), on any system, in a dry 
 
 ### The tools
 
-- **`tools/fake-game.js`**: an `http2.createServer()` on `127.0.0.1` that speaks the three
+- **`tools/fake-sc.js`**: an `http2.createServer()` on `127.0.0.1` that speaks the three
   calls from a script. It is a development tool and isn't packed into the installer.
   - It builds its **own made-up definitions** at start: the same package, message and field
     names SpoolUp reads, with field numbers shuffled and a few fields SpoolUp doesn't know.
@@ -971,7 +971,7 @@ changes or goes away.
   Deck settings sheet; the list in the showcase.
 - The GAME LINK panel and "Set up Star Citizen..." with live state only. The setup writes
   the telemetry line, and the actions line as `0` under the rule of section 10.
-- `tools/fake-game.js` and the tests for everything above.
+- `tools/fake-sc.js` and the tests for everything above.
 - Docs: `CHANGELOG.md`; the README (what it is, what it reads, the settings table, how to
   turn it on and undo it); `SECURITY.md` (SpoolUp now reads `StarCitizen.exe` on disk for
   the definitions and writes `user.cfg` only from the setup dialog; it still never reads or

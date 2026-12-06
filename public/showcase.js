@@ -110,7 +110,7 @@
 
   function verdict(e) {
     if (e.unbound) return ["warn-text", "not bound in Star Citizen: nothing sent"];
-    // Game actions (a dry run sends them only to a made-up game, tools/fake-game.js).
+    // Game actions (a dry run sends them only to a made-up game, tools/fake-sc.js).
     if (e.refused) return ["warn-text", e.refused === "unknown" ? `no answer from the game (${e.status}): no key sent` : `the game said ${e.status}: no key sent`];
     if (e.via === "api") return ["ok", "sent to the game as an action: no key"];
     if (e.via === "keys") return ["ok", `the game said ${e.status}: keys sent instead`];
