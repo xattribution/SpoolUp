@@ -17,6 +17,7 @@ Imperium Games.
 | `server.js` | the server: serves the deck, pairs tablets, sends keys, runs voice, the layout editor's API |
 | `gamelog.js` | follows the game's `Game.log` for the deck's battle alerts |
 | `discovery.js` | answers mDNS for `_spoolup._tcp` so the apps find the PC (name, port, version) |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: reads live state from Star Citizen's own local service on `127.0.0.1` for the deck's lamps and readouts. `server.js` hands `gamelink.js` the other four, because the installer build inlines each module ([docs/research/gamelink/DESIGN.md](docs/research/gamelink/DESIGN.md)) |
 | `public/` | the deck, the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, most others are generated |
 | `keybinds/` | the SpoolUp Keyboard profile (generated) |
@@ -86,8 +87,9 @@ hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
 
 ## Checking your work
 
-There's no automated test suite, so check by hand before you call a change
-done:
+Only the game link has tests (`node --test tools/test-*.js`, Node alone; run
+them when you touch one of its modules). For everything else, check by hand
+before you call a change done:
 
 1. `node --check` every JavaScript file you changed.
 2. `node tools/make-profile.js --check` (the installer build runs it too).

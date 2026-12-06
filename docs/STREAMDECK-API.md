@@ -59,6 +59,15 @@ later `up` for it is ignored), `{t:"listening", on}`, `{t:"heard", id, label, te
 voice, `{t:"reload"}` when the layouts changed, and `{t:"panel", side, panel}`
 (below).
 
+From 2.3 the game itself can answer for a lit button (the game link). The
+messages keep their fields, so a client that ignores the new ones works as
+before: `state` gains `src` (`"game"` or `"press"`) and, while the game answers
+for the group but doesn't say right now, `unknown: true` with `on: false`;
+`hello` and `states` gain `stateSrc`, `{ group: "game" | "unknown" }` for the
+groups the game answers for. A press of such a button sends no `state`: the
+lamp changes when the game says so. The deck's readouts (`{t:"tele", ...}`) are
+not sent to `device=streamdeck`.
+
 One press per tap holds for the plugin as for the deck: a key press is one `tap`,
 and a dial notch is one `tap` (at most 5 per turn).
 

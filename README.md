@@ -479,6 +479,53 @@ voice commands count too, and a press the focus check skips changes nothing.
 The lights follow what SpoolUp pressed. If you use the keyboard, the game changes something by itself, or you
 respawn, they can be wrong: **Reset button lights** under **Display** in Deck
 settings turns them all off. They also start off whenever SpoolUp starts.
+With [live state](#live-state-from-the-game) turned on, the lights the game
+reports follow the game instead.
+
+### Live state from the game
+
+Star Citizen can tell programs on your own PC what your ship is doing. When
+that is on, SpoolUp reads it and shows it on every paired deck:
+
+- **Lit buttons follow the game.** On today's LIVE build (4.10): the landing
+  gear, VTOL and the four power switches. Other lamps (lights, decoupled, ESP,
+  G-safety, speed limiter, doors) join once the game has shown both of their
+  values, because a build that doesn't report one looks the same as "off".
+  While the game doesn't say, for example on foot or in a menu, such a lamp is
+  unlit and shows a **?** where it would say OFF.
+- **Readouts.** The top bar shows speed, fuel, altitude above ground and G, and
+  hull and shields on a build that sends them. Decoy and Noise show how many
+  are left. **Readouts** in Deck settings turns the strip off on that device,
+  and **Game link** there says how the link stands.
+
+It only changes what the deck shows: SpoolUp presses no key and sends the game
+nothing because of what the game reports. It connects to the game on this PC
+only (`127.0.0.1`), reads the game's own description of its data from your
+`StarCitizen.exe` on disk (never the game's memory), and keeps your aUEC
+balance, player name and the ids of your ship and seat on the PC. Stream Decks
+get the lit buttons and no readouts. `"liveState": false` in `config.json`
+turns it off.
+
+**Turning it on in the game.** The game reads this once when it starts:
+
+- LIVE 4.10: add a Windows environment variable for your user,
+  `GRPC_CLIENT_SERVER_ENABLED` with the value `true` (Windows Settings, search
+  for "environment variables", **Edit environment variables for your
+  account**). Then quit the RSI Launcher, from the tray too, and start the game
+  again.
+- 5.0 PTU: the line `server.game.telemetry.enabled = 1` in `user.cfg` in the
+  PTU folder. As of 6 Dec 2026 its builds since 24 Nov start no service at
+  all, so nothing is shown there for now.
+
+Once it is on, any program on your PC can read the same, your aUEC balance
+included. Other computers can't, as long as you never set
+`GRPC_CLIENT_SERVER_EXTERNAL` or `grpc.client.server.external`; SpoolUp never
+does.
+
+Star Citizen's service is undocumented, and CIG can change or remove it with
+any patch. SpoolUp then goes back to lights that follow your taps. This part was
+built from what community projects found and checked against recordings of real
+sessions; it hasn't been run against the game itself yet.
 
 ### Open websites on the PC
 
@@ -685,6 +732,7 @@ Uninstalling keeps them unless you choose to delete them.
 | `actionmaps` | keybind files to read, in order (later files win); `"auto"` is your `actionmaps.xml`, from the running game's channel, else LIVE | `["keybinds/TabletDeck-StarCitizen.xml", "auto"]` |
 | `gameFolders` | the Star Citizen folder to use instead of finding it automatically: a `StarCitizen` folder, the folder holding it, or one channel's folder (`D:\Games\StarCitizen\PTU`); set with Settings → Star Citizen → **Change...** | `[]` (automatic) |
 | `gameLog` | `false` stops reading Star Citizen's Game.log for battle alerts | on |
+| `liveState` | `false` stops reading [live state](#live-state-from-the-game) from the game: every lit button follows your taps | on |
 | `discovery` | answers the SpoolUp apps on your local network so they can list this PC (mDNS, `_spoolup._tcp`, UDP 5353), with its name, port and version; `false` turns it off (Settings → Network → Let the SpoolUp app find this PC) | on |
 | `tapMs` | how long a tap holds the key, in milliseconds (20 to 200: Star Citizen takes a longer press for a hold) | `60` |
 | `onlyWhenGameFocused` | only press keys while Star Citizen is in front; `false` sends them to whatever window is in front | `true` |

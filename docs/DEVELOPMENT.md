@@ -99,6 +99,45 @@ line formats are in `gamelog.js`); the dry run logs each event:
 node server.js --dry-run --port 8790 --game-log sample-Game.log
 ```
 
+### The game link
+
+`gamelink.js` keeps one connection to Star Citizen's own local service while
+the game runs, and is handed its parts: `sclocal.js` (the HTTP/2 connection, to
+`127.0.0.1` only), `scschema.js` (the game's data definitions, read from the
+player's exe and cached under `gamelink/` in the settings folder), `grpcwire.js`
+(bytes) and `gamestate.js` (frames to lamps and readouts). The server lights the
+lamps the game answers for (`gameStates` beside `buttonStates`: `state` messages
+gain `src` and `unknown`, `hello` and `states` gain `stateSrc`) and sends paired
+tablets, not Stream Decks, the readouts:
+
+```
+{ t: "tele", full: true, v: { link: "live", seat: "pilot", speed: 212, "cm.decoy": 12 } }   after hello, and when the link comes up
+{ t: "tele", v: { speed: 214 }, x: ["alt"] }                                                changes: v set, x gone (unknown, not zero)
+```
+
+Only keys in `VALUES` in `gamestate.js` can be sent, at most every 250 ms; the
+wallet, the player's name and ship ids aren't among them. On the deck,
+`public/tele.js` keeps them (`DeckTele.get(key)`, `DeckTele.on(keys, fn)`,
+`DeckTele.link()`) and draws the readout strip, the counts and the Deck settings
+line; values are written as text, never as markup. `link` is the link's state:
+`off`, `no-game`, `not-enabled`, `no-service`, `connecting`, `no-schema`,
+`unsupported`, `refused`, `waiting` or `live`. The app window hears the same as
+`@ui {"t":"gamelink", ...}`. The design is in
+[research/gamelink/DESIGN.md](research/gamelink/DESIGN.md).
+
+The repository holds none of the game's definitions, so the tests use made-up
+ones. They run with Node alone, on any system:
+
+```
+node --test tools/test-grpcwire.js tools/test-scschema.js tools/test-sclocal.js tools/test-gamestate.js tools/test-linklife.js
+```
+
+`--game-link-port <n> --game-exe <file>`, only together with `--dry-run`, point
+the link at a made-up game and its made-up exe; the showcase then lists the
+readouts above its key log. With `SPOOLUP_SC_FIXTURES=<folder>` set,
+`tools/test-gamestate.js` also reads real recorded frames from that folder.
+Nothing here has been run against the game itself yet.
+
 ### The apps' discovery
 
 `discovery.js` answers DNS-SD over multicast DNS (224.0.0.251, UDP 5353) for
@@ -127,6 +166,7 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `qr.js` | QR code generator for the console and the app window |
 | `gamelog.js` | follows Star Citizen's `Game.log` for battle alerts |
 | `discovery.js` | the mDNS answers the SpoolUp apps find the PC by |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: live state from Star Citizen's own local service ([The game link](#the-game-link)) |
 | `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |

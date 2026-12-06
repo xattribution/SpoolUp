@@ -5,6 +5,27 @@ section becomes the notes of its
 [GitHub release](https://github.com/xattribution/SpoolUp/releases), so add one
 before tagging a release.
 
+## 2.3.0 (not released yet)
+
+- **Live state from the game.** Star Citizen can tell programs on your PC what
+  your ship is doing. When that is turned on (the README's
+  [Live state](README.md#live-state-from-the-game) says how), SpoolUp reads it
+  and the deck's lit buttons follow the game instead of your taps: on today's
+  LIVE build the landing gear, VTOL and the four power switches, and other
+  lamps once the game has shown both of their values. While the game doesn't
+  say (on foot, in a menu), such a lamp is unlit with a "?" instead of OFF.
+- **Readouts.** The deck's top bar shows speed, fuel, altitude and G from the
+  game (hull and shields when a build sends them), and Decoy and Noise show how
+  many are left. **Readouts** in Deck settings turns the strip off on a device,
+  and the new **Game link** line there says how the link stands.
+- It only changes what the deck shows. SpoolUp presses no key and sends the game
+  nothing because of what the game reports, connects to this PC only
+  (`127.0.0.1`), and keeps your aUEC balance, player name and the ids of your
+  ship on the PC. `"liveState": false` in `config.json` turns it off.
+- Star Citizen's service is undocumented and can change with any patch. This
+  was built from what community projects found and checked against recordings
+  of real sessions; it hasn't been run against the game itself yet.
+
 ## 2.2.1 (2026-11-08)
 
 - **Star Citizen folder in Settings.** The app window's Settings shows the copy

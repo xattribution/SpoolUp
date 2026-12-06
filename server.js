@@ -1826,8 +1826,10 @@ const link = gamelink.create({
 // from the truth and the lamp carries on from it when the link goes away.
 function gameLamps(changes) {
   for (const [group, on] of Object.entries(changes)) {
+    // Leaving: the game's last word stands, whatever was pressed since.
+    const word = on === undefined ? gameStates.get(group) : on;
     if (on === undefined) gameStates.delete(group); else gameStates.set(group, on);
-    if (on === true) buttonStates.set(group, true); else if (on === false) buttonStates.delete(group);
+    if (word === true) buttonStates.set(group, true); else if (word === false) buttonStates.delete(group);
     const msg = on === undefined ? { t: "state", group, on: Boolean(buttonStates.get(group)), src: "press" }
       : on === null ? { t: "state", group, on: false, src: "game", unknown: true }
         : { t: "state", group, on, src: "game" };
