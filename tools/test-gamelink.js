@@ -862,6 +862,27 @@ describe("a dry run without the test flags", { skip: noSocket }, () => {
     assert.equal(game.count("TriggerGameAction"), 0);
     assert.deepEqual(game.complaints, []);
   });
+
+  // The app window's note "the actions setting and Star Citizen's file disagree" is worked
+  // out when a setting arrives, not on every beat. "Set up Star Citizen..." sends the
+  // setting once more after it has written the file, and the note follows.
+  test("the note on the actions line follows user.cfg when the setting is sent again", async () => {
+    const file = path.join(workFolder(), "games", "StarCitizen", "LIVE", "user.cfg");
+    const text = fs.readFileSync(file, "utf8");
+    const cfgNote = async (want) => {
+      // Past the few seconds the folder's own answer is kept for.
+      const seen = srv.lines.length;
+      srv.set("gameActions", "auto");
+      await until(`cfg ${want}`, () => srv.lines.length > seen && srv.link.cfg === want);
+    };
+    await cfgNote("ok");
+    try {
+      fs.writeFileSync(file, text.replace(/^server\.game\.telemetry\.trigger\.actions\.enabled.*$/m, "; no actions line"));
+      await cfgNote("differs");
+      fs.writeFileSync(file, text);
+      await cfgNote("ok");
+    } finally { fs.writeFileSync(file, text); }
+  });
 });
 
 // ---------- the suites, on made-up definitions and on real ones ----------

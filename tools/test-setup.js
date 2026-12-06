@@ -100,6 +100,8 @@ test("no file: apply creates it with the block alone, and undo removes it again"
   assert.equal(u.code, 0);
   assert.equal(fs.existsSync(cfg()), false);
   assert.deepEqual(fs.readdirSync(path.join(games, "LIVE")), [], "nothing left behind");
+  // What the dialog words its report from: the file is gone, and there never was a copy.
+  assert.deepEqual([u.out.channels[0].exists, u.out.channels[0].backup, u.out.channels[0].error], [false, "", ""]);
 });
 
 test("an empty file gets the block, and undo leaves it empty again", () => {

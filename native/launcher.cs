@@ -426,7 +426,12 @@ static class Lang
         { "on", new[] { "activado", "activé", "eingeschaltet" } },
         { "not set up", new[] { "sin configurar", "non configuré", "nicht eingerichtet" } },
         { "{0}: user.cfg opens Star Citizen's service to your whole network (grpc.client.server.external), so SpoolUp left the file alone. Remove that line, then try again.", new[] { "{0}: user.cfg abre el servicio de Star Citizen a toda tu red (grpc.client.server.external), así que SpoolUp no tocó el archivo. Quita esa línea y vuelve a intentarlo.", "{0} : user.cfg ouvre le service de Star Citizen à tout votre réseau (grpc.client.server.external), SpoolUp n'a donc pas touché au fichier. Retirez cette ligne, puis réessayez.", "{0}: Die user.cfg öffnet den Dienst von Star Citizen für dein ganzes Netzwerk (grpc.client.server.external), daher hat SpoolUp die Datei nicht angefasst. Entferne diese Zeile und versuche es erneut." } },
-        { "{0}: user.cfg is read-only, so it wasn't changed.", new[] { "{0}: user.cfg es de solo lectura, así que no se cambió.", "{0} : user.cfg est en lecture seule, il n'a donc pas été modifié.", "{0}: Die user.cfg ist schreibgeschützt und wurde daher nicht geändert." } },
+        { "{0}: user.cfg is read-only, so it wasn't changed. Clear Read-only in the file's Properties, then try again.", new[] { "{0}: user.cfg es de solo lectura, así que no se cambió. Desmarca Solo lectura en las Propiedades del archivo y vuelve a intentarlo.", "{0} : user.cfg est en lecture seule, il n'a donc pas été modifié. Décochez Lecture seule dans les Propriétés du fichier, puis réessayez.", "{0}: Die user.cfg ist schreibgeschützt und wurde daher nicht geändert. Entferne den Haken bei Schreibgeschützt in den Eigenschaften der Datei und versuch es noch einmal." } },
+        { "{0}: a later line in user.cfg sets server.game.telemetry.enabled = 0, so live state stays off there. Remove that line, then try again.", new[] { "{0}: una línea posterior de user.cfg pone server.game.telemetry.enabled = 0, así que el estado en directo sigue desactivado ahí. Quita esa línea y vuelve a intentarlo.", "{0} : une ligne plus bas dans user.cfg met server.game.telemetry.enabled = 0, l'état en direct y reste donc désactivé. Retirez cette ligne, puis réessayez.", "{0}: Eine spätere Zeile in der user.cfg setzt server.game.telemetry.enabled = 0, daher bleibt der Live-Status dort aus. Entferne diese Zeile und versuch es noch einmal." } },
+        { "Live state is turned on for {0}. If the GAME LINK panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", new[] { "El estado en directo está activado para {0}. Si el panel ENLACE CON EL JUEGO sigue diciendo {1}, cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.", "L'état en direct est activé pour {0}. Si le panneau LIAISON AVEC LE JEU indique toujours {1}, quittez le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.", "Der Live-Status ist für {0} eingeschaltet. Zeigt das Feld SPIELVERBINDUNG weiter {1}, beende den RSI Launcher, auch im Infobereich, und starte das Spiel neu." } },
+        { "on, by the Windows variable alone", new[] { "activado, solo por la variable de Windows", "activé, par la seule variable Windows", "eingeschaltet, nur über die Windows-Variable" } },
+        { "Removed SpoolUp's lines from user.cfg for {0}.", new[] { "Se quitaron las líneas de SpoolUp de user.cfg para {0}.", "Les lignes de SpoolUp ont été retirées de user.cfg pour {0}.", "Die Zeilen von SpoolUp wurden für {0} aus der user.cfg entfernt." } },
+        { "Removed the user.cfg SpoolUp created for {0}.", new[] { "Se quitó el user.cfg que SpoolUp había creado para {0}.", "Le user.cfg que SpoolUp avait créé pour {0} a été supprimé.", "Die user.cfg, die SpoolUp für {0} angelegt hatte, wurde entfernt." } },
         { "{0}: user.cfg couldn't be read.", new[] { "{0}: no se pudo leer user.cfg.", "{0} : impossible de lire user.cfg.", "{0}: Die user.cfg konnte nicht gelesen werden." } },
         { "{0}: user.cfg is a link to a file used elsewhere, so it wasn't changed.", new[] { "{0}: user.cfg es un enlace a un archivo que se usa en otro sitio, así que no se cambió.", "{0} : user.cfg est un lien vers un fichier utilisé ailleurs, il n'a donc pas été modifié.", "{0}: Die user.cfg ist eine Verknüpfung zu einer Datei, die auch anderswo genutzt wird, und wurde daher nicht geändert." } },
         { "{0}: user.cfg couldn't be written.", new[] { "{0}: no se pudo escribir user.cfg.", "{0} : impossible d'écrire user.cfg.", "{0}: Die user.cfg konnte nicht geschrieben werden." } },
@@ -3196,6 +3201,8 @@ class GameLinkWindow : HudDialog
     readonly HudView.Item liveState, turnOn, undo;
     readonly Note status;
     bool filling;
+    bool ran;    // the last status command answered
+    int ranCode; // and its exit code
 
     // gameActions as the window words it; also for the GAME LINK panel.
     public static string ModeName(string mode)
@@ -3203,7 +3210,7 @@ class GameLinkWindow : HudDialog
         return mode == "auto" ? "Game actions, keys as a backup" : mode == "api" ? "Game actions only" : "Keys only";
     }
 
-    public GameLinkWindow(string server, Icon icon, bool dryRun, Func<string, string, bool> save) : base("Set up Star Citizen", icon, 840, 630)
+    public GameLinkWindow(string server, Icon icon, bool dryRun, Func<string, string, bool> save) : base("Set up Star Citizen", icon, 840, 664)
     {
         this.server = server;
         this.dryRun = dryRun;
@@ -3239,13 +3246,13 @@ class GameLinkWindow : HudDialog
             "Undo removes SpoolUp's lines and that Windows setting, if SpoolUp made it. Nothing else in user.cfg is touched.", 444, 56, 364, 344);
         what.Color = Hud.Ink;
 
-        Panel("STATUS", 16, 420, 808, 150);
-        status = Hint("", 32, 460, 776, 102);
+        Panel("STATUS", 16, 420, 808, 184);
+        status = Hint("", 32, 460, 776, 136);
 
-        turnOn = Primary("Turn on", 496, 582, 112, delegate { TurnOn(); });
-        undo = Button("Undo", 616, 582, 100, delegate { Undo(); });
+        turnOn = Primary("Turn on", 496, 616, 112, delegate { TurnOn(); });
+        undo = Button("Undo", 616, 616, 100, delegate { Undo(); });
         undo.Tip = "Removes SpoolUp's lines from user.cfg in every copy listed, and the Windows setting if SpoolUp made it";
-        Button("Close", 724, 582, 100, delegate { Close(); });
+        Button("Close", 724, 616, 100, delegate { Close(); });
         Accept = delegate { if (turnOn.Enabled) TurnOn(); };
         Cancel = Close;
         ResumeLayout(false);
@@ -3258,8 +3265,27 @@ class GameLinkWindow : HudDialog
             return;
         }
         Fill(true);
-        ShowStatus(copies.Count == 0 ? Lang.T("Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN.")
-            : Lang.T("Tick the copies of the game to turn live state on for, then click Turn on."), copies.Count == 0 ? Hud.Warn : Hud.Dim);
+        // The command itself didn't answer: that isn't "no game" (its exit code 2).
+        if (!ran && ranCode != 2) ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", ranCode), Hud.Bad);
+        else if (copies.Count == 0) ShowStatus(Lang.T("Star Citizen wasn't found. Pick its folder in Settings, under STAR CITIZEN."), Hud.Warn);
+        else if (AllOn())
+            // Set up already, and the panel may still say it isn't: the game was started by a
+            // launcher that was running before the variable was set.
+            ShowStatus(Lang.F("Live state is turned on for {0}. If the GAME LINK panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", AllNames(), Lang.T("NOT SET UP")), Hud.Dim);
+        else ShowStatus(Lang.T("Tick the copies of the game to turn live state on for, then click Turn on."), Hud.Dim);
+    }
+
+    bool AllOn()
+    {
+        foreach (var copy in copies) if (!IsOn(copy)) return false;
+        return copies.Count > 0;
+    }
+
+    string AllNames()
+    {
+        var names = new List<string>();
+        foreach (var copy in copies) names.Add(Named(copy));
+        return string.Join(", ", names.ToArray());
     }
 
     // The status in Ink, with its state as a dot: Dim for plain news.
@@ -3273,8 +3299,13 @@ class GameLinkWindow : HudDialog
 
     void Save(string name, string value)
     {
-        if (!save(name, value)) ShowStatus(Lang.T("That setting couldn't be saved."), Hud.Warn);
-        else if (name == "gameActions" && copies.Count > 0) ShowStatus(Lang.T("Saved. Click Turn on to write this choice to user.cfg as well."), Hud.Dim);
+        if (!save(name, value)) { ShowStatus(Lang.T("That setting couldn't be saved."), Hud.Warn); return; }
+        if (name != "gameActions" || copies.Count == 0) return;
+        // The copies that hold SpoolUp's lines are where this choice is written, so they are
+        // ticked again: set up already, they stood unticked.
+        for (int i = 0; i < copies.Count; i++)
+            if (Part(copies[i], "ours") != null) list.SetItemChecked(i, true);
+        ShowStatus(Lang.T("Saved. Click Turn on to write this choice to user.cfg as well."), Hud.Dim);
     }
 
     // Runs TabletDeckServer.exe --game-link-setup and returns the one line of JSON it
@@ -3292,11 +3323,23 @@ class GameLinkWindow : HudDialog
                 RedirectStandardOutput = true,
                 StandardOutputEncoding = Encoding.UTF8,
             };
-            using (var proc = Process.Start(psi))
+            using (var proc = new Process { StartInfo = psi })
             {
-                string output = proc.StandardOutput.ReadToEnd();
-                if (!proc.WaitForExit(15000)) return null;
+                // Read as it comes: reading to the end first would wait for as long as the
+                // command runs, and the 15 seconds below would never apply.
+                var printed = new StringBuilder();
+                proc.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) lock (printed) printed.Append(e.Data).Append('\n'); };
+                proc.Start();
+                proc.BeginOutputReadLine();
+                if (!proc.WaitForExit(15000))
+                {
+                    try { proc.Kill(); } catch (Exception) { }
+                    return null;
+                }
+                proc.WaitForExit(); // until everything it printed has arrived
                 code = proc.ExitCode;
+                string output;
+                lock (printed) output = printed.ToString();
                 foreach (var line in output.Split('\n'))
                     if (line.Trim().StartsWith("{"))
                         return new JavaScriptSerializer().DeserializeObject(line.Trim()) as Dictionary<string, object>;
@@ -3344,10 +3387,19 @@ class GameLinkWindow : HudDialog
         return same > 1 ? name + " (" + Path.GetDirectoryName(GameFolder.Text(copy, "file")) + ")" : name;
     }
 
-    // Live state is on for this copy: its user.cfg says so and the Windows setting is there.
+    // Live state is on for this copy: its user.cfg says so and the Windows variable is there.
     static bool IsOn(Dictionary<string, object> copy)
     {
         return Flag(Part(copy, "effective"), "telemetry") && IsTrue(ReadVariable(Variable, EnvironmentVariableTarget.User));
+    }
+
+    // A copy's state for the list. The variable alone is what LIVE 4.10 goes by, so a
+    // player who set it by hand isn't told "not set up".
+    static string StateOf(Dictionary<string, object> copy)
+    {
+        if (GameFolder.Text(Part(copy, "log"), "service") == "none") return "this build offers no live state";
+        if (IsOn(copy)) return "on";
+        return IsTrue(ReadVariable(Variable, EnvironmentVariableTarget.User)) ? "on, by the Windows variable alone" : "not set up";
     }
 
     // Lists the copies as --game-link-setup status finds them, ticked unless live state is
@@ -3356,15 +3408,15 @@ class GameLinkWindow : HudDialog
     {
         int code;
         var result = Run("status", out code);
+        ran = result != null;
+        ranCode = code;
         copies.Clear();
         list.Items.Clear();
         foreach (var copy in Channels(result))
         {
-            bool on = IsOn(copy);
-            string state = GameFolder.Text(Part(copy, "log"), "service") == "none" ? "this build offers no live state" : on ? "on" : "not set up";
             copies.Add(copy);
             // The state before the folder: a long path would push it out of sight.
-            list.Items.Add(GameFolder.Text(copy, "channel") + "  (" + Lang.T(state) + ")  -  " + Path.GetDirectoryName(GameFolder.Text(copy, "file")), !on);
+            list.Items.Add(GameFolder.Text(copy, "channel") + "  (" + Lang.T(StateOf(copy)) + ")  -  " + Path.GetDirectoryName(GameFolder.Text(copy, "file")), !IsOn(copy));
         }
         turnOn.Enabled = copies.Count > 0;
         if (!first) return;
@@ -3454,7 +3506,7 @@ class GameLinkWindow : HudDialog
     static string Problem(string channel, string error)
     {
         return error == "external" ? Lang.F("{0}: user.cfg opens Star Citizen's service to your whole network (grpc.client.server.external), so SpoolUp left the file alone. Remove that line, then try again.", channel)
-            : error == "read-only" ? Lang.F("{0}: user.cfg is read-only, so it wasn't changed.", channel)
+            : error == "read-only" ? Lang.F("{0}: user.cfg is read-only, so it wasn't changed. Clear Read-only in the file's Properties, then try again.", channel)
             : error == "unreadable" ? Lang.F("{0}: user.cfg couldn't be read.", channel)
             : error == "linked" ? Lang.F("{0}: user.cfg is a link to a file used elsewhere, so it wasn't changed.", channel)
             : Lang.F("{0}: user.cfg couldn't be written.", channel);
@@ -3462,7 +3514,7 @@ class GameLinkWindow : HudDialog
 
     static void Add(StringBuilder text, string more)
     {
-        text.Append((text.Length > 0 ? "\n\n" : "") + more);
+        text.Append((text.Length > 0 ? "\n" : "") + more);
     }
 
     void TurnOn()
@@ -3497,20 +3549,30 @@ class GameLinkWindow : HudDialog
         {
             string name = Named(c), error = GameFolder.Text(c, "error");
             if (error != "") { Add(problems, Problem(name, error)); continue; }
+            // The block is in, and a line after it still says off: the game takes the last one.
+            if (!Flag(Part(c, "effective"), "telemetry"))
+            {
+                Add(problems, Lang.F("{0}: a later line in user.cfg sets server.game.telemetry.enabled = 0, so live state stays off there. Remove that line, then try again.", name));
+                continue;
+            }
             done.Add(name);
             if (GameFolder.Text(c, "note") == "actions-left") Add(problems, Lang.F("{0}: your own actions line in user.cfg was left as it is.", name));
         }
+        // The panel's note on the actions line is worked out when a setting arrives: once
+        // more, now that the file is written.
+        save("gameActions", mode);
         if (done.Count > 0 && !dryRun)
         {
             try { SetVariable(); }
             catch (Exception ex) { Add(problems, Lang.F("Couldn't set the Windows setting {0}: {1}", Variable, ex.Message)); }
         }
+        // What went wrong first: the box shows the top of a long report.
         var text = new StringBuilder();
         if (dryRun) Add(text, Lang.T("Test mode: nothing was written."));
+        if (problems.Length > 0) Add(text, problems.ToString());
         if (done.Count > 0)
             Add(text, Lang.F("Turned on for {0}.", string.Join(", ", done.ToArray())) + " "
                 + Lang.T("Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says."));
-        if (problems.Length > 0) Add(text, problems.ToString());
         Fill(false);
         ShowStatus(text.ToString(), problems.Length > 0 ? Hud.Warn : Hud.Good);
     }
@@ -3521,7 +3583,11 @@ class GameLinkWindow : HudDialog
         var ids = new List<string>();
         foreach (var copy in copies)
             if (Part(copy, "ours") != null) ids.Add(GameFolder.Text(copy, "id"));
+        // What was undone, three ways: a file SpoolUp had created is gone, a file with a
+        // copy beside it, and a file SpoolUp never needed to copy.
         var done = new List<string>();
+        var created = new List<string>();
+        var copied = new List<string>();
         var problems = new StringBuilder();
         if (ids.Count > 0)
         {
@@ -3535,9 +3601,14 @@ class GameLinkWindow : HudDialog
             foreach (var c in Channels(result))
             {
                 string name = Named(c), error = GameFolder.Text(c, "error");
-                if (error != "") Add(problems, Problem(name, error)); else done.Add(name);
+                if (error != "") Add(problems, Problem(name, error));
+                else if (!dryRun && !Flag(c, "exists")) created.Add(name);
+                else if (GameFolder.Text(c, "backup") != "") copied.Add(name);
+                else done.Add(name);
             }
+            save("gameActions", Modes[Math.Max(0, buttonsUse.SelectedIndex)]); // the panel's note, as in TurnOn()
         }
+        bool undone = done.Count + created.Count + copied.Count > 0;
         string variable = "";
         if (!dryRun)
         {
@@ -3546,16 +3617,18 @@ class GameLinkWindow : HudDialog
         }
         var text = new StringBuilder();
         if (dryRun) Add(text, Lang.T("Test mode: nothing was written."));
-        if (done.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", string.Join(", ", done.ToArray())));
+        if (problems.Length > 0) Add(text, problems.ToString());
+        if (done.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}.", string.Join(", ", done.ToArray())));
+        if (copied.Count > 0) Add(text, Lang.F("Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", string.Join(", ", copied.ToArray())));
+        if (created.Count > 0) Add(text, Lang.F("Removed the user.cfg SpoolUp created for {0}.", string.Join(", ", created.ToArray())));
         if (variable == "removed") Add(text, Lang.F("Removed the Windows setting {0}.", Variable));
         else if (variable == "restored") Add(text, Lang.F("Put the Windows setting {0} back as it was.", Variable));
         else if (variable == "left") Add(text, Lang.F("Left the Windows setting {0} as it is: it was changed since SpoolUp set it.", Variable));
         else if (!dryRun && !string.IsNullOrEmpty(ReadVariable(Variable, EnvironmentVariableTarget.User)))
             Add(text, Lang.F("Left the Windows setting {0} as it is: SpoolUp didn't create it.", Variable));
-        if (done.Count == 0 && variable == "" && problems.Length == 0 && !dryRun) Add(text, Lang.T("Nothing of SpoolUp's was found in user.cfg."));
-        else if (done.Count > 0 || variable == "removed" || variable == "restored")
+        if (!undone && variable == "" && problems.Length == 0 && !dryRun) Add(text, Lang.T("Nothing of SpoolUp's was found in user.cfg."));
+        else if (undone || variable == "removed" || variable == "restored")
             Add(text, Lang.T("Quit the RSI Launcher, from the tray too, before you start the game again."));
-        if (problems.Length > 0) Add(text, problems.ToString());
         Fill(false);
         ShowStatus(text.ToString(), problems.Length > 0 ? Hud.Warn : Hud.Good);
     }
