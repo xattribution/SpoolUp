@@ -193,7 +193,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     let link;
     try { link = sclocal.open({ port, log }); } catch (err) { log(`Game link: ${err.message}`); nextTry = now() + TRY_LATER_MS; return; }
     const c = { link, port, spoke: false, schema: null, build: null, st: null, stream: null, frames: 0, bad: 0, lastFrame: 0, hzFrames: 0, hzAt: now(),
-      list: new Map(), listAsked: false, listed: 0, usable: 0 };
+      list: new Map(), listAsked: false, listAsks: 0, listInWorld: false, listed: 0, usable: 0 };
     conn = c;
     if (state === "off" || state === "no-game") setState("connecting"); else publish();
     link.onClose(({ why }) => {
@@ -248,7 +248,12 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
       setState("live");
     }
     if (live) c.st.frame(decoded);
-    if (!c.listAsked) void list(c);
+    // The list is empty until the character is in the world. A build that streams in the
+    // menus is asked too early, so an empty list is asked for once more, when the first
+    // frame with the character in it arrives.
+    const inWorld = Boolean(decoded && decoded.actor);
+    if (!c.listAsked) { c.listInWorld = inWorld; void list(c); }
+    else if (inWorld && !c.listInWorld && !c.listed) { c.listInWorld = true; void list(c); }
   }
 
   function ended(c, end) {
@@ -272,14 +277,16 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
   // ---------- actions ----------
 
   // Asks the game which actions it takes. Asked once per connection, after the first
-  // frame: before the character has loaded in the list is empty.
+  // frame, and once more if that came before the character was in the world: until then
+  // the list is empty. Only the newest answer counts.
   async function list(c) {
     const call = c.schema.methods.ListTriggerableActions;
     if (want().mode === "keys") { actions = "off"; publish(); return; }
     c.listAsked = true;
     if (!call || !table || !table.actions) { actions = "none"; publish(); return; }
+    const asked = ++c.listAsks;
     const out = await c.link.unary(call.path, Buffer.alloc(0), { timeoutMs: ANSWER_MS, max: LIST_MAX });
-    if (conn !== c) return;
+    if (conn !== c || asked !== c.listAsks) return;
     c.list.clear();
     if (out.handled === "yes") {
       try {

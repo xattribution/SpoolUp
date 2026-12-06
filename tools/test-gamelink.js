@@ -669,20 +669,23 @@ function actions(title, makeGame, real = false) {
       game.scene("landed");
     });
 
-    // gamelink.js asks for the list once per connection, after the first frame. A build
-    // that streams in the menus would answer with an empty list there, and stay on keys
-    // until the connection is made anew. No build has been seen to stream in the menus.
-    test("a build that streams in the menus: the list is asked again once the character is in", { todo: "gamelink.js asks once per connection" }, async () => {
+    // gamelink.js asks for the list after the first frame. A build that streams in the
+    // menus answers with an empty list there, so it is asked once more when the character
+    // is in the world. No build has been seen to stream in the menus yet.
+    test("a build that streams in the menus: the list is asked again once the character is in", async () => {
       await game.stop();
       await until("the link to notice", () => srv.link.state !== "live");
       game.menuFrames = true;
       game.scene("menus");
+      const lists = game.lists;
       await game.start();
       try {
         await srv.live();
         game.scene("seated");
         game.scene("powerUp");
         await until("the game to list its actions", () => srv.link.actions === "ready" && srv.link.listed > 0, 6000);
+        await sleep(1200);
+        assert.equal(game.lists - lists, 2, "asked in the menus and once more in the world, and no more often");
       } finally {
         // Back to a game that is in the world before SpoolUp connects.
         await game.stop();
