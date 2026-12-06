@@ -283,7 +283,9 @@ Verdict = {
 5. With a schema: `TelemetryStream` is opened once. If the schema has
    `ListTriggerableActions` and `gameActions` isn't `keys`, the list is asked for after the
    first frame, and again after each reconnect. An empty list, or status 12, is
-   `actions: "none"`.
+   `actions: "none"`. A list that came back empty before any frame carried the character
+   (a build that streams in the menus) is asked for once more when the first such frame
+   arrives.
 6. `Link.action(name)` answers only when `actions` is `ready`, the game listed `name` in
    this connection, and the table's entry for `name` says `route: "api"`.
 7. Any trigger that ends as `unknown` sets `actions: "paused"`, closes the connection and

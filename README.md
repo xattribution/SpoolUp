@@ -48,7 +48,9 @@
 Landing, power management, quantum, operator modes, shields, targeting,
 salvage, mining, doors, comms, emotes and more, on a HUD that fits your
 screen: one panel at a time on a phone, two halves on a tablet, and wide
-dashboards. **New in 2.2:** battle alerts from the game's log (hits, who
+dashboards. **New in 2.3:** the [game link](#game-link): lit buttons and
+readouts that follow the game's own live state, where Star Citizen offers it.
+**New in 2.2:** battle alerts from the game's log (hits, who
 fired, your ship's state and your kills), 25 more buttons on the game's
 default keys, no more stuck keys, and an Android app that finds your PC by
 itself. In English, Español, Français or Deutsch.
@@ -199,6 +201,26 @@ source code is here.
 </details>
 
 <details>
+<summary><b>Lit buttons don't follow the game</b></summary>
+
+The app window's **GAME LINK** panel says why ([Game link](#game-link) lists
+every line).
+
+- **NOT SET UP:** click **Set up Star Citizen...**, tick your copy of the game
+  and click **Turn on**. Then quit the RSI Launcher, from the tray too, and
+  start the game again: the game reads the setting once, when it starts.
+- **NOT IN THIS BUILD:** this build of Star Citizen offers no live state.
+  Nothing on your side changes that.
+- **CONNECTED, WAITING:** the game sends nothing in the menus. It starts once
+  your character is in the world.
+- **LIVE, but a lamp still follows your taps:** on today's LIVE build only the
+  landing gear, VTOL and the four power switches come from the game. The
+  others join once the game has shown both of their values.
+- A lamp with a **?** means the game isn't saying right now, for example on
+  foot.
+</details>
+
+<details>
 <summary><b>Voice commands don't work</b></summary>
 
 Commands are in English and need the English speech recognizer in Windows. If
@@ -246,9 +268,8 @@ stands still if Windows' "Show animations" is off).
   check, tap length, voice on/off and language, what to do about a Public
   network, the [Star Citizen folder](#star-citizen-folder), the window's
   [language](#languages), and **Install keybind profile**.
-- **GAME LINK** says how the link to the game's
-  [live state](#live-state-from-the-game) stands, and **Set up Star
-  Citizen...** turns it on.
+- **GAME LINK** says how the [game link](#game-link) stands, and **Set up
+  Star Citizen...** turns it on.
 - **Edit layout** opens the [layout editor](#layout-editor).
 - **Start with Windows** starts it in the tray when you log in. **Settings
   folder** opens the folder with `config.json` and your own layouts.
@@ -485,7 +506,45 @@ settings turns them all off. They also start off whenever SpoolUp starts.
 With [live state](#live-state-from-the-game) turned on, the lights the game
 reports follow the game instead.
 
-### Live state from the game
+### Game link
+
+The game link is SpoolUp's connection to a service Star Citizen itself offers
+to programs on your own PC. It does two things: it reads
+[live state](#live-state-from-the-game) for the deck's lit buttons and
+readouts, and, on a build of the game that allows it and only if you choose
+so, it sends a press as a [game action](#game-actions) instead of keys.
+Without it, or when the game stops offering the service, SpoolUp works as it
+always has: buttons press keys and lit buttons follow your taps.
+
+How it stands on 6 Dec 2026:
+
+| Star Citizen | live state | game actions |
+|---|---|---|
+| LIVE 4.10 | yes, once [turned on](#turning-it-on-in-the-game) | no: the game lists none |
+| 5.0 PTU | not at the moment: its builds since 24 Nov start no service | not at the moment |
+
+The **GAME LINK** panel in the app window, and the **Game link** line in Deck
+settings on a tablet, say which of these you have:
+
+| the panel says | what it means |
+|---|---|
+| OFF | live state is turned off, and buttons use keys only |
+| STAR CITIZEN ISN'T RUNNING | SpoolUp looks for the service only while the game runs |
+| NOT SET UP | the game runs but isn't offering the service: [turn it on](#turning-it-on-in-the-game), then start the game again |
+| NOT IN THIS BUILD | this build of the game offers no service, whatever is set |
+| CONNECTING | SpoolUp is trying, or another program answers on the game's port |
+| CAN'T READ THIS BUILD, NEEDS A NEWER SPOOLUP, THE GAME SAID NO | the game answers in a way this SpoolUp can't use; lit buttons follow your taps |
+| CONNECTED, WAITING | connected; the game sends nothing until your character is in the world |
+| LIVE | lit buttons and readouts follow the game |
+| OPEN TO YOUR NETWORK | the game's own settings offer this service to other computers; SpoolUp never sets that, and the panel says which line to remove |
+
+The service is undocumented, and CIG can change or remove it with any patch.
+SpoolUp then goes back to keys and to lights that follow your taps. All of
+this was built from what community projects found and checked against
+recordings of real sessions and a made-up game; it hasn't been run against Star
+Citizen itself yet.
+
+#### Live state from the game
 
 Star Citizen can tell programs on your own PC what your ship is doing. When
 that is on, SpoolUp reads it and shows it on every paired deck:
@@ -509,7 +568,9 @@ balance, player name and the ids of your ship and seat on the PC. Stream Decks
 get the lit buttons and no readouts. `"liveState": false` in `config.json`
 turns it off.
 
-**Turning it on in the game.** Click **Set up Star Citizen...** in the app
+#### Turning it on in the game
+
+Click **Set up Star Citizen...** in the app
 window's GAME LINK panel (it is in Settings too), tick the copies of the game
 and click **Turn on**. SpoolUp adds its own marked lines to `user.cfg` in each
 ticked copy's folder, after keeping a copy of the file beside it as
@@ -534,12 +595,7 @@ included. Other computers can't, as long as you never set
 `GRPC_CLIENT_SERVER_EXTERNAL` or `grpc.client.server.external`; SpoolUp never
 does.
 
-Star Citizen's service is undocumented, and CIG can change or remove it with
-any patch. SpoolUp then goes back to lights that follow your taps. This part was
-built from what community projects found and checked against recordings of real
-sessions; it hasn't been run against the game itself yet.
-
-### Game actions
+#### Game actions
 
 Some builds of Star Citizen also take a press as a game action from programs on
 your PC, with no key involved. **Buttons use** in **Set up Star Citizen...**
@@ -820,7 +876,9 @@ travels over your home network to SpoolUp, which checks that Star Citizen is
 the window in front and has the key sender type the button's keys, like a
 second keyboard, one press per tap. SpoolUp reads your keybinds and the game's
 log from your Star Citizen folder, and copies the keybind profile there when you
-install it.
+install it. With the [game link](#game-link) on, it also reads the game's live
+state on the PC itself (`127.0.0.1`) and sends the lit buttons and readouts to
+your paired decks.
 
 ## Pairing and network
 
@@ -860,7 +918,9 @@ install it.
 
 Running from source, the test sandbox, editing layouts by hand, building the
 installer, releasing and code signing are in
-**[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. Changes per version are in
+**[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. The game link (the game's
+local service, how a frame becomes a lit button, its tests and its made-up
+game) is in [docs/GAMELINK.md](docs/GAMELINK.md). Changes per version are in
 [CHANGELOG.md](CHANGELOG.md).
 
 The phone and tablet apps are in `android/` (Kotlin; building, signing and

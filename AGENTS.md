@@ -17,17 +17,18 @@ Imperium Games.
 | `server.js` | the server: serves the deck, pairs tablets, sends keys, runs voice, the layout editor's API |
 | `gamelog.js` | follows the game's `Game.log` for the deck's battle alerts |
 | `discovery.js` | answers mDNS for `_spoolup._tcp` so the apps find the PC (name, port, version) |
-| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: reads live state from Star Citizen's own local service on `127.0.0.1` for the deck's lamps and readouts. `server.js` hands `gamelink.js` the other four, because the installer build inlines each module ([docs/research/gamelink/DESIGN.md](docs/research/gamelink/DESIGN.md)) |
-| `public/` | the deck, the layout editor (`editor.*`) and the showcase |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: reads live state from Star Citizen's own local service on `127.0.0.1` for the deck's lamps and readouts, and can send a press as a game action instead of keys (`gameActions`, off by default). `server.js` hands `gamelink.js` the other four, because the installer build inlines each module. Read [docs/GAMELINK.md](docs/GAMELINK.md) before changing any of it |
+| `public/` | the deck (`tele.js` and `tele.css` draw what the game link reports), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, most others are generated |
 | `keybinds/` | the SpoolUp Keyboard profile (generated) |
-| `data/` | Star Citizen 4.10's actions, default keys and action-map contexts, for the profile check and the merged profile |
+| `data/` | Star Citizen 4.10's actions, default keys and action-map contexts, for the profile check and the merged profile; `sc-api-actions.json` is SpoolUp's table of the game actions it may send and the ones that stay on keys |
 | `native/` | C# sources: the app window, the key sender, the voice listener, the sound player |
-| `tools/`, `scripts/` | generators, the installer build, release notes |
+| `tools/`, `scripts/` | generators, checks, the game link's tests (`test-*.js`) and its made-up game (`fake-sc.js`, `fake-schema.js`), the installer build, release notes |
 | `site/` | the website on GitHub Pages |
 | `android/` | the Android app (Kotlin, Gradle): [docs/ANDROID.md](docs/ANDROID.md) |
 | `ios/` | the iPhone and iPad app (SwiftUI, XcodeGen on a Mac): [docs/IOS.md](docs/IOS.md) |
 | `docs/STREAMDECK-API.md` | the server's side of the Stream Deck plugin, a separate paid product built in a private repository |
+| `docs/GAMELINK.md` | the game link for developers: the game's service, the parts, the messages, its rules, the made-up game and the tests, and what nobody has checked against the game yet. The design and its screenshots are in `docs/research/gamelink/` |
 
 ## Ground rules
 
@@ -87,9 +88,12 @@ hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
 
 ## Checking your work
 
-Only the game link has tests (`node --test tools/test-*.js`, Node alone; run
-them when you touch one of its modules). For everything else, check by hand
-before you call a change done:
+Only the game link has tests: `node --test tools/test-*.js`, Node alone (22 for
+the two that connect as a tablet), about three minutes. Run them when you touch
+one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
+(`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
+shows a double press or a stuck key. For everything else, check by hand before
+you call a change done:
 
 1. `node --check` every JavaScript file you changed.
 2. `node tools/make-profile.js --check` (the installer build runs it too), and
@@ -110,7 +114,10 @@ Say what you couldn't check. Windows-only parts (the key sender, voice, the soun
 window, the installer) can't be run on other systems; never report them as
 tested if they weren't. The same goes for the apps: the Android app needs a
 phone or tablet for discovery, the camera and haptics, and the iOS app needs a
-Mac to build at all.
+Mac to build at all. And for the game link: its tests run against a made-up
+game (`tools/fake-sc.js`), so nothing about it is tested against Star Citizen
+until someone has run it there ([docs/GAMELINK.md](docs/GAMELINK.md) lists what
+is open).
 
 ## Docs and releases
 

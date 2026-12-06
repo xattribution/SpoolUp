@@ -101,6 +101,10 @@ node server.js --dry-run --port 8790 --game-log sample-Game.log
 
 ### The game link
 
+[GAMELINK.md](GAMELINK.md) is the guide to this part: the game's service, how a
+frame becomes a lamp, the rules it keeps, and what nobody has checked against
+the game yet. In short:
+
 `gamelink.js` keeps one connection to Star Citizen's own local service while
 the game runs, and is handed its parts: `sclocal.js` (the HTTP/2 connection, to
 `127.0.0.1` only), `scschema.js` (the game's data definitions, read from the
@@ -235,13 +239,13 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `qr.js` | QR code generator for the console and the app window |
 | `gamelog.js` | follows Star Citizen's `Game.log` for battle alerts |
 | `discovery.js` | the mDNS answers the SpoolUp apps find the PC by |
-| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: live state from Star Citizen's own local service ([The game link](#the-game-link)) |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game link: live state from Star Citizen's own local service, and game actions ([GAMELINK.md](GAMELINK.md)) |
 | `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |
 | `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile; the game actions SpoolUp may send through the game link, and the ones that stay on keys (`sc-api-actions.json`) |
 | `native/` | C# sources: `launcher.cs` (the app window), `keysender.cs`, `voice.cs`, `sound.cs` |
-| `tools/` | generators for the phone layout, starter layouts and keybind profile, the grid layout check (`check-grid.js`) and the demo recorder |
+| `tools/` | generators for the phone layout, starter layouts and keybind profile, the grid layout check (`check-grid.js`), the game actions check (`check-api-actions.js`), the game link's tests (`test-*.js`) and its made-up game (`fake-sc.js`), and the demo recorder |
 | `scripts/` | the installer build and release notes |
 | `installer/` | the Inno Setup script |
 | `site/` | the website (GitHub Pages) |
