@@ -36,6 +36,21 @@ labels and default keys, as the game's own `defaultProfile.xml` and
 `global.ini` give them; they belong to Cloud Imperium Games. SpoolUp uses them
 only to check and place its own keybinds, and never shows them to players.
 
+`data/sc-api-actions.json` lists the names of the 112 actions Star Citizen's
+local service listed on two 5.0 PTU builds, each with its action map. The names
+are the game's too. Which actions were listed comes from the lists three
+community projects recorded in their own game sessions and published
+([Sokren/sc-telemetry-deck](https://github.com/Sokren/sc-telemetry-deck),
+[city028/sc-telemetry](https://github.com/city028/sc-telemetry) and
+[greenygh0st/sc-telemetry](https://github.com/greenygh0st/sc-telemetry)); which
+of them SpoolUp sends (`route`, `why`, `hold`) is SpoolUp's own.
+
+The game link itself (`gamelink.js`, `sclocal.js`, `scschema.js`,
+`grpcwire.js`, `gamestate.js`) was written for SpoolUp and contains no code
+from those or other projects. SpoolUp ships no copy of the game's data
+definitions: it reads them from your own `StarCitizen.exe`
+([docs/GAMELINK.md](docs/GAMELINK.md)).
+
 ## Used, but not shipped
 
 - **Theme fonts:** Black Ops One, Chakra Petch, Cinzel, Comfortaa, Exo 2,
