@@ -73,6 +73,9 @@ async function buildApp() {
   step("Checking the keybind profile");
   run(process.execPath, [path.join(ROOT, "tools", "make-profile.js"), "--check"]);
 
+  step("Checking the game link's action table");
+  run(process.execPath, [path.join(ROOT, "tools", "check-api-actions.js")]);
+
   step("Making the icon");
   // The deck's 512 px icon scaled to the sizes Windows uses, stored as PNGs in an .ico.
   const sizes = [256, 48, 32, 16];
