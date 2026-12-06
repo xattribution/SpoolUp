@@ -793,6 +793,12 @@ module.exports = { create, defs, codec, exe, fromFixtures, frameOf, newWorld, SC
 // From the command line: a game to look at a deck against.
 
 if (require.main === module) {
+  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+    console.log("node tools/fake-sc.js [--port 29420] [--build A|B|C] [--hz 15] [--seed 1]\n\n"
+      + "A made-up Star Citizen for looking at a deck with no game: it plays a loop of scenes\n"
+      + "and prints what it is asked. It prints the dry-run command that points SpoolUp at it.");
+    process.exit(0);
+  }
   const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : fallback; };
   const game = create({
     generation: String(arg("--build", "C")).toUpperCase(), seed: Number(arg("--seed", 1)) || 1, hz: Number(arg("--hz", 15)) || 15,
