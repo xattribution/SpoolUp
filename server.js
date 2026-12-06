@@ -542,13 +542,16 @@ if (mergeArg > -1) {
 
 // ---------- game link setup (--game-link-setup) ----------
 
-// --game-link-setup status | apply | undo [--channel <name>]... [--actions on|off]: turn
-// Star Citizen's live state on or off in a copy of the game, and exit without starting.
+// --game-link-setup status | apply | undo [--channel <name> | --copy <id>]... [--actions
+// on|off]: turn Star Citizen's live state on or off in a copy of the game, and exit
+// without starting.
 // The app window's "Set up Star Citizen..." runs this; it is the only thing in SpoolUp
 // that writes user.cfg. It prints one line of JSON and exits 0 when done, 1 for bad
 // arguments, 2 when no copy of the game is found and 4 when a file couldn't be written.
 // With --dry-run it says what it would write and writes nothing. Copies of the game come
-// from findInstalls() and are named by channel: no path is taken from the command line.
+// from findInstalls() and are named by channel, or by the id `status` prints for each
+// (two copies can share a channel name, and such a name alone changes neither): no path is
+// taken from the command line.
 //
 // `apply` puts one marked block at the end of <channel>\user.cfg:
 //
@@ -694,21 +697,28 @@ function gameLinkLog(dir) {
   return { service, build: build ? build[1] : "" };
 }
 
-function gameLinkSetup(what, names, actions, dry) {
+// A copy of the game is named on the command line by this id, never by its folder: the
+// first 12 hex digits of a hash of the folder, which `status` prints. Two copies can have
+// the same channel name (LIVE on two drives), and the dialog asks about each one.
+const gameLinkCopyId = (dir) => crypto.createHash("sha256").update(path.resolve(dir).toLowerCase()).digest("hex").slice(0, 12);
+
+function gameLinkSetup(what, names, actions, dry, ids = []) {
   const notesFile = path.join(DATA_DIR, "gamelink", "setup.json");
   let notes = {};
   try { notes = JSON.parse(fs.readFileSync(notesFile, "utf8")); } catch { notes = {}; }
   if (!notes || typeof notes !== "object" || !notes.files || typeof notes.files !== "object") notes = { files: {} };
   let noted = false;
-  const installs = findInstalls();
-  const picked = what === "status" ? installs : installs.filter((i) => names.includes(i.channel));
-  // Channels that were asked for and aren't on this PC.
-  const missing = what === "status" ? [] : names.filter((n) => !installs.some((i) => i.channel === n));
+  const installs = findInstalls().map((i) => ({ ...i, id: gameLinkCopyId(i.dir) }));
+  const picked = what === "status" ? installs : installs.filter((i) => ids.includes(i.id) || names.includes(i.channel));
+  // Channels and copies that were asked for and aren't on this PC.
+  const missing = what === "status" ? [] : [...names.filter((n) => !installs.some((i) => i.channel === n)), ...ids.filter((id) => !installs.some((i) => i.id === id))];
+  // A channel name that fits more than one folder says nothing about which one is meant.
+  const several = (i) => !ids.includes(i.id) && installs.filter((o) => o.channel === i.channel).length > 1;
   const channels = picked.map((i) => {
     const file = path.join(i.dir, "user.cfg");
     const backup = `${file}.spoolup-backup`;
     const key = path.resolve(file).toLowerCase();
-    const out = { channel: i.channel, file, exists: false, running: Boolean(i.running), ours: null, effective: null, changed: false,
+    const out = { channel: i.channel, id: i.id, file, exists: false, running: Boolean(i.running), ours: null, effective: null, changed: false,
       backup: "", note: "", error: "", log: gameLinkLog(i.dir) };
     let text = "";
     try {
@@ -723,6 +733,7 @@ function gameLinkSetup(what, names, actions, dry) {
     const report = (t) => { const r = cfgRead(t); out.ours = r.ours; out.effective = r.effective; };
     report(text);
     if (isFile(backup)) out.backup = backup;
+    if (what !== "status" && !out.error && several(i)) out.error = "several";
     if (what === "status" || out.error) return out;
 
     const rec = notes.files[key] || {};
@@ -774,19 +785,21 @@ if (gameLinkSetupArg > -1) {
   const what = process.argv[gameLinkSetupArg + 1];
   const rest = process.argv.slice(gameLinkSetupArg + 2);
   const names = [];
+  const ids = [];
   let actions = ["auto", "api"].includes(config.gameActions);
   let bad = !["status", "apply", "undo"].includes(what);
   for (let i = 0; i < rest.length && !bad; i++) {
-    // A channel is a name such as LIVE, never a path.
+    // A channel is a name such as LIVE and a copy is an id from `status`, never a path.
     if (rest[i] === "--channel" && /^[A-Za-z0-9-]{1,20}$/.test(rest[i + 1] || "")) names.push(rest[++i].toUpperCase());
+    else if (rest[i] === "--copy" && /^[0-9a-f]{12}$/.test(rest[i + 1] || "")) ids.push(rest[++i]);
     else if (rest[i] === "--actions" && /^(on|off)$/.test(rest[i + 1] || "")) actions = rest[++i] === "on";
     else if (rest[i] !== "--dry-run") bad = true;
   }
-  if (bad || (what !== "status" && !names.length)) {
-    console.error("Usage: --game-link-setup status | apply --channel <name> [--channel <name>] [--actions on|off] | undo --channel <name> [--dry-run]");
+  if (bad || (what !== "status" && !names.length && !ids.length)) {
+    console.error("Usage: --game-link-setup status | apply --channel <name> | --copy <id from status> [...] [--actions on|off] | undo --channel <name> | --copy <id> [--dry-run]");
     process.exit(1);
   }
-  const result = gameLinkSetup(what, names, actions, DRY_RUN);
+  const result = gameLinkSetup(what, names, actions, DRY_RUN, ids);
   console.log(JSON.stringify(result));
   if (!result.channels.length) process.exit(2);
   if (result.channels.some((c) => c.error)) process.exit(4);

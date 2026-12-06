@@ -269,6 +269,45 @@ test("a read-only file is reported and left alone", () => {
   assert.equal(read("PTU").toString(), block("\r\n", 0));
 });
 
+test("two copies with the same channel name: a copy is changed by its id, and the other one is left as it is", () => {
+  // LIVE on two drives: an old copy left behind and the one in use.
+  const other = path.join(dir, "Other Drive", "StarCitizen");
+  fs.rmSync(other, { recursive: true, force: true });
+  fs.mkdirSync(path.join(other, "LIVE"), { recursive: true });
+  const theirs = path.join(other, "LIVE", "user.cfg");
+  fs.writeFileSync(theirs, "b = 2\r\n");
+  fresh({ gameFolders: [games, other] });
+  put("a = 1\r\n");
+  try {
+    const copies = run("status").out.channels.filter((c) => c.channel === "LIVE");
+    assert.equal(copies.length, 2);
+    assert.ok(copies.every((c) => /^[0-9a-f]{12}$/.test(c.id)) && copies[0].id !== copies[1].id, "each copy has an id of its own");
+    const mine = copies.find((c) => c.file === cfg());
+    const r = run("apply", "--copy", mine.id, "--actions", "off");
+    assert.equal(r.code, 0);
+    assert.deepEqual(r.out.channels.map((c) => [c.file, c.changed]), [[cfg(), true]]);
+    assert.equal(read().toString(), "a = 1\r\n" + block("\r\n", 0));
+    assert.equal(fs.readFileSync(theirs, "utf8"), "b = 2\r\n", "the copy that wasn't named keeps its file");
+    assert.deepEqual(fs.readdirSync(path.join(other, "LIVE")), ["user.cfg"], "and gets no backup");
+    // The name alone fits both, so it changes neither and says so.
+    const before = read().toString();
+    for (const what of ["apply", "undo"]) {
+      const n = run(what, "--channel", "LIVE");
+      assert.equal(n.code, 4);
+      assert.deepEqual(n.out.channels.map((c) => [c.error, c.changed]), [["several", false], ["several", false]]);
+    }
+    assert.equal(read().toString(), before);
+    assert.equal(fs.readFileSync(theirs, "utf8"), "b = 2\r\n");
+    // Undo by id, and an id that fits no copy.
+    assert.equal(run("undo", "--copy", mine.id).code, 0);
+    assert.equal(read().toString(), "a = 1\r\n");
+    const none = run("apply", "--copy", "0123456789ab");
+    assert.equal(none.code, 2);
+    assert.deepEqual(none.out.missing, ["0123456789ab"]);
+    for (const bad of ["LIVE", "0123456789AB", "0123456789abc", cfg(), "..\\..\\x"]) assert.equal(run("apply", "--copy", bad).code, 1, bad);
+  } finally { fs.rmSync(other, { recursive: true, force: true }); }
+});
+
 test("--dry-run says what it would write and writes nothing", () => {
   put("r_vsync = 0\r\n");
   const r = run("apply", "--channel", "LIVE", "--actions", "on", "--dry-run");

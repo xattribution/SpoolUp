@@ -3325,10 +3325,22 @@ class GameLinkWindow : HudDialog
             foreach (var item in (object[])v)
             {
                 var c = item as Dictionary<string, object>;
-                // A channel is a name such as LIVE; nothing else goes on a command line.
-                if (c != null && System.Text.RegularExpressions.Regex.IsMatch(GameFolder.Text(c, "channel"), "^[A-Z0-9-]{1,20}$")) found.Add(c);
+                // A channel is a name such as LIVE and a copy's id is 12 hex digits; nothing
+                // else goes on a command line.
+                if (c != null && System.Text.RegularExpressions.Regex.IsMatch(GameFolder.Text(c, "channel"), "^[A-Z0-9-]{1,20}$")
+                    && System.Text.RegularExpressions.Regex.IsMatch(GameFolder.Text(c, "id"), "^[0-9a-f]{12}$")) found.Add(c);
             }
         return found;
+    }
+
+    // A copy as the status names it: its channel, and its folder too when another copy
+    // listed has the same channel name (LIVE on two drives).
+    string Named(Dictionary<string, object> copy)
+    {
+        string name = GameFolder.Text(copy, "channel");
+        int same = 0;
+        foreach (var other in copies) if (GameFolder.Text(other, "channel") == name) same++;
+        return same > 1 ? name + " (" + Path.GetDirectoryName(GameFolder.Text(copy, "file")) + ")" : name;
     }
 
     // Live state is on for this copy: its user.cfg says so and the Windows setting is there.
@@ -3453,13 +3465,11 @@ class GameLinkWindow : HudDialog
 
     void TurnOn()
     {
-        var names = new List<string>();
+        // Each ticked row by its id: two copies can have the same channel name.
+        var ids = new List<string>();
         for (int i = 0; i < copies.Count; i++)
-        {
-            string name = GameFolder.Text(copies[i], "channel");
-            if (list.GetItemChecked(i) && !names.Contains(name)) names.Add(name);
-        }
-        if (names.Count == 0)
+            if (list.GetItemChecked(i)) ids.Add(GameFolder.Text(copies[i], "id"));
+        if (ids.Count == 0)
         {
             ShowStatus(Lang.T("Nothing ticked. Tick the copies of the game to turn live state on for."), Hud.Warn);
             return;
@@ -3473,7 +3483,7 @@ class GameLinkWindow : HudDialog
         save("liveState", liveState.On ? "on" : "off");
         save("gameActions", mode);
         int code;
-        var result = Run("apply --channel " + string.Join(" --channel ", names.ToArray()) + " --actions " + (mode == "keys" ? "off" : "on"), out code);
+        var result = Run("apply --copy " + string.Join(" --copy ", ids.ToArray()) + " --actions " + (mode == "keys" ? "off" : "on"), out code);
         if (result == null)
         {
             ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
@@ -3483,7 +3493,7 @@ class GameLinkWindow : HudDialog
         var problems = new StringBuilder();
         foreach (var c in Channels(result))
         {
-            string name = GameFolder.Text(c, "channel"), error = GameFolder.Text(c, "error");
+            string name = Named(c), error = GameFolder.Text(c, "error");
             if (error != "") { Add(problems, Problem(name, error)); continue; }
             done.Add(name);
             if (GameFolder.Text(c, "note") == "actions-left") Add(problems, Lang.F("{0}: your own actions line in user.cfg was left as it is.", name));
@@ -3506,18 +3516,15 @@ class GameLinkWindow : HudDialog
     // Every copy listed that holds SpoolUp's lines, whatever is ticked, and the variable.
     void Undo()
     {
-        var names = new List<string>();
+        var ids = new List<string>();
         foreach (var copy in copies)
-        {
-            string name = GameFolder.Text(copy, "channel");
-            if (Part(copy, "ours") != null && !names.Contains(name)) names.Add(name);
-        }
+            if (Part(copy, "ours") != null) ids.Add(GameFolder.Text(copy, "id"));
         var done = new List<string>();
         var problems = new StringBuilder();
-        if (names.Count > 0)
+        if (ids.Count > 0)
         {
             int code;
-            var result = Run("undo --channel " + string.Join(" --channel ", names.ToArray()), out code);
+            var result = Run("undo --copy " + string.Join(" --copy ", ids.ToArray()), out code);
             if (result == null)
             {
                 ShowStatus(Lang.F("The setup didn't run (exit code {0}). Nothing was changed.", code), Hud.Bad);
@@ -3525,7 +3532,7 @@ class GameLinkWindow : HudDialog
             }
             foreach (var c in Channels(result))
             {
-                string name = GameFolder.Text(c, "channel"), error = GameFolder.Text(c, "error");
+                string name = Named(c), error = GameFolder.Text(c, "error");
                 if (error != "") Add(problems, Problem(name, error)); else done.Add(name);
             }
         }

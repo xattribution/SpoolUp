@@ -793,6 +793,8 @@ TabletDeckServer.exe --game-link-setup undo  --channel LIVE
 It prints one line of JSON and exits: 0 done, 1 bad arguments, 2 no copy of the game found,
 4 a file couldn't be written. With `--dry-run` it prints what it would write and writes
 nothing. Channels come from `findInstalls()`; a path is never taken from the command line.
+`status` prints an `id` for each copy, and `--copy <id>` in place of `--channel <name>`
+names one copy when two have the same channel name; the dialog always uses it.
 `--actions` is the dialog's choice (`on` for `auto` and `api`); left out, it follows
 `gameActions` in `config.json`.
 

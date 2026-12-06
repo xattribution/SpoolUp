@@ -246,7 +246,7 @@ table against `data/sc-actions-4.10.json` and prints those figures.
 
 ## Set up Star Citizen
 
-`server.js --game-link-setup status | apply | undo --channel <name> [--actions on|off] [--dry-run]`
+`server.js --game-link-setup status | apply | undo --channel <name> | --copy <id> [--actions on|off] [--dry-run]`
 is the only code that writes the game's `user.cfg`. The app window's dialog
 runs it and sets the Windows variable itself. It prints one line of JSON and
 exits 0, 1 (bad arguments), 2 (no copy of the game found) or 4 (a file
@@ -269,8 +269,12 @@ server.game.telemetry.trigger.actions.enabled = 0
   keeps the file's bytes, line ends and byte-order mark.
 - `undo` removes its own block and nothing else. It never copies the backup
   over the file.
-- Channels come from `findInstalls()`; a path is never taken from the command
-  line.
+- Copies of the game come from `findInstalls()`; a path is never taken from
+  the command line. `status` prints an `id` for each copy (12 hex digits of a
+  hash of its folder), and the dialog names the ticked rows with `--copy <id>`,
+  because two copies can share a channel name (LIVE on two drives). A
+  `--channel` name that fits more than one folder changes none of them (error
+  `several`).
 - The dialog sets `GRPC_CLIENT_SERVER_ENABLED=true` for the user, notes under
   `HKCU\Software\Tablet Deck\GameLinkVariable` whether it created the variable,
   and Undo removes or restores it only while it still reads `true`.
