@@ -596,7 +596,9 @@
         el.classList.toggle("lit", lit);
         const w = transit ? "IN TRANSIT" : shown ? "DEPLOYED" : "RETRACTED";
         word.textContent = tr(w);
-        el.setAttribute("aria-label", `${label()}: ${tr(w)}. ${tr(shown ? "Push up to retract" : "Pull down to deploy")}`);
+        // While the game doesn't say where the gear is (the "?" of tele.css), neither does this.
+        const known = el.dataset.stateSrc !== "unknown";
+        el.setAttribute("aria-label", `${label()}${known ? `: ${tr(w)}` : ""}. ${tr(shown ? "Push up to retract" : "Pull down to deploy")}`);
       };
       const settle = (to) => {
         if (transit) clearTimeout(transit.timer);

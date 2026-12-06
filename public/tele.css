@@ -39,6 +39,8 @@ html[data-large] #teleStrip i { font-size: 11px; }
   pointer-events: none;
 }
 html[data-contrast] .tele-count { background: #000; color: #fff; border-color: #fff; }
+/* Key labels (Deck settings) has the key in the same corner: the count goes under it. */
+html[data-keys] .tele-count { top: 16px; }
 
 /* ---------- a lamp the game answers for, but not right now ---------- */
 /* On foot, in a menu or between ships the game doesn't say whether the gear is down. The
@@ -52,4 +54,5 @@ html[data-contrast] .tele-count { background: #000; color: #fff; border-color: #
   content: "?"; position: absolute; z-index: 3; top: 4px; right: 7px;
   font: 700 10px/1 var(--font-body); color: var(--ink-dim); pointer-events: none;
 }
-html[data-no-lights] [data-state-src="unknown"]::after { content: none; }
+html[data-no-lights] .hud-btn[data-state-src="unknown"]:not(:has(.fx-state))::after,
+html[data-no-lights] .cl-bank .cl-rocker[data-state-src="unknown"]::after { content: none; }

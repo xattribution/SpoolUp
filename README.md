@@ -502,9 +502,10 @@ voice commands count too, and a press the focus check skips changes nothing.
 
 The lights follow what SpoolUp pressed. If you use the keyboard, the game changes something by itself, or you
 respawn, they can be wrong: **Reset button lights** under **Display** in Deck
-settings turns them all off. They also start off whenever SpoolUp starts.
-With [live state](#live-state-from-the-game) turned on, the lights the game
-reports follow the game instead.
+settings turns off the ones that follow your taps. They also start off
+whenever SpoolUp starts. With [live state](#live-state-from-the-game) turned
+on, the lights the game reports follow the game instead, and a reset leaves
+them as the game says.
 
 ### Game link
 

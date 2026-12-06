@@ -44,7 +44,7 @@ Plugin to server:
 | `{t:"tap", id}` | one press of a button |
 | `{t:"down", id}`, `{t:"up", id}` | a hold button pressed and released. The plugin sends `up` for every `down`, also when a key disappears, the device disconnects or the PC wakes; the server releases everything a client holds when it disconnects |
 | `{t:"voice", on}` | hold to talk |
-| `{t:"reset-states"}` | clears the lit buttons on every client |
+| `{t:"reset-states"}` | clears the lit buttons that follow presses, on every client; a button the game answers for keeps what the game says |
 | `{t:"scene", scene, left, right}` | a scene picked on a Stream Deck (below) |
 
 Server to plugin: `{t:"hello", voice, voiceStatus, states, soundStatus, tapMs}`
