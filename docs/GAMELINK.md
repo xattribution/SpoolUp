@@ -122,7 +122,8 @@ random bytes through both readers and requires the same result.
    read in one second and the rest are only counted. More than 20000 in one
    second can't be the game (its fastest setting sends 1000): the connection
    is ended, the state is `unsupported`, and the next try comes a minute
-   later.
+   later. A frame over 8 KiB (the game's are under 1 KiB) ends it the same
+   way, unread.
 6. `gamestate.js` makes it a lamp or a readout:
    - **Settling.** A reading counts once three frames in a row agree; a
      warning light once it has held for half a second.
@@ -156,7 +157,7 @@ value against `VALUES` again (`teleOk`).
 | `no-service` | the log says this build offers no service |
 | `connecting` | trying, or something that isn't gRPC answers on the port |
 | `no-schema` | the game answers but the definitions couldn't be read from the exe |
-| `unsupported` | the stream's request has fields SpoolUp doesn't know, or what answers on the port sends frames far faster than the game can |
+| `unsupported` | the stream's request has fields SpoolUp doesn't know, or what answers on the port sends frames far faster or far longer than the game does |
 | `refused` | the game answered gRPC status 7 or 16 |
 | `waiting` | the stream is open and silent: menus, loading, not in the world yet |
 | `live` | frames are arriving |

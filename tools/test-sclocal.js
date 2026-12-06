@@ -459,6 +459,49 @@ test("a peer that pushes before it has read this side's settings is refused stre
   } finally { process.removeListener("uncaughtException", onThrown); link.close(); await new Promise((r) => { raw.close(r); setTimeout(r, 300); }); }
 });
 
+test("a long message that arrives a byte at a time is joined twice, not once for every byte", () => {
+  // Joining at every chunk copied a 64 KiB message 65000 times over: a quarter of a second
+  // in which no key could go down or come up. 256 KiB (the list of actions) took 3 s.
+  const body = Buffer.alloc(256 << 10, 7);
+  const wire = frame(body);
+  const got = [];
+  const cut = sclocal.cutter(body.length, (m) => got.push(m), (why) => assert.fail(why));
+  const join = Buffer.concat;
+  let joins = 0; let copied = 0;
+  Buffer.concat = (list, n) => { joins++; const out = join(list, n); copied += out.length; return out; };
+  try { for (let i = 0; i < wire.length; i++) cut(wire.subarray(i, i + 1)); } finally { Buffer.concat = join; }
+  assert.equal(got.length, 1);
+  assert.ok(got[0].equals(body));
+  assert.ok(joins <= 2, `${joins} joins`);
+  assert.ok(copied <= wire.length + 5, `${copied} bytes copied for a message of ${wire.length}`);
+});
+
+test("the cutter gives the same messages however the bytes are split", () => {
+  let seed = 7;
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (let round = 0; round < 200; round++) {
+    const msgs = Array.from({ length: 1 + rand(6) }, () => Buffer.alloc(rand(4) ? rand(40) : rand(3000), rand(256)));
+    let wire = Buffer.concat(msgs.map(frame));
+    // Sometimes something that can't be read comes last: too long, or marked compressed.
+    const ending = rand(4);
+    if (ending === 1) wire = Buffer.concat([wire, frame(Buffer.alloc(5000))]);
+    if (ending === 2) { const m = frame(Buffer.from([1, 2])); m[0] = 1; wire = Buffer.concat([wire, m]); }
+    const run = (step) => {
+      const out = [];
+      const cut = sclocal.cutter(4000, (m) => out.push(m.toString("hex")), (why) => out.push(`bad ${why}`));
+      for (let i = 0; i < wire.length;) { const n = step(); cut(wire.subarray(i, i + n)); i += n; }
+      cut(Buffer.from([0, 0, 0, 0, 0])); // nothing is read after a bad message
+      return out;
+    };
+    const whole = run(() => wire.length);
+    const expected = [...msgs.map((m) => m.toString("hex")), ...(ending === 1 ? ["bad too-long"] : ending === 2 ? ["bad compressed"] : [""])];
+    assert.deepEqual(whole, expected);
+    assert.deepEqual(run(() => 1), expected);
+    assert.deepEqual(run(() => 1 + rand(9)), expected);
+    assert.deepEqual(run(() => 1 + rand(700)), expected);
+  }
+});
+
 test("bad paths and bodies are never sent", async () => {
   const f = await fake((s) => ok(s, [Buffer.from([8, 1])]));
   const link = sclocal.open({ port: f.port });

@@ -32,7 +32,7 @@ const REFUSALS = 3;              // tries on one port before the next one gets i
 const BEAT_MS = 500;
 const HZ_MS = 5000;              // the frame rate is worked out this often
 const QUIET_MS = 3000;           // no frame for this long: waiting again
-const STREAM_MAX = 64 << 10;     // a frame is under 1 KiB
+const STREAM_MAX = 8 << 10;      // a frame is under 1 KiB; a longer one than this isn't the game's
 const FRAMES_READ = 120;         // frames read in one second; the game sends about 20
 const FRAMES_FLOOD = 20000;      // this many in one second isn't the game: its fastest setting sends 1000
 const LIST_MAX = 256 << 10;
@@ -272,6 +272,9 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (end.grpc === 7 || end.grpc === 16) { gaveUp(c, "refused", "Star Citizen refused the connection."); return; }
     // No such call: a gRPC server, but not one that streams the game's state.
     if (end.grpc === 12) { c.spoke = false; failed(c, "no telemetry there"); return; }
+    // Reading frames of that length, 120 a second, would hold up the key presses as a
+    // flood does, so this ends the same way.
+    if (end.why === "too-long") { gaveUp(c, "unsupported", `what answers on port ${c.port} sends longer frames than Star Citizen does; it isn't read.`); return; }
     lost(c, end.why);
   }
   // A connection that worked went away: the game closed, or the service restarted.

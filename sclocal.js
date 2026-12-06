@@ -50,23 +50,34 @@ function prefixed(body) {
 }
 
 // Cuts whole messages out of the chunks as they arrive. A chunk can hold several, and a
-// message or its prefix can be split across chunks.
+// message or its prefix can be split across chunks. The chunks wait in a list and are
+// joined once the prefix is there and once more when the whole message is: joining at
+// every chunk copied a message sent a byte at a time whole for each byte, which held up
+// the key presses for as long.
 function cutter(max, onMessage, onBad) {
-  let buf = null;
+  let parts = [];   // chunks not cut yet
+  let have = 0;     // their bytes
+  let need = 5;     // what is waited for: the prefix, then the prefix and its message
   let dead = false;
+  const bad = (why) => { dead = true; parts = []; onBad(why); };
   return (chunk) => {
     if (dead) return;
-    buf = buf ? Buffer.concat([buf, chunk]) : chunk;
-    while (buf.length >= 5) {
+    parts.push(chunk);
+    have += chunk.length;
+    while (have >= need) {
+      let buf = parts.length === 1 ? parts[0] : Buffer.concat(parts, have);
       // Compressed: the request asked for plain messages, so this isn't read.
-      if (buf[0] !== 0) { dead = true; buf = null; onBad("compressed"); return; }
+      if (buf[0] !== 0) { bad("compressed"); return; }
       const n = buf.readUInt32BE(1);
-      if (n > max) { dead = true; buf = null; onBad("too-long"); return; }
-      if (buf.length < 5 + n) return;
+      if (n > max) { bad("too-long"); return; }
+      if (buf.length < 5 + n) { parts = [buf]; need = 5 + n; return; }
       const message = Buffer.from(buf.subarray(5, 5 + n));
       buf = buf.subarray(5 + n);
+      parts = buf.length ? [buf] : [];
+      have = buf.length;
+      need = 5;
       onMessage(message);
-      if (dead || !buf) return;
+      if (dead) return;
     }
   };
 }
@@ -270,4 +281,5 @@ function open({ port, log = () => {} } = {}) {
   };
 }
 
-module.exports = { open, OUTCOMES };
+// cutter is here for its test.
+module.exports = { open, OUTCOMES, cutter };

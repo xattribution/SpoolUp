@@ -366,6 +366,22 @@ run("more frames than a second needs are counted, not read, and a flood ends the
   assert.equal(w.opened.length, 2);
 });
 
+run("a frame far longer than the game's ends the connection for a minute, unread", async (w) => {
+  await live(w);
+  assert.ok(w.last().stream.max <= 8 << 10, `the stream takes messages up to ${w.last().stream.max} bytes`);
+  // The transport ends the call at a message over that length and hands none of it on.
+  w.last().stream.onEnd({ grpc: null, why: "too-long" });
+  await settle();
+  assert.equal(w.state(), "unsupported");
+  assert.ok(w.last().closed);
+  assert.deepEqual(w.link.lamps(), {});
+  assert.ok(w.logs.some((l) => l.includes("longer frames than Star Citizen")));
+  await w.pass(58000);
+  assert.equal(w.opened.length, 1, "not tried again for a minute");
+  await w.pass(4000);
+  assert.equal(w.opened.length, 2);
+});
+
 test("the module opens nothing itself: no socket, no server, no address", () => {
   const src = require("fs").readFileSync(require.resolve("../gamelink"), "utf8");
   assert.ok(!/listen\(|createServer\(|require\("(net|http|http2|dgram|child_process)"\)/.test(src));

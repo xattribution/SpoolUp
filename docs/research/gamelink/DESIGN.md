@@ -100,7 +100,7 @@ put.varint(no, n), put.string(no, text), put.bool(no, on) -> Buffer   // for req
 WireError
 ```
 
-`max` is 64 KiB for the stream and 256 KiB for the action list (frames are under 1 KiB).
+`max` is 8 KiB for the stream and 256 KiB for the action list (frames are under 1 KiB).
 
 ### 3.2 `scschema.js`
 
@@ -1153,7 +1153,7 @@ here and easy to change:
 | what | value |
 |---|---|
 | address | `127.0.0.1`, port from the game, default 2942 |
-| largest message | 64 KiB on the stream, 256 KiB for the action list |
+| largest message | 8 KiB on the stream, 256 KiB for the action list |
 | one action's time | 1500 ms asked of the game, 1800 ms on SpoolUp's timer |
 | actions at once | 4 |
 | a hold sent to the game | `config.tapMs` to 5000 ms |
