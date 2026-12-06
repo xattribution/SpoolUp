@@ -405,6 +405,7 @@ static class Lang
         { "ACTIONS: {0} OF THE GAME'S {1}", new[] { "ACCIONES: {0} DE LAS {1} DEL JUEGO", "ACTIONS : {0} SUR LES {1} DU JEU", "AKTIONEN: {0} VON {1} DES SPIELS" } },
         { "ACTIONS: PAUSED", new[] { "ACCIONES: EN PAUSA", "ACTIONS : EN PAUSE", "AKTIONEN: PAUSIERT" } },
         { "ACTIONS: THE GAME LISTS NONE", new[] { "ACCIONES: EL JUEGO NO LISTA NINGUNA", "ACTIONS : LE JEU N'EN LISTE AUCUNE", "AKTIONEN: DAS SPIEL NENNT KEINE" } },
+        { "Click Save first, then open \"Set up Star Citizen...\".", new[] { "Pulsa Guardar primero y luego abre \"Configurar Star Citizen...\".", "Cliquez d'abord sur Enregistrer, puis ouvrez \"Configurer Star Citizen...\".", "Klicke zuerst auf Speichern und öffne dann \"Star Citizen einrichten...\"." } },
         { "Set up Star Citizen...", new[] { "Configurar Star Citizen...", "Configurer Star Citizen...", "Star Citizen einrichten..." } },
         { "Turn Star Citizen's live state on or off, and choose what buttons send", new[] { "Activa o desactiva el estado en directo de Star Citizen y elige qué envían los botones", "Active ou désactive l'état en direct de Star Citizen et choisit ce qu'envoient les boutons", "Schaltet den Live-Status von Star Citizen ein oder aus und legt fest, was die Deck-Tasten senden" } },
         { "Set up Star Citizen", new[] { "Configurar Star Citizen", "Configurer Star Citizen", "Star Citizen einrichten" } },
@@ -3867,6 +3868,12 @@ class SettingsWindow : HudDialog
         // The Star Citizen folder: found automatically like the server does, or picked here.
         // Keybinds, the keybind profile and Game.log all come from it.
         Panel("STAR CITIZEN", 16, 672, 808, 96);
+        // Live state from the game is set up in a window of its own; its link sits in the
+        // STAR CITIZEN panel's title row, where there is room in every language. Added
+        // before the buttons below it, so the Tab key reaches it in the order of the screen.
+        var setUp = hud.Add(HudView.Kind.Link, "Set up Star Citizen...", delegate { OpenSetUp(); });
+        setUp.Box = new RectangleF(600, 683, 208, 20);
+        setUp.Tip = "Turn Star Citizen's live state on or off, and choose what buttons send";
         gameNote = Hint("", 32, 712, 420, 44);
         Button("Change...", 464, 712, 128, delegate { ChangeFolder(); }).Tip = "Keybinds, the keybind profile and battle alerts use this copy of the game.";
         resetFolder = Button("Reset to automatic", 604, 712, 204, delegate { ResetFolder(); });
@@ -3887,11 +3894,6 @@ class SettingsWindow : HudDialog
         {
             using (var dialog = new KeybindProfileWindow(keybindProfile, Icon)) dialog.ShowDialog(this);
         });
-        // Live state from the game is set up in a window of its own; its link sits in the
-        // STAR CITIZEN panel's title row, where there is room in every language.
-        var setUp = hud.Add(HudView.Kind.Link, "Set up Star Citizen...", delegate { if (SetUpGame != null) SetUpGame(); });
-        setUp.Box = new RectangleF(600, 683, 208, 20);
-        setUp.Tip = "Turn Star Citizen's live state on or off, and choose what buttons send";
         // The window's own language; the tablet picks its language in Deck settings.
         Caption("Language", 268, 785);
         Field(windowLanguage, 352, 776, 176, 32);
@@ -3962,6 +3964,21 @@ class SettingsWindow : HudDialog
             gameNote.Text = Lang.F("Picked {0}. Click Save to use it.", gameFolder);
             Redraw();
         }
+    }
+
+    // "Set up Star Citizen..." finds the game by the saved folder, so a folder picked here
+    // and not saved yet would still be "not found" there.
+    void OpenSetUp()
+    {
+        if (gameFolder != savedFolder)
+        {
+            gameNote.Mark = Hud.Warn;
+            gameNote.Color = Hud.Ink;
+            gameNote.Text = Lang.T("Click Save first, then open \"Set up Star Citizen...\".");
+            Redraw();
+            return;
+        }
+        if (SetUpGame != null) SetUpGame();
     }
 
     void ResetFolder()
