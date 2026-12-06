@@ -1249,6 +1249,9 @@ const ACTION_HOLD_MAX_MS = 5000;
 // pressed, since the press may have landed. The tablet is told instead (refused()).
 async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mode === "timed" ? "timed" : "tap", via = route(btn, "tap")) {
   if (via.path === "keys" && btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+  // The key sender is what answers the focus check. While it is away (it restarts after a
+  // crash) no key can be sent anyway, but an action could: it isn't, unchecked.
+  if (via.path === "api" && !DRY_RUN && config.onlyWhenGameFocused && !sender) { skipped(btn, client, "the focus check can't run right now"); return; }
   if (!(await gameFocused())) { skipped(btn, client); return; }
   let after; // the game's answer, when the keys follow an action it didn't take
   if (via.path === "api") {
