@@ -1028,6 +1028,7 @@ function gameChanged() {
     for (const c of tablets) if (c.device !== "streamdeck") c.send({ t: "game", game });
   }
   battle.again();
+  linkFolder.at = 0;
   link.again();
 }
 let exeWatch = null;
@@ -2165,8 +2166,17 @@ function readUserCfg(dir) {
 // isn't running and null when no key sender can say (then a growing Game.log counts). A
 // dry run without one has nothing to ask, and tries anyway.
 let gameExeKnown = false;
+// The folder of the copy in use while the game isn't running, and when it was looked up.
+// The link asks several times a second, and finding the folder reads the disk each time,
+// on the thread that presses the keys, so the answer is kept for a few seconds;
+// gameChanged() asks anew at once.
+let linkFolder = { dir: "", at: 0 };
 function linkGame() {
-  const dir = channelDirFromExe(gameExe) || gameInUse()?.dir || "";
+  let dir = channelDirFromExe(gameExe);
+  if (!dir) {
+    if (Date.now() - linkFolder.at > 5000 || Date.now() < linkFolder.at) linkFolder = { dir: gameInUse()?.dir || "", at: Date.now() };
+    dir = linkFolder.dir;
+  }
   const game = { exe: gameExeKnown ? gameExe : null, dir, channel: dir ? path.basename(dir).toUpperCase() : "" };
   if (DRY_RUN && !gameExeKnown) game.running = true;
   return game;
