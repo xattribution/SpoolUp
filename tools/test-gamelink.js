@@ -831,7 +831,8 @@ describe("a dry run without the test flags", { skip: noSocket }, () => {
     assert.equal(srv.link.channel, "LIVE");
     assert.equal(srv.link.port, game.port);
     await until("the lamps", () => deck.lamp("gear") === "on/game");
-    assert.equal(deck.tele.seat, "pilot");
+    // The lamp and the readout are two messages: the second may still be on its way.
+    await until("the readouts", () => deck.tele.seat === "pilot");
   });
 
   test("it never sends an action: a tap is keys, whatever the game lists", async () => {
