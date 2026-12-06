@@ -533,6 +533,265 @@ if (mergeArg > -1) {
   process.exit(0);
 }
 
+// ---------- game link setup (--game-link-setup) ----------
+
+// --game-link-setup status | apply | undo [--channel <name>]... [--actions on|off]: turn
+// Star Citizen's live state on or off in a copy of the game, and exit without starting.
+// The app window's "Set up Star Citizen..." runs this; it is the only thing in SpoolUp
+// that writes user.cfg. It prints one line of JSON and exits 0 when done, 1 for bad
+// arguments, 2 when no copy of the game is found and 4 when a file couldn't be written.
+// With --dry-run it says what it would write and writes nothing. Copies of the game come
+// from findInstalls() and are named by channel: no path is taken from the command line.
+//
+// `apply` puts one marked block at the end of <channel>\user.cfg:
+//
+//   ; >>> SpoolUp game link. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
+//   server.game.telemetry.enabled = 1
+//   server.game.telemetry.trigger.actions.enabled = 0
+//   ; <<< SpoolUp game link
+//
+// The game takes the last line for a setting, so a block at the end wins without touching
+// the player's own lines, and taking it out puts theirs back in charge. The actions line
+// follows --actions (left out: "gameActions" in config.json; on for auto and api). With
+// actions off, a file whose own lines already decide that setting gets no actions line:
+// another program of the player's may rely on it. Those two settings are all it can write
+// (GAME_LINK_LINES). The service's address, port and its switch for other computers on the
+// network are never written, and a file that opens the service to the network is left
+// alone and reported. The file is copied to user.cfg.spoolup-backup before its first
+// change (kept, never written again), keeps its line ends and byte-order mark, and is
+// replaced whole, by a temporary file beside it. `undo` takes the block out and nothing
+// else, and never copies the backup back. What was done is noted in the settings
+// folder's gamelink/setup.json, so undo can also take back a line end it added and a file
+// it created.
+const GAME_LINK_BEGIN = "; >>> SpoolUp game link";
+const GAME_LINK_END = "; <<< SpoolUp game link";
+const GAME_LINK_TELEMETRY = "server.game.telemetry.enabled";
+const GAME_LINK_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
+const GAME_LINK_EXTERNAL = "grpc.client.server.external";
+// LIVE 4.10 switches the service on from this variable of the player's Windows account.
+// The app window sets it (a server has no business in the registry); see launcher.cs.
+const GAME_LINK_VARIABLE = "GRPC_CLIENT_SERVER_ENABLED";
+// Everything the block can hold.
+const GAME_LINK_LINES = (actions) => [
+  `${GAME_LINK_BEGIN}. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.`,
+  `${GAME_LINK_TELEMETRY} = 1`,
+  ...(actions === null ? [] : [`${GAME_LINK_ACTIONS} = ${actions ? 1 : 0}`]),
+  GAME_LINK_END,
+];
+const GAME_LINK_OURS = /^server\.game\.telemetry(?:\.trigger\.actions)?\.enabled\s*=\s*[01]$/i;
+
+// A user.cfg line as [name, value], or null for a comment or anything else. Names match in
+// any case; ; # and -- start a comment, as the game reads it.
+function cfgLine(line) {
+  const m = /^\s*([A-Za-z_][\w.]*)\s*=\s*([^\s;#]*)/.exec(line.split("--")[0]);
+  return m ? [m[1].toLowerCase(), m[2]] : null;
+}
+const cfgFlag = (v) => (v === undefined ? null : /^(1|true)$/i.test(v) ? true : /^(0|false)$/i.test(v) ? false : null);
+// The text as lines, each with its own line end, so writing them back changes nothing.
+const cfgSplit = (text) => text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) || [];
+// SpoolUp's block: which lines are its own (their indexes, the first one the opening
+// marker), or null. Only the two marker lines and the two settings between them count, so
+// a line the player put inside the block stays theirs. Without a closing marker, the block
+// is the opening one and the settings right after it.
+function cfgBlock(lines) {
+  const body = (l) => l.replace(/[\r\n]+$/, "").trim();
+  const first = lines.findIndex((l) => body(l).startsWith(GAME_LINK_BEGIN));
+  if (first < 0) return null;
+  const end = lines.findIndex((l, i) => i > first && body(l).startsWith(GAME_LINK_END));
+  const own = [first];
+  for (let i = first + 1; i < (end < 0 ? lines.length : end); i++) {
+    if (GAME_LINK_OURS.test(body(lines[i]))) own.push(i); else if (end < 0) break;
+  }
+  if (end >= 0) own.push(end);
+  return own;
+}
+// The lines without the block's own, and those lines themselves.
+function cfgCut(lines, own) {
+  const mine = new Set(own || []);
+  return { rest: lines.filter((l, i) => !mine.has(i)), block: lines.filter((l, i) => mine.has(i)) };
+}
+// { name: value } of the lines, the last line for a name winning.
+function cfgValues(lines) {
+  const out = {};
+  for (const l of lines) { const kv = cfgLine(l); if (kv) out[kv[0]] = kv[1]; }
+  return out;
+}
+// What a user.cfg says: SpoolUp's block (null when absent), and what the game ends up with.
+function cfgRead(text) {
+  const lines = cfgSplit(text.replace(/^\xef\xbb\xbf/, ""));
+  const own = cfgBlock(lines);
+  const cut = cfgCut(lines, own);
+  const mine = own ? cfgValues(cut.block) : null;
+  const theirs = cfgValues(cut.rest);
+  const all = cfgValues(lines);
+  const external = (v) => v !== undefined && !/^(0|false)$/i.test(v);
+  return {
+    theirs,
+    ours: mine ? { telemetry: cfgFlag(mine[GAME_LINK_TELEMETRY]) === true, actions: cfgFlag(mine[GAME_LINK_ACTIONS]) } : null,
+    effective: { telemetry: cfgFlag(all[GAME_LINK_TELEMETRY]), actions: cfgFlag(all[GAME_LINK_ACTIONS]), external: external(all[GAME_LINK_EXTERNAL]),
+      port: /^\d{4,5}$/.test(all["grpc.client.server.port"] || "") ? Number(all["grpc.client.server.port"]) : 0 },
+    externalTheirs: external(theirs[GAME_LINK_EXTERNAL]),
+  };
+}
+// The file's text with the block put in, or replaced where it stands. actions: true or
+// false. Returns { text, addedBreak, fresh (it wasn't there before), note }, or { error }
+// when the file is left alone.
+function cfgApply(text, actions) {
+  const read = cfgRead(text);
+  if (read.externalTheirs) return { error: "external" };
+  // With actions off, the player's own line decides when there is one.
+  const leave = !actions && read.theirs[GAME_LINK_ACTIONS] !== undefined;
+  const eol = text.includes("\r\n") ? "\r\n" : text.includes("\n") ? "\n" : "\r\n";
+  const bom = text.startsWith("\xef\xbb\xbf") ? "\xef\xbb\xbf" : "";
+  const lines = cfgSplit(text.slice(bom.length));
+  const ours = GAME_LINK_LINES(leave ? null : actions).map((l) => l + eol);
+  const own = cfgBlock(lines);
+  let addedBreak = false;
+  if (own) {
+    // In place: where the opening marker stands. A line of the player's that was inside
+    // the block comes after it.
+    const rest = cfgCut(lines, own).rest;
+    rest.splice(own[0], 0, ...ours);
+    return { text: bom + rest.join(""), addedBreak, fresh: false, note: leave ? "actions-left" : "" };
+  }
+  if (lines.length && !/[\r\n]$/.test(lines[lines.length - 1])) { lines[lines.length - 1] += eol; addedBreak = true; }
+  lines.push(...ours);
+  return { text: bom + lines.join(""), addedBreak, fresh: true, note: leave ? "actions-left" : "" };
+}
+// The file's text without the block. `rec` is what setup.json noted when it went in.
+function cfgUndo(text, rec = {}) {
+  const bom = text.startsWith("\xef\xbb\xbf") ? "\xef\xbb\xbf" : "";
+  const lines = cfgSplit(text.slice(bom.length));
+  const own = cfgBlock(lines);
+  if (!own) return { text };
+  // Still the last thing in the file, with nothing of the player's inside or after it.
+  const atEnd = own.length === lines.length - own[0];
+  const kept = cfgCut(lines, own).rest;
+  // The line end SpoolUp added in front of its block goes too, while the block was still last.
+  if (rec.addedBreak && atEnd && kept.length) kept[kept.length - 1] = kept[kept.length - 1].replace(/\r\n$|\r$|\n$/, "");
+  const rest = kept.join("");
+  return { text: bom + rest, remove: Boolean(rec.created) && rest.trim() === "" };
+}
+
+// What the newest Game.log in a channel's folder says about the service, for the dialog's
+// list: { service: "running" | "none" | "unknown", build }. Its first part is enough.
+function gameLinkLog(dir) {
+  let head = "";
+  try {
+    const fd = fs.openSync(path.join(dir, "Game.log"), "r");
+    try { const buf = Buffer.alloc(512 << 10); head = buf.toString("latin1", 0, fs.readSync(fd, buf, 0, buf.length, 0)); } finally { fs.closeSync(fd); }
+  } catch { /* no log yet */ }
+  const build = /FileVersion:\s*([\d.]{3,30})/.exec(head);
+  const service = /Local services server (?:is running|listens) on|GameTelemetryService' registered|GameTelemetryService\]: /.test(head) ? "running"
+    : /<GRPC Server> No services configured/.test(head) ? "none" : "unknown";
+  return { service, build: build ? build[1] : "" };
+}
+
+function gameLinkSetup(what, names, actions, dry) {
+  const notesFile = path.join(DATA_DIR, "gamelink", "setup.json");
+  let notes = {};
+  try { notes = JSON.parse(fs.readFileSync(notesFile, "utf8")); } catch { notes = {}; }
+  if (!notes || typeof notes !== "object" || !notes.files || typeof notes.files !== "object") notes = { files: {} };
+  let noted = false;
+  const installs = findInstalls();
+  const picked = what === "status" ? installs : installs.filter((i) => names.includes(i.channel));
+  // Channels that were asked for and aren't on this PC.
+  const missing = what === "status" ? [] : names.filter((n) => !installs.some((i) => i.channel === n));
+  const channels = picked.map((i) => {
+    const file = path.join(i.dir, "user.cfg");
+    const backup = `${file}.spoolup-backup`;
+    const key = path.resolve(file).toLowerCase();
+    const out = { channel: i.channel, file, exists: false, running: Boolean(i.running), ours: null, effective: null, changed: false,
+      backup: "", note: "", error: "", log: gameLinkLog(i.dir) };
+    let text = "";
+    try {
+      const bytes = fs.readFileSync(file);
+      out.exists = true;
+      // Two-byte text can't be edited line by line here; no user.cfg is written that way.
+      if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff) || bytes.length > (4 << 20)) out.error = "unreadable";
+      // latin1 keeps every byte as it is, whatever the file's encoding.
+      else text = bytes.toString("latin1");
+    } catch (err) { if (err.code !== "ENOENT") out.error = "unreadable"; }
+    const existed = out.exists;
+    const report = (t) => { const r = cfgRead(t); out.ours = r.ours; out.effective = r.effective; };
+    report(text);
+    if (isFile(backup)) out.backup = backup;
+    if (what === "status" || out.error) return out;
+
+    const rec = notes.files[key] || {};
+    const next = what === "apply" ? cfgApply(text, actions) : cfgUndo(text, rec);
+    if (next.error) { out.error = next.error; return out; }
+    out.note = next.note || "";
+    if (what === "apply") out.lines = GAME_LINK_LINES(next.note === "actions-left" ? null : actions);
+    out.changed = next.text !== text || Boolean(next.remove);
+    if (!out.changed) return out;
+    if (dry) { report(next.remove ? "" : next.text); return out; }
+    try {
+      // A file marked read-only is the player's way of saying hands off.
+      if (out.exists && !(fs.statSync(file).mode & 0o200)) { out.error = "read-only"; return out; }
+      // The copy is of the player's file as SpoolUp found it: taken once, before the block
+      // first goes in, and never of a file that already holds the block.
+      if (what === "apply" && existed && next.fresh && !isFile(backup)) fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
+      if (isFile(backup)) out.backup = backup;
+      if (next.remove) fs.unlinkSync(file);
+      else {
+        const tmp = `${file}.spoolup-new`;
+        fs.writeFileSync(tmp, Buffer.from(next.text, "latin1"));
+        fs.renameSync(tmp, file);
+      }
+    } catch (err) {
+      out.error = err.code === "EPERM" || err.code === "EACCES" || err.code === "EROFS" ? "read-only" : "write-failed";
+      try { fs.unlinkSync(`${file}.spoolup-new`); } catch { /* it never got that far */ }
+      return out;
+    }
+    out.exists = !next.remove;
+    report(next.remove ? "" : next.text);
+    if (what === "apply") {
+      // What the file was like before the block went in. Replacing the block where it
+      // stands changes none of that, so the earlier notes stay.
+      notes.files[key] = { file, channel: i.channel, created: next.fresh ? !existed : Boolean(rec.created),
+        addedBreak: next.fresh ? next.addedBreak : Boolean(rec.addedBreak), at: new Date().toISOString() };
+    } else delete notes.files[key];
+    noted = true;
+    return out;
+  });
+  if (noted) {
+    try { fs.mkdirSync(path.dirname(notesFile), { recursive: true }); fs.writeFileSync(notesFile, JSON.stringify(notes, null, 2) + "\n"); } catch { /* undo then leaves a line end */ }
+  }
+  return { channels, variable: GAME_LINK_VARIABLE, settings: { liveState: config.liveState !== false, gameActions: ["auto", "api"].includes(config.gameActions) ? config.gameActions : "keys" },
+    ...(missing.length ? { missing } : {}), ...(dry ? { dryRun: true } : {}) };
+}
+
+const gameLinkSetupArg = process.argv.indexOf("--game-link-setup");
+if (gameLinkSetupArg > -1) {
+  const what = process.argv[gameLinkSetupArg + 1];
+  const rest = process.argv.slice(gameLinkSetupArg + 2);
+  const names = [];
+  let actions = ["auto", "api"].includes(config.gameActions);
+  let bad = !["status", "apply", "undo"].includes(what);
+  for (let i = 0; i < rest.length && !bad; i++) {
+    // A channel is a name such as LIVE, never a path.
+    if (rest[i] === "--channel" && /^[A-Za-z0-9-]{1,20}$/.test(rest[i + 1] || "")) names.push(rest[++i].toUpperCase());
+    else if (rest[i] === "--actions" && /^(on|off)$/.test(rest[i + 1] || "")) actions = rest[++i] === "on";
+    else if (rest[i] !== "--dry-run") bad = true;
+  }
+  if (bad || (what !== "status" && !names.length)) {
+    console.error("Usage: --game-link-setup status | apply --channel <name> [--channel <name>] [--actions on|off] | undo --channel <name> [--dry-run]");
+    process.exit(1);
+  }
+  const result = gameLinkSetup(what, names, actions, DRY_RUN);
+  console.log(JSON.stringify(result));
+  if (!result.channels.length) process.exit(2);
+  if (result.channels.some((c) => c.error)) process.exit(4);
+  // Run by hand from source, there is no app window to do the Windows part.
+  if (!UI && !INSTALLED && what !== "status") {
+    console.error(what === "apply"
+      ? `LIVE 4.10 also needs this variable for your Windows account, set before the RSI Launcher starts:  setx ${GAME_LINK_VARIABLE} true`
+      : `If SpoolUp's window set the ${GAME_LINK_VARIABLE} variable, its Undo removes it; by hand:  reg delete HKCU\\Environment /v ${GAME_LINK_VARIABLE} /f`);
+  }
+  process.exit(0);
+}
+
 // ---------- scancodes (set 1). [code, extended] ----------
 
 const SCANCODES = {
