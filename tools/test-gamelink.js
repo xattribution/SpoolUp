@@ -693,6 +693,9 @@ function actions(title, makeGame, real = false) {
       await game.start();
       try {
         await srv.live();
+        // The first request has to reach the game while it is still in the menus: one that
+        // arrives after the scene changes is answered with the full list, and no second follows.
+        await until("the list to be asked in the menus", () => game.lists - lists === 1, 6000);
         game.scene("seated");
         game.scene("powerUp");
         await until("the game to list its actions", () => srv.link.actions === "ready" && srv.link.listed > 0, 6000);
