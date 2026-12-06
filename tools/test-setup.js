@@ -308,6 +308,22 @@ test("two copies with the same channel name: a copy is changed by its id, and th
   } finally { fs.rmSync(other, { recursive: true, force: true }); }
 });
 
+test("undo --all takes the block out of every copy found, for the uninstaller; apply has no --all", () => {
+  put("a = 1\r\n");
+  run("apply", "--channel", "LIVE", "--channel", "PTU", "--actions", "off");
+  assert.equal(read("PTU").toString(), block("\r\n", 0));
+  assert.equal(run("apply", "--all").code, 1);
+  const r = run("undo", "--all");
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.out.channels.map((c) => [c.channel, c.changed, c.error]), [["LIVE", true, ""], ["PTU", true, ""]]);
+  assert.equal(read().toString(), "a = 1\r\n");
+  assert.equal(fs.existsSync(cfg("PTU")), false, "the file SpoolUp created is gone again");
+  // Nothing of SpoolUp's left: it changes nothing and still exits 0.
+  const again = run("undo", "--all");
+  assert.equal(again.code, 0);
+  assert.ok(again.out.channels.every((c) => !c.changed));
+});
+
 test("--dry-run says what it would write and writes nothing", () => {
   put("r_vsync = 0\r\n");
   const r = run("apply", "--channel", "LIVE", "--actions", "on", "--dry-run");

@@ -551,7 +551,7 @@ if (mergeArg > -1) {
 // With --dry-run it says what it would write and writes nothing. Copies of the game come
 // from findInstalls() and are named by channel, or by the id `status` prints for each
 // (two copies can share a channel name, and such a name alone changes neither): no path is
-// taken from the command line.
+// taken from the command line. `undo --all` is every copy found; the uninstaller runs it.
 //
 // `apply` puts one marked block at the end of <channel>\user.cfg:
 //
@@ -702,18 +702,18 @@ function gameLinkLog(dir) {
 // the same channel name (LIVE on two drives), and the dialog asks about each one.
 const gameLinkCopyId = (dir) => crypto.createHash("sha256").update(path.resolve(dir).toLowerCase()).digest("hex").slice(0, 12);
 
-function gameLinkSetup(what, names, actions, dry, ids = []) {
+function gameLinkSetup(what, names, actions, dry, ids = [], all = false) {
   const notesFile = path.join(DATA_DIR, "gamelink", "setup.json");
   let notes = {};
   try { notes = JSON.parse(fs.readFileSync(notesFile, "utf8")); } catch { notes = {}; }
   if (!notes || typeof notes !== "object" || !notes.files || typeof notes.files !== "object") notes = { files: {} };
   let noted = false;
   const installs = findInstalls().map((i) => ({ ...i, id: gameLinkCopyId(i.dir) }));
-  const picked = what === "status" ? installs : installs.filter((i) => ids.includes(i.id) || names.includes(i.channel));
+  const picked = what === "status" || all ? installs : installs.filter((i) => ids.includes(i.id) || names.includes(i.channel));
   // Channels and copies that were asked for and aren't on this PC.
   const missing = what === "status" ? [] : [...names.filter((n) => !installs.some((i) => i.channel === n)), ...ids.filter((id) => !installs.some((i) => i.id === id))];
   // A channel name that fits more than one folder says nothing about which one is meant.
-  const several = (i) => !ids.includes(i.id) && installs.filter((o) => o.channel === i.channel).length > 1;
+  const several = (i) => !all && !ids.includes(i.id) && installs.filter((o) => o.channel === i.channel).length > 1;
   const channels = picked.map((i) => {
     const file = path.join(i.dir, "user.cfg");
     const backup = `${file}.spoolup-backup`;
@@ -786,6 +786,7 @@ if (gameLinkSetupArg > -1) {
   const rest = process.argv.slice(gameLinkSetupArg + 2);
   const names = [];
   const ids = [];
+  let all = false;
   let actions = ["auto", "api"].includes(config.gameActions);
   let bad = !["status", "apply", "undo"].includes(what);
   for (let i = 0; i < rest.length && !bad; i++) {
@@ -793,13 +794,15 @@ if (gameLinkSetupArg > -1) {
     if (rest[i] === "--channel" && /^[A-Za-z0-9-]{1,20}$/.test(rest[i + 1] || "")) names.push(rest[++i].toUpperCase());
     else if (rest[i] === "--copy" && /^[0-9a-f]{12}$/.test(rest[i + 1] || "")) ids.push(rest[++i]);
     else if (rest[i] === "--actions" && /^(on|off)$/.test(rest[i + 1] || "")) actions = rest[++i] === "on";
+    // Every copy found, for the uninstaller: undo only.
+    else if (rest[i] === "--all" && what === "undo") all = true;
     else if (rest[i] !== "--dry-run") bad = true;
   }
-  if (bad || (what !== "status" && !names.length && !ids.length)) {
-    console.error("Usage: --game-link-setup status | apply --channel <name> | --copy <id from status> [...] [--actions on|off] | undo --channel <name> | --copy <id> [--dry-run]");
+  if (bad || (what !== "status" && !names.length && !ids.length && !all)) {
+    console.error("Usage: --game-link-setup status | apply --channel <name> | --copy <id from status> [...] [--actions on|off] | undo --channel <name> | --copy <id> | --all [--dry-run]");
     process.exit(1);
   }
-  const result = gameLinkSetup(what, names, actions, DRY_RUN, ids);
+  const result = gameLinkSetup(what, names, actions, DRY_RUN, ids, all);
   console.log(JSON.stringify(result));
   if (!result.channels.length) process.exit(2);
   if (result.channels.some((c) => c.error)) process.exit(4);

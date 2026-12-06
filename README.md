@@ -579,7 +579,10 @@ account. Then quit the RSI Launcher, from the tray too, and start the game
 again: the game reads this once when it starts. The GAME LINK panel then says
 what the game answers. **Undo** takes SpoolUp's lines out of `user.cfg` again
 and removes the variable if SpoolUp created it; nothing else in the file is
-touched. By hand, it is:
+touched. Uninstalling SpoolUp asks whether to do the same, so the game doesn't
+keep offering its state with SpoolUp gone; a silent uninstall leaves both, and
+then you remove them by hand: delete the lines between SpoolUp's two marker
+lines in `user.cfg`, and the variable below. To turn it on by hand, it is:
 
 - LIVE 4.10: add a Windows environment variable for your user,
   `GRPC_CLIENT_SERVER_ENABLED` with the value `true` (Windows Settings, search
@@ -812,7 +815,8 @@ The Stream Deck downloads from SpoolUp 2.0 and earlier releases keep working.
 
 Most settings are in the window's **Settings** dialog. They're stored in
 `%APPDATA%\TabletDeck\config.json` (the **Settings folder** button opens it).
-Uninstalling keeps them unless you choose to delete them.
+Uninstalling keeps them unless you choose to delete them, and asks whether to
+[turn Star Citizen's live state off again](#turning-it-on-in-the-game).
 
 <details>
 <summary>All settings in <code>config.json</code></summary>

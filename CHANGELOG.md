@@ -30,7 +30,8 @@ offers today.
   for the copies of the game you tick: it adds SpoolUp's own lines to
   `user.cfg`, after keeping a copy as `user.cfg.spoolup-backup`, and sets
   `GRPC_CLIENT_SERVER_ENABLED` for your Windows account. **Undo** removes
-  SpoolUp's lines and that setting again, if SpoolUp made it. It never opens
+  SpoolUp's lines and that setting again, if SpoolUp made it, and uninstalling
+  SpoolUp asks whether to do the same. It never opens
   the game's service to your network, and leaves a file that does alone.
 - **Game actions, off unless you choose them.** A build of Star Citizen that
   lists actions can take some buttons as actions instead of key presses.

@@ -278,6 +278,11 @@ server.game.telemetry.trigger.actions.enabled = 0
 - The dialog sets `GRPC_CLIENT_SERVER_ENABLED=true` for the user, notes under
   `HKCU\Software\Tablet Deck\GameLinkVariable` whether it created the variable,
   and Undo removes or restores it only while it still reads `true`.
+- The uninstaller (`installer/TabletDeck.iss`, `UndoGameLink`) asks whether to
+  turn live state off again. With Yes it runs `--game-link-setup undo --all`
+  (every copy found) and takes the variable back by the same note and the same
+  rule. With No, and in a silent uninstall, both stay, and the note stays in the
+  registry so Undo after a reinstall still knows SpoolUp created the variable.
 
 ## Rules
 
@@ -406,6 +411,9 @@ Two optional settings, both pointing outside the repository:
 - Every field newer than LIVE's: nobody has seen those frames.
 - The GAME LINK panel and the dialog with the real fonts and at other display
   scales; the Windows variable being set, noted, removed and restored.
+- The uninstaller's question and what it removes: that part of
+  `installer/TabletDeck.iss` was written without Inno Setup at hand, so it has
+  been neither compiled nor run.
 - That no action is sent while the game isn't in front (a dry run always counts
   as focused).
 - Everything about actions: each status, the 1500 ms budget, `hold_ms`.
