@@ -33,6 +33,8 @@ const BEAT_MS = 500;
 const HZ_MS = 5000;              // the frame rate is worked out this often
 const QUIET_MS = 3000;           // no frame for this long: waiting again
 const STREAM_MAX = 64 << 10;     // a frame is under 1 KiB
+const FRAMES_READ = 120;         // frames read in one second; the game sends about 20
+const FRAMES_FLOOD = 20000;      // this many in one second isn't the game: its fastest setting sends 1000
 const LIST_MAX = 256 << 10;
 const ANSWER_MS = 1500;          // what one request may take
 const SCHEMA_AGAIN_MS = 600000;  // an exe that couldn't be read is tried again this often
@@ -193,6 +195,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     let link;
     try { link = sclocal.open({ port, log }); } catch (err) { log(`Game link: ${err.message}`); nextTry = now() + TRY_LATER_MS; return; }
     const c = { link, port, spoke: false, schema: null, build: null, st: null, stream: null, frames: 0, bad: 0, lastFrame: 0, hzFrames: 0, hzAt: now(),
+      secondAt: 0, secondFrames: 0,
       list: new Map(), listAsked: false, listAsks: 0, listInWorld: false, listed: 0, usable: 0 };
     conn = c;
     if (state === "off" || state === "no-game") setState("connecting"); else publish();
@@ -239,6 +242,14 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
 
   function frame(c, type, buf) {
     if (conn !== c) return;
+    // A frame is the whole state, not a change, so one left unread loses nothing. Past
+    // what a second needs the rest are only counted, and a flood ends the connection:
+    // reading every frame of one would hold up the key presses.
+    const t = now();
+    if (t - c.secondAt >= 1000 || t < c.secondAt) { c.secondAt = t; c.secondFrames = 0; }
+    c.secondFrames++;
+    if (c.secondFrames > FRAMES_FLOOD) { gaveUp(c, "unsupported", `what answers on port ${c.port} sends more frames than Star Citizen can; it isn't read.`); return; }
+    if (c.secondFrames > FRAMES_READ) { c.frames++; c.hzFrames++; c.lastFrame = t; return; }
     let decoded;
     try { decoded = c.schema.decode(type, buf); } catch { c.bad++; return; }
     c.frames++; c.hzFrames++;
@@ -339,7 +350,8 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
         if (said) log(`Game link: ${name}: ${said}`);
       } catch { word = "broken answer"; }
     }
-    const result = (out.handled === "yes" && VERDICTS[word]) || "unknown";
+    // Only the words in the table count: "constructor" is a name every object answers to.
+    const result = (out.handled === "yes" && Object.prototype.hasOwnProperty.call(VERDICTS, word) && VERDICTS[word]) || "unknown";
     if (word === "unknown_action") { c.list.delete(name); c.usable = [...c.list.keys()].filter(sendable).length; publish(); }
     if (word === "hold_not_allowed" && c.list.has(name)) c.list.get(name).holdable = false;
     if (result === "unknown") {

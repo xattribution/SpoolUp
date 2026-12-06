@@ -81,7 +81,7 @@ in `gamestate.js`, because that is how it reads a decoded frame.
 | file | job |
 |---|---|
 | `gamelink.js` | the life of the link: when to try, which port, the definitions, the stream, the action list, one word for how it stands; `action()` and `trigger()` |
-| `sclocal.js` | one HTTP/2 connection to `127.0.0.1`: a stream call and a one-answer call, and what an outcome proves (`handled`: `yes`, `no`, `unknown`). It writes a request once and never reconnects |
+| `sclocal.js` | one HTTP/2 connection to `127.0.0.1`: a stream call and a one-answer call, and what an outcome proves (`handled`: `yes`, `no`, `unknown`). It writes a request once and never reconnects. A one-answer call ends at a second message. After a `GOAWAY` it gives the calls the game had read two seconds, then ends the connection (`going-away`, which proves nothing), so `gamelink.js` makes a new one |
 | `scschema.js` | finds the definition files in the exe (in a worker thread), parses them, caches them per build in `gamelink/` in the settings folder, and reads and writes messages by field name |
 | `gamestate.js` | decoded frames to lamps (`LAMPS`) and readouts (`VALUES`): settling, staleness, trust. No I/O and no timers |
 | `grpcwire.js` | the protobuf wire format and the 5-byte gRPC message prefix. Nothing calls it at run time yet: `scschema.js` and `sclocal.js` carry their own readers (below), and the tests hold those against this one |
@@ -118,7 +118,11 @@ random bytes through both readers and requires the same result.
    request that has fields means the build wants something SpoolUp doesn't
    know: the state is `unsupported` and nothing is guessed.
 5. `TelemetryStream` is opened once. Each frame is decoded by field name and
-   handed to `gamestate.js`.
+   handed to `gamestate.js`. A frame is the whole state, so at most 120 are
+   read in one second and the rest are only counted. More than 20000 in one
+   second can't be the game (its fastest setting sends 1000): the connection
+   is ended, the state is `unsupported`, and the next try comes a minute
+   later.
 6. `gamestate.js` makes it a lamp or a readout:
    - **Settling.** A reading counts once three frames in a row agree; a
      warning light once it has held for half a second.
@@ -152,7 +156,7 @@ value against `VALUES` again (`teleOk`).
 | `no-service` | the log says this build offers no service |
 | `connecting` | trying, or something that isn't gRPC answers on the port |
 | `no-schema` | the game answers but the definitions couldn't be read from the exe |
-| `unsupported` | the stream's request has fields SpoolUp doesn't know |
+| `unsupported` | the stream's request has fields SpoolUp doesn't know, or what answers on the port sends frames far faster than the game can |
 | `refused` | the game answered gRPC status 7 or 16 |
 | `waiting` | the stream is open and silent: menus, loading, not in the world yet |
 | `live` | frames are arriving |
@@ -368,9 +372,6 @@ Two optional settings, both pointing outside the repository:
 
 - **Nothing was run against the game**, and actions can't be until a build
   serves them.
-- **A `GOAWAY` that leaves the stream open doesn't make the link reconnect.**
-  Until the stream itself ends, actions on that connection go to keys in
-  `auto` and show `refused` in `api`.
 - **The health call before the exe is read** isn't in the design, which had
   the stream as the probe; that can't work before the definitions are known.
   Whether the game answers it, and whether it logs the call, is unchecked.

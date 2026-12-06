@@ -311,6 +311,9 @@ run("an action's answer: one request, and keys may follow only when the game say
 for (const [name, answer] of [
   ["status 0", () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: "unspecified" })), why: "ok" })],
   ["a status SpoolUp doesn't know", () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: 99 })), why: "ok" })],
+  // Names every object answers to must not pass for a row of the table.
+  ["a status named constructor", () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: "CONSTRUCTOR" })), why: "ok" })],
+  ["a status named __proto__", () => ({ handled: "yes", grpc: 0, body: Buffer.from('{"status":"__proto__"}'), why: "ok" })],
   ["an answer that doesn't decode", () => ({ handled: "yes", grpc: 0, body: Buffer.from("garbage"), why: "ok" })],
   ["a timeout", () => ({ handled: "unknown", grpc: null, body: null, why: "timeout" })],
   ["the socket closing", () => ({ handled: "unknown", grpc: null, body: null, why: "socket-closed" })],
@@ -335,6 +338,33 @@ for (const [name, answer] of [
     assert.ok(w.link.action("v_lights"));
   });
 }
+
+run("more frames than a second needs are counted, not read, and a flood ends the connection for a minute", async (w) => {
+  await live(w);
+  const GEAR_UP = { vehicle: { state: { flight: { state: { is_landed: false, gear: "retracted" } }, power: { powerplants: true } } }, actor: VEHICLE.actor };
+  // All in one instant: the clock doesn't move.
+  const push = (f, n) => { const buf = Buffer.from(JSON.stringify(f)); for (let i = 0; i < n; i++) w.last().stream.onMessage(buf); };
+  push(VEHICLE, 200);
+  push(GEAR_UP, 50);
+  assert.equal(w.link.lamps().gear, true, "frames past the second's share aren't read");
+  assert.equal(w.state(), "live");
+  w.t += 1000;
+  push(GEAR_UP, 3);
+  assert.equal(w.link.lamps().gear, false, "the next second is read again");
+  await w.pass(5000);
+  assert.ok(w.link.status().hz >= 40, "the rate shown counts every frame");
+  w.frame(VEHICLE);
+  assert.equal(w.state(), "live");
+  push(VEHICLE, 20001);
+  assert.equal(w.state(), "unsupported");
+  assert.ok(w.last().closed);
+  assert.deepEqual(w.link.lamps(), {});
+  assert.ok(w.logs.some((l) => l.includes("more frames than Star Citizen can")));
+  await w.pass(58000);
+  assert.equal(w.opened.length, 1, "not tried again for a minute");
+  await w.pass(4000);
+  assert.equal(w.opened.length, 2);
+});
 
 test("the module opens nothing itself: no socket, no server, no address", () => {
   const src = require("fs").readFileSync(require.resolve("../gamelink"), "utf8");

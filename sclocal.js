@@ -21,6 +21,7 @@ const GAME = "127.0.0.1";    // the only address this module can reach
 const UNARY_AT_ONCE = 4;     // one-answer calls open at a time; one more is turned away
 const TIMER_SLACK_MS = 300;  // our own timer waits this much longer than the game was asked to
 const MAX_DEFAULT = 64 << 10;
+const LEAVING_MS = 2000;     // after the game says it takes no more requests, the calls it read get this long
 const CALL_PATH = /^\/[A-Za-z_][\w.]*\/[A-Za-z_]\w*$/;
 const { NGHTTP2_CANCEL, NGHTTP2_REFUSED_STREAM } = http2.constants;
 
@@ -99,6 +100,7 @@ function open({ port, log = () => {} } = {}) {
   let closeWhy = "";
   let spokeGrpc = false;
   let goawayBelow = null;       // the last stream id the game says it read, after a GOAWAY
+  let leaving = null;           // the timer that ends the connection after a GOAWAY
 
   const ready = new Promise((resolve, reject) => {
     session.once("connect", () => resolve());
@@ -114,9 +116,18 @@ function open({ port, log = () => {} } = {}) {
     // The game read nothing past lastStreamID, so later requests are settled now: Node
     // would leave them open until the connection closes.
     for (const [req, stop] of [...calls]) if (req.id === undefined || req.id > lastStreamID) stop("goaway");
+    // This connection takes no new request now, and the game may leave a stream on it
+    // open for as long as it likes. The calls it did read get a moment to finish; then
+    // the connection is ended here, so the caller can make a new one. What is still open
+    // then may have been handled: "going-away" proves nothing, and no key follows it.
+    if (!leaving) {
+      leaving = setTimeout(() => end("going-away"), LEAVING_MS);
+      if (leaving.unref) leaving.unref();
+    }
   });
   session.on("close", () => {
     closed = true;
+    clearTimeout(leaving);
     for (const fn of closers.splice(0)) { try { fn({ why: closeWhy || "closed" }); } catch (err) { log(`sclocal: ${err.message}`); } }
   });
 
@@ -212,7 +223,13 @@ function open({ port, log = () => {} } = {}) {
       unaries++;
       const messages = [];
       let timer = null;
-      const c = call(path, body, { "grpc-timeout": `${timeoutMs}m` }, max, (m) => messages.push(m), null, (why, grpc) => {
+      // One answer is all such a call has. A second message ends it here, and whatever
+      // else arrives is dropped unread: a peer that never stops can't fill the memory.
+      const take = (m) => {
+        if (messages.length < 2) messages.push(m);
+        if (messages.length > 1) c.stop("two-messages");
+      };
+      const c = call(path, body, { "grpc-timeout": `${timeoutMs}m` }, max, take, null, (why, grpc) => {
         clearTimeout(timer);
         unaries--;
         // Status 0 means the game answered; anything but exactly one message can't be read.
@@ -223,15 +240,18 @@ function open({ port, log = () => {} } = {}) {
     });
   }
 
-  function close() {
+  // Ends every open call with `why` and then the connection.
+  function end(why) {
     if (closed) return;
+    clearTimeout(leaving);
     closeWhy = closeWhy || "closed-here";
-    for (const stop of [...calls.values()]) stop("canceled");
+    for (const stop of [...calls.values()]) stop(why);
     session.close();
     // close() waits for open calls; a peer that never lets go is cut off instead.
     const cutOff = setTimeout(() => session.destroy(), 500);
     if (cutOff.unref) cutOff.unref();
   }
+  const close = () => end("canceled");
 
   return {
     ready,

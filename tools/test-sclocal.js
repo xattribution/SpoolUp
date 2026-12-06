@@ -204,6 +204,61 @@ test("a GOAWAY below this request: no", async () => {
   await new Promise((r) => raw.close(r));
 });
 
+test("a GOAWAY that leaves calls open: they get two seconds, then the connection ends itself, and what was open is unknown", async () => {
+  // The game says it takes no more requests, but neither ends the stream nor answers the
+  // call it had read. The connection can send nothing new, so it mustn't stay.
+  const f = await fake((s, h) => {
+    s.on("error", () => {});
+    if (h[":path"].endsWith("/Stream")) { s.respond(GRPC, { waitForTrailers: true }); s.write(frame(Buffer.from([1]))); return; }
+    s.session.goaway(0, s.id);
+  });
+  const link = sclocal.open({ port: f.port });
+  // A check that fails must still let go of the peer, or the run never ends.
+  try {
+    await link.ready;
+    let ended = null; let closed = null;
+    link.onClose((e) => { closed = e; });
+    link.stream("/a.B/Stream", Buffer.alloc(0), { onEnd: (e) => { ended = e; } });
+    const started = Date.now();
+    const read = link.unary(P, Buffer.alloc(0), { timeoutMs: 4000 });
+    await new Promise((r) => setTimeout(r, 300));
+    const late = await link.unary(P, Buffer.alloc(0));
+    assert.deepEqual([late.handled, late.why], ["no", "closed"], "a request after the GOAWAY is never written");
+    assert.equal(ended, null, "the stream the game read is left alone at first");
+    const a = await read;
+    const took = Date.now() - started;
+    assert.deepEqual([a.handled, a.why], ["unknown", "going-away"], "the game had read it: no key may follow");
+    assert.ok(took >= 1900 && took < 3500, `ended after ${took} ms`);
+    assert.deepEqual(ended, { grpc: null, why: "going-away" });
+    await new Promise((r) => setTimeout(r, 700));
+    assert.ok(closed, "and the connection is gone, so a new one can be made");
+    assert.equal(f.seen.length, 2);
+  } finally { link.close(); await f.stop(); }
+});
+
+test("a one-answer call that gets answers without end stops at the second", async () => {
+  let rst = null;
+  const f = await fake((s) => {
+    s.respond(GRPC);
+    s.on("close", () => { rst = s.rstCode; });
+    const many = Buffer.concat(Array.from({ length: 5000 }, () => frame(Buffer.alloc(0))));
+    const pump = () => { while (!s.destroyed && !s.closed) if (!s.write(many)) { s.once("drain", pump); return; } };
+    pump();
+  });
+  const link = sclocal.open({ port: f.port });
+  try {
+    await link.ready;
+    const heap = process.memoryUsage().heapUsed;
+    const started = Date.now();
+    const a = await link.unary(P, Buffer.alloc(0), { timeoutMs: 1500 });
+    assert.deepEqual([a.handled, a.why, a.body], ["unknown", "two-messages", null]);
+    assert.ok(Date.now() - started < 1000, "it doesn't wait for its time limit");
+    assert.ok(process.memoryUsage().heapUsed - heap < 64 << 20, "and keeps nothing of the flood");
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(rst, http2.constants.NGHTTP2_CANCEL);
+  } finally { link.close(); await f.stop(); }
+});
+
 test("a message over max, and one marked compressed: unknown", async () => {
   let n = 0;
   const f = await fake((s) => {
