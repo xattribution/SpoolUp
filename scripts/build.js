@@ -239,6 +239,10 @@ async function buildApp() {
     "== Big Shoulders Display, Big Shoulders Stencil Display, Cinzel, Cormorant Garamond and Jost",
     "",
     fs.readFileSync(path.join(ROOT, "public", "deadfront", "fonts", "OFL.txt"), "utf8"),
+    "",
+    "== Font of the Strata interface, in TabletDeckServer.exe: Dosis",
+    "",
+    fs.readFileSync(path.join(ROOT, "public", "strata", "fonts", "OFL.txt"), "utf8"),
   ].join("\n").replace(/\r?\n/g, "\r\n"));
 
   step(SIGN_CMD ? "Signing" : "Signing skipped (SIGN_CMD not set)");

@@ -555,6 +555,55 @@ again on the next one, so an idle panel asks for no frames.
 `tools/test-deadfront.js` checks that, and what the panel makes of every
 built-in layout.
 
+#### Strata
+
+Strata (`public/strata/`) is the third interface: every panel of the layout is
+a plate of edge-lit glass. The plate in front is sharp, the next two stand
+dimmer behind it, and the spine down the left names them all, each with one
+line of what is lit on it. It is registered hidden while it is being finished
+(`?ui=strata`, or `?demo&ui=strata` on the "Try it" page), is cut for a tablet
+held sideways, and hands a phone to Classic. It has one maker so far, Drake
+(wired safety glass in a card cage); every theme gets it.
+
+| file | what it does |
+|---|---|
+| `index.js` | registers the interface and loads the rest the first time it is shown; hands the stage to Classic if the plates can't be loaded or built |
+| `../cockpit.js` | what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels and mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `deck.js` | the plates: lays a panel out, draws it, puts a clear element over each control and binds it, moves the parts under a finger |
+| `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
+| `makers.js` | a maker: its colors and faces, where things are, the cut of the glass, how a pad is fed and how the plates stack |
+| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering (Dosis under the SIL Open Font License, `fonts/OFL.txt`; the stencil face is Deadfront's) |
+
+A panel's first controls go down the two sides of its plate, as pads fed by a
+groove from the edge (seven on the left, six on the right above TALK); the
+rest are keys in the middle on one shared feed, and more than a plate holds
+go to further pages of the same plate (MORE). The mechanisms written in a
+panel take the middle of its plate: the three levels are beams with a bead to
+drag and their power switches under them, the fader is a beam on its side,
+the lever is a grip in the left column with the gear drawn beside it, and the
+slide-to-confirm is a bead behind a guard that is tapped away first and closes
+again after four seconds. The layout's top-bar buttons are along the top with
+the alert line and the two connections. With more than eight panels the spine
+pages too. A swipe over the spine turns it; over a plate it turns the plate's
+page, or brings the next plate forward.
+
+How sure the deck is decides how a control is lit: a solid pilot, a lit feed
+and the word in color when the game reports it; a hollow pilot, a hatched pad,
+a dashed feed and ASSUMED when it is the deck's own count of presses; a pale
+hatch and NOT KNOWN while the game isn't saying; nothing with **Button
+lights** off. A press on its way says SENT, and one the PC didn't take turns
+its pad red, says NOT TAKEN there, on the alert line and on its plate's place
+in the spine, and is listed that way in the record in the middle of the plate.
+The readings show only while the game connection is live.
+
+Plates are canvases that are drawn again when what they show changes; the
+bead, the grip and the readings are small sheets of their own, so dragging or
+a stream of readings redraws nothing else. Frames are asked for while a press
+or a plate is moving and at no other time. Each control's element carries what
+it shows (`data-state`, `data-word`), and the deck's element what the alert
+line and the record say (`data-alert`, `data-record`); `tools/test-strata.js`
+reads those.
+
 ## Translations
 
 Text is written in English and translated where it's shown, so layouts, keys

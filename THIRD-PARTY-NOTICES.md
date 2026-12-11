@@ -9,6 +9,7 @@ software it ships or uses, and where their licenses are.
 |---|---|---|
 | [Node.js](https://nodejs.org) | inside `TabletDeckServer.exe`, which packs the Node.js runtime with the server | [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE): MIT, plus the licenses of the libraries Node.js bundles (OpenSSL, V8, ICU, libuv, zlib and others) |
 | [Barlow Condensed](https://github.com/jpt/barlow), [Big Shoulders Display and Big Shoulders Stencil Display](https://github.com/xotypeco/big_shoulders), [Cinzel](https://github.com/NDISCOVER/Cinzel), [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant), [Jost](https://github.com/indestructible-type/Jost) (fonts) | `public/deadfront/fonts/`, the lettering of the Deadfront interface; packed into `TabletDeckServer.exe` with the rest of the deck | [SIL Open Font License 1.1](public/deadfront/fonts/OFL.txt) |
+| [Dosis](https://github.com/googlefonts/dosis-vf) (font) | `public/strata/fonts/`, the lettering of the Strata interface (with Big Shoulders Stencil Display from the row above); packed into `TabletDeckServer.exe` with the rest of the deck | [SIL Open Font License 1.1](public/strata/fonts/OFL.txt) |
 
 The installer puts the full license text of the exact Node.js version it
 contains, and the fonts' license, in `THIRD-PARTY-NOTICES.txt`, next to `LICENSE.txt` in SpoolUp's

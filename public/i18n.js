@@ -612,6 +612,24 @@
     "FUEL LOW": ["COMB BAJO", "CARB BAS", "TANK NIEDRIG"],
     "SHIELD LOW": ["ESCUDO BAJO", "BOUCLIER BAS", "SCHILD NIEDRIG"],
     "HULL DAMAGE": ["DAÑO CASCO", "COQUE ENDOMMAGÉE", "RUMPF SCHADEN"],
+
+    // ---------- Strata: what is engraved on the plates ----------
+    "Strata could not be drawn on this device": ["Strata no se pudo dibujar en este dispositivo", "Strata n'a pas pu être dessiné sur cet appareil", "Strata konnte auf diesem Gerät nicht gezeichnet werden"],
+    "ASSUMED": ["SUPUESTO", "SUPPOSÉ", "ANGENOMMEN"],
+    "NOT KNOWN": ["SIN DATO", "INCONNU", "UNBEKANNT"],
+    "NO ALERTS": ["SIN ALERTAS", "AUCUNE ALERTE", "KEINE WARNUNG"],
+    "MORE": ["MÁS", "PLUS", "MEHR"],
+    "TALK": ["HABLAR", "PARLER", "SPRECHEN"],
+    "HOLD": ["MANTENER", "TENIR", "HALTEN"],
+    "UP": ["ARRIBA", "RENTRÉ", "OBEN"],
+    "GUARD": ["SEGURO", "SÉCURITÉ", "SICHERUNG"],
+    "VOICE": ["VOZ", "VOIX", "SPRACHE"],
+    "PC": ["PC", "PC", "PC"],
+    "GAME": ["JUEGO", "JEU", "SPIEL"],
+    "SPEED": ["VEL", "VIT", "TEMPO"],
+    "G": ["G", "G", "G"],
+    "H2": ["H2", "H2", "H2"],
+    "SHIELD": ["ESCUDO", "BOUCLIER", "SCHILD"],
   };
 
   // The tablet's own language if there's a translation, else English; a choice in Deck

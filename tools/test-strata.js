@@ -1,0 +1,357 @@
+// Tests for the Strata interface (public/strata/) and for what it stands on
+// (public/cockpit.js). What a layout is read into and the text run anywhere; the plates
+// need a browser, so those tests run when Playwright can be loaded and are skipped
+// without it:
+//
+//   NODE_PATH=$(npm root -g) node --test tools/test-strata.js
+"use strict";
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const DIR = path.join(ROOT, "public", "strata");
+const isBtn = (o) => Boolean(o) && typeof o === "object" && typeof o.id === "string" && typeof o.keys === "string";
+
+// cockpit.js reads a layout with no page behind it; only this much of a browser is needed.
+function reader() {
+  const kept = { window: global.window, document: global.document };
+  global.window = {};
+  global.document = { documentElement: { lang: "en" } };
+  const file = path.join(ROOT, "public", "cockpit.js");
+  delete require.cache[require.resolve(file)];
+  require(file);
+  const read = global.window.DeckCockpit.read;
+  global.window = kept.window; global.document = kept.document;
+  return read;
+}
+const layouts = () => fs.readdirSync(path.join(ROOT, "layouts")).filter((f) => f.endsWith(".json"))
+  .map((f) => [f, JSON.parse(fs.readFileSync(path.join(ROOT, "layouts", f), "utf8"))]);
+
+test("every button of every built-in layout has a place: on a panel or on a mechanism, never both", () => {
+  const read = reader();
+  let checked = 0;
+  for (const [file, layout] of layouts()) {
+    if (!layout.panels) continue; // tabbed layouts keep the older renderer
+    const ids = new Set();
+    const each = (o) => { if (Array.isArray(o)) { o.forEach(each); return; } if (!o || typeof o !== "object") return; if (isBtn(o)) ids.add(o.id); Object.values(o).forEach(each); };
+    each(layout.panels);
+    const M = read(layout);
+    const placed = new Set(M.taken);
+    for (const p of M.panels) {
+      const once = new Set();
+      for (const e of p.entries) {
+        if (!e.btn) continue;
+        assert.ok(!once.has(e.btn.id), `${file}: ${e.btn.id} is on ${p.id} twice`);
+        assert.ok(!M.taken.has(e.btn.id), `${file}: ${e.btn.id} is on a mechanism and on a panel`);
+        once.add(e.btn.id); placed.add(e.btn.id);
+      }
+    }
+    assert.deepEqual([...ids].filter((id) => !placed.has(id)), [], `${file}: buttons with no place`);
+    // a mechanism is shown on the plate of the panel it was written in, so that panel is kept
+    for (const at of Object.values(M.mech.at)) assert.ok(M.panels.some((p) => p.id === at), `${file}: ${at} holds a mechanism and is shown`);
+    checked++;
+  }
+  assert.ok(checked > 5);
+});
+
+test("the HUD's lever, levels, fader and slide are set aside, each with the panel it was written in", () => {
+  const M = reader()(JSON.parse(fs.readFileSync(path.join(ROOT, "layouts", "hud.json"), "utf8")));
+  assert.equal(M.mech.lever.button.id, "pl-gear");
+  assert.deepEqual(M.mech.levels.map((l) => l.id), ["pw-wep-level", "pw-thr-level", "pw-shd-level"]);
+  assert.deepEqual(M.mech.toggles.map((b) => b && b.state.group), ["weapons-power", "thruster-power", "shield-power"]);
+  assert.equal(M.mech.fader.id, "fa-range");
+  assert.equal(M.mech.slider.id, "qt-eject");
+  assert.deepEqual(M.mech.at, { lever: "power-landing", levels: "power-landing", fader: "flight-assist", slider: "qt-systems" });
+  assert.equal(M.chrome.length, 5);
+  assert.equal(M.voice, true);
+  assert.equal(M.grid, true);
+  const pilot = M.panels[0].entries;
+  assert.ok(pilot.some((e) => e.local && e.local.group === "approach"));
+  assert.deepEqual(pilot.find((e) => e.btn && e.btn.id === "pl-vtol").when, [["approach", "landing"]]);
+});
+
+test("a panel with nothing but a mechanism is still a panel, and an empty one is not", () => {
+  const key = (id) => ({ id, label: id, keys: "f1" });
+  const M = reader()({ regions: [{ id: "left", panels: ["a", "lev"] }],
+    panels: { a: { title: "A", elements: [key("one"), { type: "row", items: [key("two"), { ref: "three" }] }] }, lev: { title: "Lever", elements: [{ type: "lever", button: key("gear") }] }, b: { title: "B", elements: [key("three")] }, empty: { title: "Empty", elements: [] } } });
+  assert.deepEqual(M.panels.map((p) => [p.id, p.entries.map((e) => e.btn.id)]), [["a", ["one", "two", "three"]], ["lev", []], ["b", ["three"]]]);
+  assert.equal(M.mech.at.lever, "lev");
+  assert.ok(M.taken.has("gear"));
+  assert.equal(M.grid, false);
+});
+
+test("the files the loader names are there, and so is the font's license", () => {
+  const index = fs.readFileSync(path.join(DIR, "index.js"), "utf8");
+  const files = JSON.parse(index.match(/const FILES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  assert.ok(files.length >= 4);
+  for (const f of [...files, "strata.css"]) assert.ok(fs.existsSync(path.join(DIR, f)), f);
+  const css = fs.readFileSync(path.join(DIR, "strata.css"), "utf8");
+  const fonts = [...css.matchAll(/url\(((?:\.\.\/deadfront\/)?fonts\/[^)]+)\)/g)].map((m) => m[1]);
+  assert.ok(fonts.length > 0);
+  for (const f of fonts) assert.ok(fs.existsSync(path.join(DIR, f)), f);
+  assert.deepEqual(fs.readdirSync(path.join(DIR, "fonts")).filter((f) => f.endsWith(".woff2")).sort(), fonts.filter((f) => f.startsWith("fonts/")).map((f) => f.slice(6)).sort(), "every font shipped is one the plates use");
+  assert.match(fs.readFileSync(path.join(DIR, "fonts", "OFL.txt"), "utf8"), /^Dosis: Copyright[^\n]+\n[\s\S]*SIL OPEN FONT LICENSE Version 1\.1/);
+  // the installer's notices carry it, and the page loads the interface
+  assert.match(fs.readFileSync(path.join(ROOT, "scripts", "build.js"), "utf8"), /"public", "strata", "fonts", "OFL\.txt"/);
+  assert.match(fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8"), /<script src="strata\/index\.js"><\/script>/);
+});
+
+test("what is engraved on the plates has Spanish, French and German rows", () => {
+  const kept = { window: global.window, document: global.document, localStorage: global.localStorage, navigator: global.navigator };
+  const set = (name, value) => Object.defineProperty(global, name, { value, configurable: true, writable: true });
+  set("window", {}); set("document", { documentElement: {} }); set("localStorage", { getItem: () => null, setItem() {} }); set("navigator", { language: "en" });
+  const file = path.join(ROOT, "public", "i18n.js");
+  delete require.cache[require.resolve(file)];
+  require(file);
+  const I = global.window.DeckI18n;
+  const deck = fs.readFileSync(path.join(DIR, "deck.js"), "utf8"), cockpit = fs.readFileSync(path.join(ROOT, "public", "cockpit.js"), "utf8");
+  const words = new Set([...deck.matchAll(/tr\('([^']+)'\)/g)].map((m) => m[1]));
+  for (const m of deck.matchAll(/\[\['SPEED'[^\n]+|\[\['H2'[^\n]+/g)) for (const w of m[0].matchAll(/\['([A-Z0-9]+)'/g)) words.add(w[1]);
+  for (const m of cockpit.matchAll(/text: '([^']+)'|\['[a-z0-9]+', '([A-Z ]+)', '(?:amber|red)'/g)) words.add(m[1] || m[2]);
+  assert.ok(words.size > 20, "the words were found");
+  for (const w of ["NOT TAKEN", "ASSUMED", "NOT KNOWN", "NO ALERTS", "FUEL LOW", "Not connected to the PC"]) assert.ok(words.has(w), w);
+  // the same in all four languages
+  const same = new Set(["PC", "G", "H2"]);
+  for (const w of [...words, "Strata could not be drawn on this device"]) {
+    if (same.has(w)) continue;
+    assert.ok(["es", "fr", "de"].some((lang) => { I.set(lang); return I.t(w) !== w; }), `${w} has no row`);
+  }
+  I.set("en");
+  for (const [k, v] of Object.entries(kept)) set(k, v);
+});
+
+// ---------- the plates in a browser ----------
+let playwright = null;
+try { playwright = require("playwright"); } catch { /* skipped below */ }
+const skip = playwright ? false : "needs Playwright";
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
+let server = null, browser = null, origin = "";
+
+before(async () => {
+  if (!playwright) return;
+  // public/ at the root and layouts/ beside it, as the website's "Try it" page has them.
+  server = http.createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/^\/+/, "") || "index.html";
+    const file = path.join(ROOT, name.startsWith("layouts/") ? "" : "public", name);
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  browser = await playwright.chromium.launch();
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (server) await new Promise((done) => server.close(done));
+});
+
+// A tablet with the deck open in its demo mode. `kept` is what the tablet remembers
+// (Deck settings are kept in localStorage); `without` are files that fail to load.
+async function tablet({ query = "?demo&ui=strata", kept = {}, without = [] } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, screen: { width: 1194, height: 834 } });
+  await context.route((url) => url.origin !== origin, (route) => route.abort());
+  for (const f of without) await context.route(`**/${f}`, (route) => route.abort());
+  await context.addInitScript(([settings]) => {
+    for (const [k, v] of Object.entries(settings)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    // how often anything on the page asks for a frame
+    window.frames_asked = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => { window.frames_asked++; return raf(fn); };
+  }, [{ lang: "en", "swipe-hint": "seen", ...kept }]);
+  const page = await context.newPage();
+  page.problems = [];
+  page.on("pageerror", (err) => page.problems.push(err.message));
+  await page.goto(`${origin}/index.html${query}`);
+  return page;
+}
+const drawn = async (page) => {
+  await page.waitForSelector("#canvas[data-ready]", { timeout: 30000 });
+  // past the opening screen, the way a tap takes it away
+  if (await page.locator("#intro").count()) await page.click("#intro", { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => { const intro = document.getElementById("intro"); return !intro || intro.hidden || getComputedStyle(intro).display === "none"; }, null, { timeout: 10000 }).catch(() => {});
+  await page.evaluate(() => { const intro = document.getElementById("intro"); if (intro) intro.remove(); });
+  await page.waitForTimeout(600);
+};
+const center = async (page, selector) => { const box = await (await page.waitForSelector(selector)).boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2, box }; };
+const tapAt = async (page, selector) => { const c = await center(page, selector); await page.mouse.click(c.x, c.y); };
+const pad = (id) => `.st-plate[data-depth="0"] [data-btn="${id}"]`;
+const shows = (page, id) => page.evaluate((sel) => { const el = document.querySelector(sel); return el ? [el.dataset.state, el.dataset.word] : null; }, pad(id));
+const deck = (page, key) => page.evaluate((k) => document.querySelector(".st-deck").dataset[k] || "", key);
+const tab = (name) => `.st-lit > .st-hits [aria-label="${name}"]`;
+const framesIn = async (page, ms) => {
+  const from = await page.evaluate(() => window.frames_asked);
+  await page.waitForTimeout(ms);
+  return (await page.evaluate(() => window.frames_asked)) - from;
+};
+const dragTo = async (page, from, to, hold = 0) => {
+  await page.mouse.move(from.x, from.y); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8); await page.waitForTimeout(25); }
+  if (hold) await page.waitForTimeout(hold);
+  await page.mouse.up();
+};
+
+test("the plates draw the HUD; a press is sent, shown and recorded, and a refused one says so", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.ui), "strata");
+  assert.equal(await page.locator(".st-deck").count(), 1);
+  assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.maker), "drake");
+  assert.equal(await page.locator("#canvas .hud-btn").count(), 0, "nothing of Classic is on the stage");
+  // the Pilot plate is in front: thirteen pads down its sides, the rest as keys, and the top bar's five
+  assert.equal(await page.locator(tab("Pilot")).getAttribute("aria-pressed"), "true");
+  assert.ok(await page.locator('.st-plate[data-depth="0"] [data-btn]').count() >= 20);
+  assert.equal(await page.locator(".st-lit > .st-hits [data-btn]").count(), 5);
+  // VTOL is a switch the game would report; without the game the deck only counts presses
+  assert.deepEqual(await shows(page, "pl-vtol"), ["off", "OFF"]);
+  assert.equal(await deck(page, "record"), "");
+  await tapAt(page, pad("pl-vtol"));
+  await page.waitForTimeout(700);
+  assert.deepEqual(await shows(page, "pl-vtol"), ["assumed", "ASSUMED"]);
+  assert.equal(await deck(page, "record"), "pl-vtol:SENT");
+  // a press with no state of its own says it went, then says nothing
+  await tapAt(page, pad("op-guns"));
+  await page.waitForTimeout(150);
+  assert.deepEqual(await shows(page, "op-guns"), ["asked", "SENT"]);
+  await page.waitForTimeout(700);
+  assert.deepEqual(await shows(page, "op-guns"), ["off", ""]);
+  await page.evaluate((sel) => document.querySelector(sel)._deny(), pad("op-guns"));
+  await page.waitForTimeout(300);
+  assert.equal((await shows(page, "op-guns"))[1], "NOT TAKEN");
+  assert.equal(await deck(page, "alert"), "NOT TAKEN");
+  assert.equal(await deck(page, "record"), "op-guns:NOT TAKEN pl-vtol:SENT");
+  await page.waitForTimeout(2200);
+  assert.equal((await shows(page, "op-guns"))[1], "");
+  assert.equal(await deck(page, "alert"), "");
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("with nothing to show, the plates ask for no frames", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await framesIn(page, 1500), 0, "idle");
+  await tapAt(page, pad("op-guns"));
+  assert.ok(await framesIn(page, 500) > 0, "a press wakes them");
+  await page.waitForTimeout(1500);
+  assert.equal(await framesIn(page, 1500), 0, "and they rest again");
+  await page.context().close();
+});
+
+test("a tap on the spine brings that plate forward, the choice is kept, and the spine pages", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  const before = await page.evaluate(() => [...document.querySelectorAll('.st-plate[data-depth="0"] [data-btn]')].map((el) => el.dataset.btn));
+  await tapAt(page, tab("Shields"));
+  await page.waitForTimeout(600);
+  const now = await page.evaluate(() => [...document.querySelectorAll('.st-plate[data-depth="0"] [data-btn]')].map((el) => el.dataset.btn));
+  assert.notDeepEqual(now, before);
+  assert.equal(await page.locator(tab("Shields")).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(tab("Pilot")).getAttribute("aria-pressed"), "false");
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("strata"))).panel, "shields");
+  // the HUD has sixteen panels: seven to a page of the spine, and MORE
+  assert.equal(await page.locator(tab("Comms")).count(), 0);
+  await tapAt(page, tab("MORE")); await page.waitForTimeout(300);
+  await tapAt(page, tab("MORE")); await page.waitForTimeout(300);
+  assert.equal(await page.locator(tab("Comms")).count(), 1);
+  // it comes back to the same plate
+  await page.reload();
+  await drawn(page);
+  assert.equal(await page.locator(tab("Shields")).getAttribute("aria-pressed"), "true");
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("the levels step by presses, the lever pulls the gear once, and the slide is guarded", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  await tapAt(page, tab("Power/Landing"));
+  await page.waitForTimeout(600);
+  // the Weapons bead, dragged up: one press a step, kept where Classic keeps it
+  const beam = await center(page, '.st-plate[data-depth="0"] [aria-label="Weapons"]');
+  await dragTo(page, beam, { x: beam.x, y: beam.box.y + 22 }, 900);
+  const level = JSON.parse(await page.evaluate(() => localStorage.getItem("deck-grid-large"))).levels["pw-wep-level"];
+  assert.ok(level >= 2 && level <= 5, `the level went up by presses (${level})`);
+  assert.match(await deck(page, "record"), /^pw-wep-up:SENT/);
+  // the grip, dragged down
+  const lever = await center(page, '.st-plate[data-depth="0"] [aria-label="LANDING GEAR"]');
+  await dragTo(page, { x: lever.x, y: lever.box.y + 70 }, { x: lever.x, y: lever.box.y + lever.box.height - 50 });
+  await page.waitForTimeout(300);
+  assert.match(await deck(page, "record"), /^pl-gear:SENT/);
+  const sent = (await deck(page, "record")).split(" ").filter((r) => r.startsWith("pl-gear")).length;
+  await page.waitForTimeout(3000);
+  assert.equal((await deck(page, "record")).split(" ").filter((r) => r.startsWith("pl-gear")).length, sent, "one pull, one press");
+  // the slide: behind its guard it sends nothing; with the guard tapped away it does
+  for (let i = 0; i < 3 && !(await page.locator(tab("QT/Systems")).count()); i++) { await tapAt(page, tab("MORE")); await page.waitForTimeout(300); }
+  await tapAt(page, tab("QT/Systems"));
+  await page.waitForTimeout(600);
+  const slide = await center(page, '.st-plate[data-depth="0"] [aria-label="Slide to eject"]');
+  const ends = [{ x: slide.box.x + 24, y: slide.y }, { x: slide.box.x + slide.box.width - 24, y: slide.y }];
+  await dragTo(page, ends[0], ends[1]);
+  await page.waitForTimeout(200);
+  assert.doesNotMatch(await deck(page, "record"), /qt-eject/);
+  await page.mouse.click(ends[0].x - 10, slide.y);
+  await page.waitForTimeout(200);
+  await dragTo(page, ends[0], ends[1]);
+  await page.waitForTimeout(200);
+  assert.match(await deck(page, "record"), /^qt-eject:SENT/);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("a low reading from the game is on the alert line, most pressing first", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  assert.equal(await deck(page, "alert"), "");
+  await page.evaluate(() => window.DeckTele.feed({ v: { link: "live", speed: 212, alt: 1840, g: 1.4, h2: 14, hull: 52, shield: 88 } }));
+  await page.waitForTimeout(400);
+  assert.equal(await deck(page, "alert"), "hull h2");
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("a device that can't load the plates gets Classic", { skip }, async () => {
+  const page = await tablet({ without: ["strata/makers.js"] });
+  await page.waitForSelector("#canvas .hud-btn", { timeout: 30000 });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.ui), "classic");
+  assert.equal(await page.locator(".st-deck").count(), 0);
+  await page.context().close();
+});
+
+test("switching to Classic takes the plates away, and back draws them again", { skip }, async () => {
+  const page = await tablet({ query: "?demo", kept: { interface: "strata" } });
+  await drawn(page);
+  const pick = (id) => page.evaluate((id) => {
+    const select = document.getElementById("uiPick");
+    if (![...select.options].some((o) => o.value === id)) select.add(new Option(id, id));
+    select.value = id; select.dispatchEvent(new Event("change"));
+  }, id);
+  await pick("classic");
+  await page.waitForSelector("#canvas .hud-btn");
+  assert.equal(await page.locator(".st-deck").count(), 0);
+  assert.equal(await page.evaluate(() => document.getElementById("canvas").dataset.ready), undefined);
+  await pick("strata");
+  await drawn(page);
+  assert.equal(await page.locator(".st-deck").count(), 1);
+  assert.equal(await page.locator("#canvas .hud-btn").count(), 0);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("a phone keeps Classic for now, and Strata is not on the Interface list yet", { skip }, async () => {
+  const phone = await tablet({ query: "?demo&ui=strata&device=phone" });
+  await phone.waitForSelector("#canvas .hud-btn", { timeout: 30000 });
+  assert.equal(await phone.evaluate(() => document.documentElement.dataset.ui), "classic");
+  assert.equal(await phone.locator(".st-deck").count(), 0);
+  assert.deepEqual(phone.problems, []);
+  await phone.context().close();
+  const page = await tablet({ query: "?demo" });
+  await page.waitForSelector("#canvas .hud-btn", { timeout: 30000 });
+  assert.ok(!(await page.evaluate(() => [...document.getElementById("uiPick").options].map((o) => o.value))).includes("strata"));
+  await page.context().close();
+});
