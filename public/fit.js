@@ -90,14 +90,15 @@
   // How far the text reaches past the button, or past a box inside it that cuts it off.
   // A line counts as tall as its type, not as its line box, which is taller than the letters.
   // A round button is narrower than its box: there the ends of each line count too, against
-  // the inside of its border.
+  // the inside of its border. So does one text of the button lying on another.
   function over(job) {
     const b = job.btn.getBoundingClientRect();
     if (b.width < 2 || b.height < 2) return 0; // not on screen
     const inside = insideOf(job.btn, b);
     const range = document.createRange();
+    const lines = []; // every line of every text, to see one lying on another
     let worst = 0;
-    for (const { node, el } of job.texts) {
+    for (const [of, { node, el }] of job.texts.entries()) {
       const size = parseFloat(getComputedStyle(el).fontSize) || 12;
       range.selectNodeContents(node);
       const boxes = [b];
@@ -112,6 +113,16 @@
         if (inside) {
           for (const x of [r.left, r.right]) for (const y of [mid - size * CAPS / 2, mid + size * CAPS / 2]) worst = Math.max(worst, pastCorner(inside, x, y));
         }
+        lines.push({ of, left: r.left, right: r.right, top: mid - size / 2, bottom: mid + size / 2 });
+      }
+    }
+    // A text that lies on another one of the same button (a state word or a hold hint on
+    // the label's last line) is too long as well: by the smaller side of what they share.
+    for (const a of lines) {
+      for (const c of lines) {
+        if (c.of <= a.of) continue;
+        const across = Math.min(a.right, c.right) - Math.max(a.left, c.left), down = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+        if (across > 0 && down > 0) worst = Math.max(worst, Math.min(across, down));
       }
     }
     return worst;

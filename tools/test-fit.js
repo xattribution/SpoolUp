@@ -178,3 +178,52 @@ test("a round button: the ends of each line stay inside the circle, not just ins
     await phone.context().close();
   }
 });
+
+// How far one text of a button lies on another text of the same button, at the worst, over
+// every button on the screen: the smaller side of what their boxes share, in px.
+const onOtherText = (page) => page.evaluate(() => {
+  let worst = 0;
+  for (const btn of document.querySelectorAll("#canvas .hud-btn")) {
+    const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+    const boxes = [];
+    let of = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.nodeValue.trim() || node.parentElement.closest(".hud-btn") !== btn) continue;
+      const style = getComputedStyle(node.parentElement);
+      if (style.visibility === "hidden" || !node.parentElement.offsetWidth) continue;
+      const type = parseFloat(style.fontSize), range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        if (r.width && r.height) boxes.push({ of, left: r.left, right: r.right, top: (r.top + r.bottom) / 2 - type / 2, bottom: (r.top + r.bottom) / 2 + type / 2 });
+      }
+      of++;
+    }
+    for (const a of boxes) for (const c of boxes) {
+      if (c.of <= a.of) continue;
+      const across = Math.min(a.right, c.right) - Math.max(a.left, c.left), down = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+      if (across > 0 && down > 0) worst = Math.max(worst, Math.min(across, down));
+    }
+  }
+  return worst;
+});
+
+test("a state word under the label: the label's last line stays off it", { skip }, async () => {
+  const page = await deck();
+  // 17 letters at 12 px are 122 px, in a button 120 wide and 30 high. On two lines they fit
+  // the box and the second line lies on the 8 px word along the bottom; a little smaller
+  // they fit on one line above it.
+  const bare = await madeUp(page, { width: 120, height: 30, size: 12, text: "ABCDEFGH IJKLMNOP" });
+  assert.deepEqual([bare.fit, bare.type, bare.lines], ["wrap", 12, 2]);
+  const worded = await madeUp(page, { width: 120, height: 30, size: 12, text: "ABCDEFGH IJKLMNOP", state: "OFF" });
+  assert.ok(worded.onText <= 0.5, `the label lies ${worded.onText} px on the word`);
+  assert.ok(worded.out <= 0.5 && worded.type >= 8 && worded.type < 12);
+  await page.context().close();
+
+  // On the deck: the first screens that had a label on its state word or hold hint.
+  for (const [lang, layout, width, height] of [["es", "", 390, 844], ["fr", "layouts/prospector.json", 852, 393], ["de", "layouts/prospector.json", 852, 393], ["es", "layouts/hud-classic-phone.json", 852, 393]]) {
+    const phone = await deck({ lang, layout, width, height });
+    const by = await onOtherText(phone);
+    assert.ok(by <= 0.5, `${lang} ${layout || "default"} ${width}x${height}: one text lies ${by} px on another`);
+    await phone.context().close();
+  }
+});
