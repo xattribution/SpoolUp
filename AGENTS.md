@@ -109,7 +109,9 @@ Only the game connection has tests: `node --test tools/test-*.js`, Node alone (2
 the two that connect as a tablet), about a minute and a half. Run them when you touch
 one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
 (`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
-shows a double press or a stuck key. For everything else, check by hand before
+shows a double press or a stuck key. GitHub runs them, and the three checks
+below, on every pull request and on pushes to `main`
+(`.github/workflows/test.yml`). For everything else, check by hand before
 you call a change done:
 
 1. `node --check` every JavaScript file you changed.
