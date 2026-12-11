@@ -48,10 +48,11 @@
 
   const origin = {
     id: 'origin', name: 'Origin', plate: 'ORIGIN JUMPWORKS · MANUFACTURE No. 0312',
+    busPer: 4,                              // words around the top of a ring: four to a bus
     // lamps: jewels over warm sources. They bloom and settle.
     lamp: { rise: 130, fall: 280 },
     needle: { k: 210, c: 17 },             // a sprung movement: a hair of overshoot
-    fonts: { legend: '"Marcellus"', num: '"Cormorant Garamond"', small: '"Jost"', legendW: 400, numW: 700, track: '.045em', legendScale: 0.97, numScale: 1.12 },
+    fonts: { legend: '"Cinzel"', num: '"Cormorant Garamond"', small: '"Jost"', legendW: 600, numW: 700, track: '.04em', legendScale: 0.86, numScale: 1.12 },
     light: { dir: nrm([-0.14, -0.6, 0.79]), key: 0.88, keyColor: [1.0, 0.975, 0.93], amb: 0.3, ambColor: [0.88, 0.94, 1.0], aoK: 0.26, aoK2: 0.07, shadowSlope: 0.7, relief: 1, fall: 0.22 },
     floor: 0.04,
     lit: { white: '#fff1d6', green: '#55d6a0', amber: '#ffb347', red: '#ff5a4d', blue: '#7fb9ff' },

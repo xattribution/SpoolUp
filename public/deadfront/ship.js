@@ -16,7 +16,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // The same limits Classic's sliders keep: a step is a real key press on the PC.
   const STEP_GAP_MS = 140, STEPS_PER_DRAG = 5;
-  const PER_BANK = 9, PER_BUS = 6, GEAR_MS = 2600, LOG_ROWS = 6, MEM = 'deadfront';
+  const PER_BANK = 9, GEAR_MS = 2600, LOG_ROWS = 6, MEM = 'deadfront';
   const COLORS = new Set(['green', 'amber', 'red', 'blue']);
 
   // Lamp groups that get a window on the eyebrow when the layout has them, in this order.
@@ -95,6 +95,13 @@
     return { panels: list, mech, chrome, voice, switches, groups, taken, btnById, grid: Boolean(layout.grid) };
   }
 
+  // Which maker's panel to build: the deck's theme where the panel has that maker, else
+  // Drake's (?maker=<id> tries one).
+  function makerNow() {
+    const want = new URLSearchParams(location.search).get('maker') || document.documentElement.dataset.theme;
+    return typeof want === 'string' && DFX.MAKERS[want] && DFX.MAKERS[want].id === want ? want : 'drake';
+  }
+
   // ---------- one panel on the stage ----------
   function mount(layout, D, host, onFail) {
     const stage = host.parentElement, html = document.documentElement;
@@ -115,6 +122,9 @@
     const saveShared = () => { if (!SHARED) { save(); return; } const now = readJson(SHARED); now.levels = levels; now.groups = switchVals; D.store.set(SHARED, JSON.stringify(now)); };
     const dim0 = Number.isInteger(mem.dim) ? clamp(mem.dim, 0, 8) : 8;
 
+    const query = new URLSearchParams(location.search);
+    const maker = makerNow();
+    const PER_BUS = DFX.MAKERS[maker].busPer || 6;
     const busPages = Math.max(1, Math.ceil(M.panels.length / PER_BUS));
     const ann = LAMPS.filter(([g]) => M.groups.has(g)).slice(0, 5).map(([g, text, color]) => ({ id: 'g:' + g, group: g, text: up(tr(text)), color }))
       .concat(READS.map(([k, text, color, low]) => ({ id: 'r:' + k, read: k, text: up(tr(text)), color, low })));
@@ -133,9 +143,8 @@
     place();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null; if (ro) ro.observe(stage);
     const calmQ = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const query = new URLSearchParams(location.search);
     const scale = clamp(Math.round((window.devicePixelRatio || 1) * fit() * 2) / 2, 1, 2);
-    const deck = new DFX.DECK.Deck(root, { maker: 'drake', scale, nogl: query.has('nogl'), hc: html.hasAttribute('data-contrast'), calm: calmQ.matches, words: W, spec, swiping: D.swiping });
+    const deck = new DFX.DECK.Deck(root, { maker, scale, nogl: query.has('nogl'), hc: html.hasAttribute('data-contrast'), calm: calmQ.matches, words: W, spec, swiping: D.swiping });
 
     let dead = false, wired = false, raf = 0, last = 0, tail = 0, errors = 0;
     const undo = [];                 // what dispose takes back
@@ -167,7 +176,7 @@
     const how = g => { const s = G[g]; if (!s || !s.lit) return 'off'; if (s.src === 'unknown') return 'unknown'; if (!s.on) return 'off'; return s.src === 'game' ? 'on' : 'assumed'; };
 
     let P = null, paintGroup = () => {};
-    const handle = { dispose, pageAt: () => {}, showPanels: () => false, showPanel: () => false, panelList: () => M.panels.map(p => ({ id: p.id, title: p.title })),
+    const handle = { maker, dispose, pageAt: () => {}, showPanels: () => false, showPanel: () => false, panelList: () => M.panels.map(p => ({ id: p.id, title: p.title })),
       primaryPanel: () => (M.panels[0] ? M.panels[0].id : ''), editPlates: () => false, pressed: () => {}, sizeClass: () => 'large', wake };
 
     function dispose() {
@@ -299,8 +308,11 @@
       // ---- keys that are always the same: the bezel keys carry the layout's top bar
       const fixed = [];
       const bezel = P.inst.keysL.concat(P.inst.keysR);
-      M.chrome.slice(0, M.voice ? bezel.length - 1 : bezel.length).forEach((btn, i) => { const key = bezel[i]; key.set({ label: label(btn) }); bindBtn(key.hit(), btn, () => key.refuse()); fixed.push({ key, btn }); });
-      if (M.voice) { const key = bezel[bezel.length - 1]; key.set({ label: W.voice }); const h = key.hit(); h.setAttribute('role', 'button'); h.setAttribute('aria-label', tr('Voice commands')); PARTS.tap(deck, h, () => D.openVoiceHelp()); }
+      // one legend size along the bezel, as in the key bank
+      const onBezel = M.chrome.slice(0, M.voice ? bezel.length - 1 : bezel.length);
+      const bezelCaps = deck.tiers(onBezel.map(label).concat(M.voice ? [W.voice] : []), bezel[0].fs, bezel[0].availW, bezel[0].availH, 3);
+      onBezel.forEach((btn, i) => { const key = bezel[i]; key.set({ label: label(btn), size: bezelCaps[i] }); bindBtn(key.hit(), btn, () => key.refuse()); fixed.push({ key, btn }); });
+      if (M.voice) { const key = bezel[bezel.length - 1]; key.set({ label: W.voice, size: bezelCaps[onBezel.length] }); const h = key.hit(); h.setAttribute('role', 'button'); h.setAttribute('aria-label', tr('Voice commands')); PARTS.tap(deck, h, () => D.openVoiceHelp()); }
       const paintFixed = () => { for (const f of fixed) f.key.state.apply(f.key, keyState(f.btn)); };
       const plain = (key, name, fn) => { const h = key.hit(); h.setAttribute('role', 'button'); h.setAttribute('aria-label', tr(name)); PARTS.tap(deck, h, fn); };
       plain(P.eyebrow.set, 'Deck settings', () => D.openPicker());
@@ -433,6 +445,6 @@
     return handle;
   }
 
-  DFX.mount = mount;
+  DFX.mount = mount; DFX.makerNow = makerNow;
   DFX.readLayout = readLayout;
 })();

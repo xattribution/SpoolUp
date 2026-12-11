@@ -9,6 +9,11 @@
 @font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
 @font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cinzel"; font-weight: 600; src: url(fonts/cinzel-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; src: url(fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 700; src: url(fonts/cormorant-garamond-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 500; src: url(fonts/jost-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 600; src: url(fonts/jost-latin-600-normal.woff2) format("woff2"); }
 
 /* around the panel, where the screen is another shape: the dark of an unlit cockpit */
 html[data-ui="deadfront"] #stage { background: #050506; }
@@ -91,3 +96,7 @@ html[data-ui="deadfront"] #canvas::after { content: none; }
 
 .df-deck .glow.df-gear-on { --c: var(--l-green); background: radial-gradient(circle at 50% 50%, var(--l-green) 0%, color-mix(in srgb, var(--l-green) 55%, #000) 75%); }
 .df-deck.hc .df-index, .df-deck.hc .df-swlamp { box-shadow: none; }
+/* Origin's crown: a blued hand on the cap, and the bus written on the cap in ink */
+.df-deck .df-crown-tip { background: var(--f-hand); clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: brightness(var(--keyb, 1)); }
+.df-deck .df-cap .o { color: var(--f-dim); }
+.df-deck .df-cap .n { color: var(--f-ink); text-shadow: none; }

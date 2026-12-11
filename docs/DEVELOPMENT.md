@@ -509,8 +509,18 @@ Deadfront (`public/deadfront/`) is the second interface: one panel of metal,
 keys, levers and instruments that is dark until something has something to
 say. It is registered hidden while it is being finished, so
 `http://<pc>:<port>/?ui=deadfront` (or `?demo&ui=deadfront` on the "Try it"
-page) shows it. It is drawn for a tablet held sideways, with one maker (Drake)
-so far; a phone that asks for it gets Classic.
+page) shows it. It is drawn for a tablet held sideways; a phone that asks for
+it gets Classic.
+
+The panel is built by a maker, and the maker follows the deck's theme: the
+Origin theme gets Origin's panel (ivory and gold, round instruments, a crown
+with the panels' names around it for the panel bus), and a theme with no maker
+of its own yet gets Drake's (steel, hazard stripes, a row of breakers).
+Changing the theme rebuilds the panel in place. `?maker=<id>` shows one
+maker's panel under any theme. A maker is an entry in `makers.js` (materials,
+colors, fonts, how many panels its bus shows at once) plus whatever the parts
+draw differently for it; the layout mapping, the truth model and every press
+are the same for all of them.
 
 | file | what it does |
 |---|---|
@@ -522,8 +532,9 @@ so far; a phone that asks for it gets Classic.
 | `relief.js`, `makers.js` | the height field the metal is lit from, and each maker's materials, colors and fonts |
 | `deadfront.css`, `fonts/` | the moving parts' styles and the lettering (fonts under the SIL Open Font License, `fonts/OFL.txt`) |
 
-Any layout with panels works. Its panels become the breakers of the panel bus
-(six to a bus page), the buttons of the panel that is up fill the key bank
+Any layout with panels works. Its panels become the positions of the panel bus
+(six breakers to a bus page on Drake's panel, four names around Origin's
+crown), the buttons of the panel that is up fill the key bank
 (nine to a page), and the first lever, the first three levels with their power
 switches, the first fader and the first slide-to-confirm in the layout go to
 the panel's own gear lever, power levers, fader and guarded handle; those

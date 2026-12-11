@@ -170,7 +170,7 @@ async function tablet({ query = "?demo&ui=deadfront", kept = {}, without = [] } 
 const drawn = async (page) => {
   await page.waitForSelector("#canvas[data-ready]", { timeout: 30000 });
   // past the opening screen, the way a tap takes it away
-  await page.click("#intro").catch(() => {});
+  if (await page.locator("#intro").count()) await page.click("#intro", { timeout: 3000 }).catch(() => {});
   await page.waitForFunction(() => { const intro = document.getElementById("intro"); return !intro || intro.hidden || getComputedStyle(intro).display === "none"; }, null, { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => { const intro = document.getElementById("intro"); if (intro) intro.remove(); });
   await page.waitForTimeout(600);
@@ -229,6 +229,32 @@ test("another panel's keys come up when its breaker is thrown, and the choice is
   const now = await page.evaluate(() => [...document.querySelectorAll("[data-btn]")].map((el) => el.dataset.btn));
   assert.notDeepEqual(now, before);
   assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("deadfront"))).panel, "combat-dash");
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("the panel is built by the theme's maker, and a change of theme rebuilds it", { skip }, async () => {
+  const page = await tablet({ kept: { theme: "origin" } });
+  await drawn(page);
+  const maker = () => page.evaluate(() => document.querySelector(".df-deck").dataset.maker);
+  assert.equal(await maker(), "origin");
+  // Origin's panel bus is a crown with the panels' names around it; a tap on a name selects it
+  const word = page.locator('.df-deck [role="button"][aria-label="COMBAT"]');
+  assert.equal(await word.count(), 1);
+  assert.equal(await word.getAttribute("aria-pressed"), "false");
+  const box = await word.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  assert.equal(await word.getAttribute("aria-pressed"), "true");
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("deadfront"))).panel, "combat-dash");
+  // a theme with no maker of its own yet gets Drake's panel, in place, with the same panel up
+  await page.evaluate(() => document.querySelector('.card[data-theme="drake"]').click());
+  await page.waitForFunction(() => { const deck = document.querySelector(".df-deck"); return deck && deck.dataset.maker === "drake" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
+  assert.equal(await page.locator(".df-deck").count(), 1);
+  assert.equal(await page.locator('.df-deck [aria-label="COMBAT"]').count(), 1);
+  await page.evaluate(() => document.querySelector('.card[data-theme="aegis"]').click());
+  await page.waitForTimeout(800);
+  assert.equal(await maker(), "drake");
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });

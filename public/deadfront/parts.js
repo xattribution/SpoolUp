@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const DFX = window.Deadfront, R = DFX.RF, { rrect, circle, cutrect, ngon, line, minus, grow, clamp, hash } = R;
-  const { M } = DFX.MAKERS, { E, box, layout } = DFX.DECK;
+  const { M } = DFX.MAKERS, { E, S, box, layout } = DFX.DECK;
   const outline = (sh, w) => ({ x0: sh.x0 - w, y0: sh.y0 - w, x1: sh.x1 + w, y1: sh.y1 + w, d: (x, y) => Math.abs(sh.d(x, y)) - w / 2 });
 
   // One finger at a time on a dragged control; a finger that is part of a swipe moves nothing.
@@ -73,11 +73,11 @@
       F.add(outline(sh, 1.7), { h: 1.0, bevel: 0.85, profile: 'round', mat: M.INLAY });
       if (o.title) {
         const size = 11.5 * u, cx = r.x + r.w / 2, ty = r.y + 3;
-        F.paint.save(); F.paint.font = '400 ' + size + 'px "Marcellus"'; try { F.paint.letterSpacing = (size * 0.24).toFixed(1) + 'px'; } catch (e) { /* no letter spacing on this canvas */ }
+        F.paint.save(); F.paint.font = '600 ' + size + 'px "Cinzel"'; try { F.paint.letterSpacing = (size * 0.24).toFixed(1) + 'px'; } catch (e) { /* no letter spacing on this canvas */ }
         const tw = F.paint.measureText(o.title).width + 16; F.paint.restore();
         // break the wire for the title
         F.add(rrect(cx - tw / 2, ty - 3, tw, 6, 0), { h: 0, set: -0.2, mat: M.PLATE });
-        const g = F.paint; g.save(); g.font = '400 ' + size + 'px "Marcellus"'; try { g.letterSpacing = (size * 0.24).toFixed(1) + 'px'; } catch (e) { /* no letter spacing on this canvas */ } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#7d5f25'; g.fillText(o.title, cx + size * 0.12, ty + 1); g.restore();
+        const g = F.paint; g.save(); g.font = '600 ' + size + 'px "Cinzel"'; try { g.letterSpacing = (size * 0.24).toFixed(1) + 'px'; } catch (e) { /* no letter spacing on this canvas */ } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#7d5f25'; g.fillText(o.title, cx + size * 0.12, ty + 1); g.restore();
       }
     }
   }
@@ -290,7 +290,7 @@
     const dm = eb.dim, ty = dm.y + dm.h * 0.66, x0 = dm.x + 14, len = dm.w - 28;
     if (drake) { F.add(rrect(x0 - 8, ty - 5, len + 16, 10, 3), { h: -6, bevel: 1.5, mat: M.SLOT }); stencil(d, F.paint, W.pnl, dm.x + dm.w / 2, dm.y + 18, 12, 'center'); }
     else { const sh = rrect(x0 - 7, ty - 3.5, len + 14, 7, 3.5); F.add(grow(sh, 2), { h: 1.2, bevel: 1.1, profile: 'round', mat: M.BEZEL }); F.add(sh, { h: -4, bevel: 1, mat: M.SLOT });
-      const g = F.paint; g.save(); g.font = '400 9.5px "Marcellus"'; try { g.letterSpacing = '2px'; } catch (e) { /* no letter spacing on this canvas */ } g.textAlign = 'center'; g.fillStyle = '#7d5f25'; g.fillText(W.pnl, dm.x + dm.w / 2 + 1, dm.y + 19); g.restore(); }
+      const g = F.paint; g.save(); g.font = '600 9.5px "Cinzel"'; try { g.letterSpacing = '2px'; } catch (e) { /* no letter spacing on this canvas */ } g.textAlign = 'center'; g.fillStyle = '#7d5f25'; g.fillText(W.pnl, dm.x + dm.w / 2 + 1, dm.y + 19); g.restore(); }
     const knob = d.sprite('dimknob', 20, 30, 6, (F2, x, y, kw, kh) => {
       if (drake) F2.add(rrect(x, y, kw, kh, 3), { h: 9, bevel: 4, profile: 'round', mat: M.CAP2, solid: 1, mod: (px) => 0.7 * Math.cos((px - x) * 1.6) });
       else F2.add(rrect(x, y, kw, kh, 10), { h: 9, bevel: 7, profile: 'round', mat: M.KNOB, solid: 1 });
@@ -483,9 +483,107 @@
   // A row of breakers, one per panel of the layout. One is up: that panel's buttons are on the
   // key bank. A layout with more panels than breakers gets a selector under the row that
   // puts the next row of panels on the same breakers.
+  // Origin's panel bus: a crown turned inside a smoked glass chapter ring. The panels of
+  // the bus are engraved around the ring, the one that is up is lit from behind, and the
+  // crown's cap steps to the next bus.
+  function crown(d, P) {
+    const r = d.L.mode, F = d.F, u = d.u, layer = d.layers.pedestal, W = d.words, pages = d.spec.busPages, per = d.spec.busPer;
+    const Rg1 = Math.min((r.h - 44 * u) / 2, r.w / 2 - 24), Rg0 = Rg1 - 38 * u, Rk = Rg0 - 8 * u, cx = r.x + r.w / 2, cy = r.y + 26 * u + (r.h - 30 * u) / 2;
+    F.add(circle(cx, cy, Rg1 + 3), { h: 1.6, bevel: 1.5, profile: 'round', mat: M.BEZEL });
+    F.add(minus(circle(cx, cy, Rg1), circle(cx, cy, Rg0 - 2)), { h: -2.4, bevel: 1, mat: M.GLASS });
+    F.add(circle(cx, cy, Rg0), { h: 0.4, bevel: 1.6, profile: 'round', mat: M.BEZEL });
+    F.add(circle(cx, cy, Rg0 - 3), { h: -5, bevel: 2, mat: M.SLOT });
+    const kn = d.sprite('crown', Rk * 2, Rk * 2, 8, (F2, x, y, w) => {
+      const c = x + w / 2, cc = y + w / 2, n = Math.round(Rk * 0.62);
+      F2.add(circle(c, cc, Rk), { h: 12, bevel: 9 * u, profile: 'round', mat: M.ACCENT, solid: 1, mod: (px, py) => { const rr = Math.hypot(px - c, py - cc); return rr > Rk * 0.74 ? 1.5 * Math.cos(Math.atan2(py - cc, px - c) * n) : 0; } });
+      F2.add(circle(c, cc, Rk * 0.7), { h: -2.5, bevel: 2, profile: 'round' });
+      F2.add(circle(c, cc, Rk * 0.66), { h: 3.5, dome: Rk * 0.66, mat: M.KNOB });
+      F2.add(outline(circle(c, cc, Rk * 0.4), 1.4), { h: 0.5, bevel: 0.7, mat: M.INLAY });
+    });
+    const el = box(E('div', 'abs', layer), cx - Rg1, cy - Rg1, Rg1 * 2, Rg1 * 2);
+    el.style.borderRadius = '50%'; el.style.cursor = 'grab'; el.style.touchAction = 'none'; el.dataset.drag = 'x';
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', W.busT);
+    d.spr(el, kn, Rg1 - Rk, Rg1 - Rk, 8);
+    const ptr = box(E('div', 'abs', el), Rg1 - 1, Rg1 - Rk, 2, Rk * 2); ptr.style.pointerEvents = 'none';
+    box(E('div', 'abs df-crown-tip', ptr), -3.5, Rk * 0.07, 9, Rk * 0.22);
+    const svg = S('svg', { viewBox: '0 0 ' + Rg1 * 2 + ' ' + Rg1 * 2, style: 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible' }, el);
+    const ring = Rg1 - Rg0, rb = (Rg0 + Rg1) / 2 - 5 * u, rm = Rg0 + ring / 2, REST = Math.PI, SPAN = 4.1;   // the words keep to the upper arc, where they read upright
+    const defs = S('defs', {}, svg), pid = 'df-ring-' + Math.random().toString(36).slice(2, 7);
+    const arc = (rr, b0, b1) => 'M' + [b0, b1].map(b => (Rg1 + rr * Math.sin(b)).toFixed(1) + ' ' + (Rg1 - rr * Math.cos(b)).toFixed(1)).join('A' + rr.toFixed(1) + ' ' + rr.toFixed(1) + ' 0 0 1 ');
+    const mg = document.createElement('canvas').getContext('2d'), f = d.mk.fonts;
+    for (let i = 0; i < per; i++) {
+      const path = S('path', { id: pid + i }, defs);
+      // the lamp behind the glass at this position: a lit sector says where the crown points
+      const sec = S('path', { fill: 'none', stroke: 'var(--l-white)', 'stroke-width': (ring - 10 * u).toFixed(1), opacity: 0 }, svg); sec.style.filter = 'blur(' + (2.5 * u).toFixed(1) + 'px)';
+      const word = fill => { const t = S('text', { fill, style: 'letter-spacing:.07em;font-family:var(--f-legend);font-weight:var(--f-legend-w)' }, svg), tp = S('textPath', { href: '#' + pid + i, startOffset: '50%', 'text-anchor': 'middle' }, t); return { t, tp }; };
+      const dim = word('var(--eng-off)'), lit = word('var(--l-white)'); lit.t.style.opacity = 0;
+      const spill = d.spill(cx, cy - rm, 34 * u, 0.45, 6);
+      // where a word is, for a reader that goes by names (the crown itself takes the touch)
+      const at = box(E('div', 'abs', el), 0, 0, ring, ring); at.setAttribute('role', 'button'); at.style.pointerEvents = 'none'; at.hidden = true;
+      P.br.push({ name: '', on: false, ang: null, path, sec, dim, lit, spill, at, word: d.lamp({}).bind(lit.t), back: d.lamp({ spill }).bind(sec, 0.22) });
+    }
+    // The words are set the way a chapter ring is engraved: each gets the arc its letters
+    // need, with the same space between words, and the crown has a detent at each.
+    const set = names => {
+      let fz = 15 * u, wd = [], gapA = 0, tot = 0; const n = names.filter(Boolean).length;
+      for (;;) {
+        mg.font = f.legendW + ' ' + fz + 'px ' + f.legend; gapA = 14 * u / rb;
+        wd = names.map(t => (t ? (mg.measureText(t).width + t.length * 0.07 * fz) / rb : 0));
+        tot = wd.reduce((a, b) => a + b, 0) + gapA * Math.max(0, n - 1);
+        if (tot <= SPAN || fz <= 9 * u) break; fz -= 0.5;
+      }
+      let a = -tot / 2;
+      P.br.forEach((B, i) => {
+        const t = names[i] || ''; B.name = t;
+        B.at.hidden = !t; if (t) B.at.setAttribute('aria-label', t);
+        if (!t) { B.ang = null; B.dim.tp.textContent = B.lit.tp.textContent = ''; B.sec.setAttribute('d', ''); return; }
+        const c = a + wd[i] / 2, h = wd[i] / 2 + gapA * 0.45; a += wd[i] + gapA; B.ang = c;
+        B.path.setAttribute('d', arc(rb, c - h, c + h)); B.sec.setAttribute('d', arc(rm, c - h, c + h));
+        for (const q of [B.dim, B.lit]) { q.t.setAttribute('font-size', fz.toFixed(1)); q.tp.textContent = t; }
+        B.spill.x = (cx + Math.sin(c) * rm) * d.s; B.spill.y = (cy - Math.cos(c) * rm) * d.s;
+        B.at.style.left = (Rg1 + Math.sin(c) * rm - ring / 2).toFixed(1) + 'px'; B.at.style.top = (Rg1 - Math.cos(c) * rm - ring / 2).toFixed(1) + 'px';
+      });
+    };
+    const light = () => { for (const B of P.br) { B.word.set(!B.name ? 0 : B.on ? d.back : 0.42 * d.back); B.back.set(B.name && B.on ? 1 : 0); B.at.setAttribute('aria-pressed', B.on ? 'true' : 'false'); } };
+    P.show = (names, up) => {
+      const change = P.br.some((B, i) => B.name !== (names[i] || ''));
+      const put = () => { if (change || !P.shown) set(names); P.shown = 1; P.br.forEach((B, i) => { B.on = i === up; }); P.at = up; light(); d.wake(); };
+      if (!change || !P.shown) { put(); return; }
+      for (const B of P.br) { B.word.set(0); B.back.set(0); }
+      d.clock(140, put);
+    };
+    P.light = light; P.at = -1;
+    if (pages > 1) {
+      // in the crown's cap: which bus the ring stands for. Press the cap for the next one.
+      P.busLg = d.legend(el, Rg1 - 34 * u, Rg1 - 15 * u, 68 * u, 14 * u, W.bus, { size: 12 * u, cls: 'sm df-cap', fit: 60 * u });
+      P.pageLg = d.legend(el, Rg1 - 34 * u, Rg1 - 1 * u, 68 * u, 20 * u, '', { size: 17 * u * f.numScale, cls: 'num df-cap' });
+      P.busLg.lamp.set(0); P.pageLg.lamp.set(1);
+      P.page = { v: 0, set(v) { this.v = v; } };
+    }
+    const near = a => { let b = -1; P.br.forEach((B, i) => { if (B.ang !== null && (b < 0 || Math.abs(B.ang - a) < Math.abs(P.br[b].ang - a))) b = i; }); return b; };
+    const angAt = e => { const q = local(el, e); return Math.atan2(q.x - Rg1, -(q.y - Rg1)); };
+    const go = i => { if (i >= 0 && i !== P.at) d.act({ type: 'panel', slot: i }); };
+    let mode = '', moved = false, a0 = 0, from = 0;
+    drag(d, el, {
+      down: e => { const q = local(el, e), rr = Math.hypot(q.x - Rg1, q.y - Rg1); moved = false; a0 = angAt(e); from = P.at >= 0 && P.br[P.at].ang !== null ? P.br[P.at].ang : REST; mode = rr < Rk * 0.5 ? 'cap' : rr > Rg0 ? 'ring' : 'turn'; },
+      move: e => { if (mode !== 'turn') return; let da = angAt(e) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.06) moved = true; if (moved) go(near(from + da)); },
+      up: e => { if (e.type !== 'pointerup' || moved) return; if (mode === 'cap') { if (P.page) d.act({ type: 'bus', page: (P.page.v + 1) % pages }); } else go(near(angAt(e))); },
+    });
+    let ang = REST, init = false;
+    d.tickers.push(dt => {
+      const B = P.at >= 0 ? P.br[P.at] : null, t = B && B.ang !== null ? B.ang : REST;
+      if (ang === t && init) return false; init = true;
+      ang = d.calm ? t : ang + (t - ang) * (1 - Math.exp(-dt / 45)); if (Math.abs(t - ang) < 0.002) ang = t;
+      ptr.style.transform = 'rotate(' + ang.toFixed(4) + 'rad)';
+      return ang !== t;
+    });
+    return P;
+  }
+
   function bus(d) {
     const r = d.L.mode, lr = d.L.limiter, F = d.F, u = d.u, layer = d.layers.pedestal, P = { br: [] }, W = d.words, pages = d.spec.busPages;
     plate(d, { x: r.x, y: r.y, w: r.w, h: lr.y + lr.h - r.y }, { title: W.busT });
+    if (d.mk.id === 'origin') return crown(d, P);
     const per = d.spec.busPer, pitch = (r.w - 20) / per, top = r.y + 26 * u, lh = 38 * u, foot = pages > 1 ? 60 * u : 14 * u, rh = r.h - 26 * u - foot;
     const bw = Math.min(40 * u, pitch - 10), slotH = rh - lh - 8 * u, kn = d.sprite('brk', bw - 6, slotH * 0.5, 6, (F2, x, y, w, h) => {
       F2.add(rrect(x, y, w, h, 3), { h: 13, bevel: 6, profile: 'round', mat: M.CAP, solid: 1, mod: (px, py) => 0.9 * Math.max(0, Math.cos((py - y) * 0.9 / u)) });

@@ -32,7 +32,7 @@
       return classic.render(layout, D);
     }
     const host = document.getElementById('canvas');
-    let impl = null, gone = false;
+    let impl = null, gone = false, fell = false;
     const call = (name, none) => (...a) => (impl && impl[name] ? impl[name](...a) : none);
     // A device that can't draw the panel gets Classic, and is told so.
     const fail = (err) => {
@@ -40,14 +40,22 @@
       if (impl) { impl.dispose(); impl = null; }
       host.querySelectorAll('.df-deck').forEach((el) => el.remove()); host.style.width = host.style.height = host.style.transform = '';
       D.toast('Deadfront could not be drawn on this device', 3200);
-      if (classic && classic.id === 'classic') { document.documentElement.dataset.ui = 'classic'; impl = classic.render(layout, D); }
+      if (classic && classic.id === 'classic') { document.documentElement.dataset.ui = 'classic'; impl = classic.render(layout, D); fell = true; }
     };
+    const mount = () => { impl = window.Deadfront.mount(layout, D, host, fail); };
     const handle = current = {
       dispose() { gone = true; if (impl) impl.dispose(); impl = null; if (current === handle) current = null; },
+      // The deck asks for a redraw when a setting changes. Only the theme changes this
+      // panel: another maker's panel is built in its place.
+      render() {
+        if (gone || !impl) return;
+        if (fell) { impl.render(); return; }
+        if (impl.maker !== window.Deadfront.makerNow()) { impl.dispose(); mount(); }
+      },
       pageAt: call('pageAt'), showPanels: call('showPanels', false), showPanel: call('showPanel', false), panelList: call('panelList', []),
       primaryPanel: call('primaryPanel', ''), pressed: call('pressed'), editPlates: call('editPlates', false), sizeClass: call('sizeClass', 'large'),
     };
-    load().then(() => { if (!gone) impl = window.Deadfront.mount(layout, D, host, fail); }).catch(fail);
+    load().then(() => { if (!gone) mount(); }).catch(fail);
     return handle;
   }
   window.DeckInterfaces.register({ id: 'deadfront', name: 'Deadfront', hidden: true, render });

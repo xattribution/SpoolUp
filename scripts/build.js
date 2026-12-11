@@ -236,7 +236,7 @@ async function buildApp() {
     fs.readFileSync(nodeLicense, "utf8"),
     "",
     "== Fonts of the Deadfront interface, in TabletDeckServer.exe: Barlow Condensed,",
-    "== Big Shoulders Display and Big Shoulders Stencil Display",
+    "== Big Shoulders Display, Big Shoulders Stencil Display, Cinzel, Cormorant Garamond and Jost",
     "",
     fs.readFileSync(path.join(ROOT, "public", "deadfront", "fonts", "OFL.txt"), "utf8"),
   ].join("\n").replace(/\r?\n/g, "\r\n"));

@@ -77,7 +77,7 @@
       // Letters are painted into the metal, so the faces have to be there before the bake.
       // A face that will not load is no reason to show nothing: the bake goes ahead without it.
       const faces = ['700 20px "Big Shoulders Stencil"', '800 20px "Big Shoulders"', '600 20px "Big Shoulders"', '600 20px "Barlow Condensed"'];
-      if (mk.id === 'origin') faces.push('400 20px "Marcellus"', '700 20px "Cormorant Garamond"', '600 20px "Jost"', '500 20px "Jost"');
+      if (mk.id === 'origin') faces.push('600 20px "Cinzel"', '700 20px "Cormorant Garamond"', '600 20px "Jost"', '500 20px "Jost"');
       await Promise.all(faces.map(x => document.fonts.load(x).catch(() => null)));
       if (this.dead) return this;
       root.dataset.maker = mk.id; root.classList.toggle('hc', this.hc);
@@ -157,13 +157,13 @@
       for (let n = 2; n <= Math.min(max || 3, words.length); n++) cut(0, n, []);
       return best;
     }
-    // the sizes for a row of legends that sit side by side: full size where a legend
-    // fits and one smaller size shared by the rest
+    // The sizes for legends that sit side by side: one size for all of them, the largest
+    // that fits them all. One very long legend doesn't drag the rest far down with it:
+    // below 0.72 of full size it alone goes smaller.
     tiers(labels, size, w, h, max) {
-      const z = labels.map(t => t ? this.wrap(t, size, w, h, max).size : size);
-      // (one very long word doesn't drag the others down with it: it alone goes smaller)
-      const small = Math.max(Math.min(size, ...z.filter(v => v < size - 0.3)), size * 0.72);
-      return z.map(v => v < size - 0.3 ? Math.min(v, small) : size);
+      const z = labels.map(t => (t ? this.wrap(t, size, w, h, max).size : size));
+      const shared = Math.max(Math.min(size, ...z), size * 0.72);
+      return z.map(v => Math.min(v, shared));
     }
     // a legend: the engraving and, over it, the same letters lit
     legend(parent, x, y, w, h, text, o) {
