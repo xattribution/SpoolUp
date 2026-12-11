@@ -105,14 +105,18 @@ hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
 
 ## Checking your work
 
-Only the game connection has tests: `node --test tools/test-*.js`, Node alone (22 for
+The game connection has tests: `node --test tools/test-*.js`, Node alone (22 for
 the two that connect as a tablet), about a minute and a half. Run them when you touch
 one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
 (`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
 shows a double press or a stuck key. GitHub runs them, and the three checks
 below, on every pull request and on pushes to `main`
-(`.github/workflows/test.yml`). For everything else, check by hand before
-you call a change done:
+(`.github/workflows/test.yml`). The deck has one test, `tools/test-fit.js`:
+it checks in a browser that labels stay inside their buttons
+(`public/fit.js`), runs when Playwright can be loaded
+(`NODE_PATH=$(npm root -g) node --test tools/test-fit.js`) and is skipped
+without it, as on GitHub. For everything else, check by hand before you call a
+change done:
 
 1. `node --check` every JavaScript file you changed.
 2. `node tools/make-profile.js --check` (the installer build runs it too), and

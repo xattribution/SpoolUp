@@ -505,9 +505,13 @@ language, add a column to both tables and an entry to `LANGUAGES` in
 `i18n.js` and `Choices` in `launcher.cs`. On the deck, `public/fit.js` keeps a
 button's text inside the button: after a button is drawn or changed it lets a
 label that is too long wrap between words, then break with a hyphen, each with
-smaller type as far as it takes (down to 68 %, never under 8 px). That is a
-net under the wording, so still check the deck (`?demo`) in the new language,
-and the window, which has no such net.
+smaller type as far as it takes (down to 68 %, never under 8 px). It fits
+them again when Larger text, Key labels, the language or the theme changes in
+Deck settings. That is a net under the wording, so still check the deck
+(`?demo`) in the new language, and the window, which has no such net.
+`tools/test-fit.js` checks it in a browser: it runs when Playwright can be
+loaded (`NODE_PATH=$(npm root -g) node --test tools/test-fit.js`) and is
+skipped without it, as on GitHub.
 
 ## The keybind profile
 

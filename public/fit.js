@@ -156,11 +156,15 @@
     }
     run();
   });
+  // Larger text, key labels, the language and the theme change every button's type and
+  // draw nothing again: each is an attribute of the page's root, set in Deck settings.
+  const settings = new MutationObserver(everything);
   function start() {
     for (const id of ["canvas", "grid"]) {
       const root = document.getElementById(id);
       if (root) watch.observe(root, { childList: true, subtree: true, characterData: true });
     }
+    settings.observe(document.documentElement, { attributes: true });
     everything();
     // Web fonts arrive after the first draw and change every width.
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(everything, () => {});
