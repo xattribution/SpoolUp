@@ -5,7 +5,8 @@
 // as it takes:
 //   1. room to wrap between words, and smaller type down to 80 %;
 //   2. words that break (hyphenated where the browser knows the language), and smaller
-//      type down to 68 %.
+//      type down to half, though not under 8 px.
+// When nothing fits, the try that reaches past the least stays.
 // Sizes go on the text's own elements, so a redraw starts from the stylesheet again.
 // Nothing here knows a button's kind: it measures what is drawn.
 (function () {
@@ -17,10 +18,15 @@
   const TRIES = [
     ["fit-wrap", 1], ["fit-wrap", 0.93], ["fit-wrap", 0.86], ["fit-wrap", 0.8],
     ["fit-break", 1], ["fit-break", 0.93], ["fit-break", 0.86], ["fit-break", 0.8], ["fit-break", 0.74], ["fit-break", 0.68],
+    // Larger text starts from 16 to 19 px, so its way down to the smallest is longer.
+    ["fit-break", 0.62], ["fit-break", 0.56], ["fit-break", 0.5],
   ];
   const SMALLEST = 8;  // px: below this nobody reads it
   const SLACK = 0.5;   // px a letter may reach past an edge
-  const known = new Map(); // text and button size -> the try that fitted, for the next redraw
+  // Text and button size -> the try that fitted, for the next redraw; -1 is the button as
+  // drawn. `stuck` holds the ones nothing fitted, whose try is the one that came closest.
+  const known = new Map();
+  const stuck = new Set();
 
   // Whether the button shows this text: hidden parts of a button (a key hint that is
   // switched off, a mark that isn't set) don't count. What hides the whole deck, as the
@@ -110,13 +116,27 @@
       const b = job.btn.getBoundingClientRect();
       job.key = `${Math.round(b.width)}x${Math.round(b.height)}|${job.btn.className}|${job.texts.map((t) => t.node.nodeValue).join("|")}`;
     }
-    // What fitted last time goes on first, so a redraw costs one look.
-    for (const job of jobs) if (known.has(job.key)) apply(job, known.get(job.key));
+    // What fitted last time goes on first, so a redraw costs one look, and none where
+    // nothing fitted.
+    for (const job of jobs) if (known.has(job.key) && known.get(job.key) >= 0) apply(job, known.get(job.key));
+    jobs = jobs.filter((job) => !stuck.has(job.key));
+    const last = []; // through every try, and still too long
     for (let step = 0; step <= TRIES.length && jobs.length; step++) {
-      const still = jobs.filter((job) => over(job) > SLACK);
-      for (const job of jobs) if (!still.includes(job) && job.at >= 0) known.set(job.key, job.at);
-      jobs = still.filter((job) => job.at < TRIES.length - 1);
+      const still = [];
+      for (const job of jobs) {
+        const by = over(job);
+        if (by <= SLACK) { if (job.at >= 0) known.set(job.key, job.at); continue; }
+        // An earlier try has larger type: a later one takes its place when it is closer.
+        if (job.best === undefined || by < job.least - SLACK) { job.least = by; job.best = job.at; }
+        (job.at < TRIES.length - 1 ? still : last).push(job);
+      }
+      jobs = still;
       for (const job of jobs) apply(job, job.at + 1);
+    }
+    for (const job of last) {
+      if (job.best < 0) undo(job.btn); else if (job.best !== job.at) apply(job, job.best);
+      known.set(job.key, job.best);
+      stuck.add(job.key);
     }
     // The sizes are settled (read once more, so none is still on its way), and a press
     // or a lit state animates as before.
@@ -145,7 +165,7 @@
     try { fit(list); } catch { /* a label left as it was drawn */ }
     busy = false;
   }
-  const everything = () => { known.clear(); for (const b of document.querySelectorAll(BUTTONS)) waiting.add(b); run(); };
+  const everything = () => { known.clear(); stuck.clear(); for (const b of document.querySelectorAll(BUTTONS)) waiting.add(b); run(); };
 
   // Observer callbacks run before the next paint, so no frame shows the long label.
   const watch = new MutationObserver((records) => {

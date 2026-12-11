@@ -81,3 +81,64 @@ test("Larger text and key labels switched in Deck settings: the buttons are fitt
     await started.context().close();
   }
 });
+
+// A made-up button put on the deck, with every size given here and one-width letters, so
+// what fits is the same on every machine. Returns how fit.js left it: the class, the
+// label's type size, how far its lines reach past the box (`out`), past the round shape
+// (`round`) and into another text of the button (`onText`).
+async function madeUp(page, { width, height, size, text, round = false, state = "" }) {
+  return page.evaluate(async ({ width, height, size, text, round, state }) => {
+    const btn = document.createElement("button");
+    btn.className = "hud-btn";
+    btn.style.cssText = `position:absolute; left:20px; top:120px; width:${width}px; height:${height}px; padding:0; border:0; gap:0; box-sizing:border-box;`
+      + `font:${size}px/1.1 monospace; letter-spacing:0; text-transform:none; text-align:center; white-space:nowrap; clip-path:none; border-radius:${round ? "50%" : "0"};`;
+    btn.innerHTML = `<span class="hud-lbl">${text}</span>` + (state ? `<span style="position:absolute; left:0; right:0; bottom:1px; font-size:8px; line-height:1;">${state}</span>` : "");
+    document.getElementById("canvas").appendChild(btn);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const b = btn.getBoundingClientRect();
+    const lines = (el) => {
+      const type = parseFloat(getComputedStyle(el).fontSize);
+      const range = document.createRange();
+      range.selectNodeContents(el.firstChild);
+      return [...range.getClientRects()].filter((r) => r.width && r.height).map((r) => ({ left: r.left, right: r.right, mid: (r.top + r.bottom) / 2, type }));
+    };
+    const [label, word] = [...btn.children].map(lines);
+    let out = 0, past = 0, onText = 0;
+    for (const l of label) {
+      out = Math.max(out, b.left - l.left, l.right - b.right, b.top - (l.mid - l.type / 2), l.mid + l.type / 2 - b.bottom);
+      // Capital letters are about 0.7 of the type's height.
+      for (const x of [l.left, l.right]) for (const y of [l.mid - l.type * 0.35, l.mid + l.type * 0.35]) {
+        past = Math.max(past, Math.hypot(x - (b.left + b.right) / 2, y - (b.top + b.bottom) / 2) - b.width / 2);
+      }
+      for (const w of word || []) {
+        const across = Math.min(l.right, w.right) - Math.max(l.left, w.left);
+        const down = Math.min(l.mid + l.type / 2, w.mid + w.type / 2) - Math.max(l.mid - l.type / 2, w.mid - w.type / 2);
+        if (across > 0 && down > 0) onText = Math.max(onText, Math.min(across, down));
+      }
+    }
+    const left = { fit: btn.classList.contains("fit-break") ? "break" : btn.classList.contains("fit-wrap") ? "wrap" : "as drawn",
+      type: parseFloat(getComputedStyle(btn.firstChild).fontSize), lines: label.length, out, round: past, onText };
+    btn.remove();
+    return left;
+  }, { width, height, size, text, round, state });
+}
+
+test("a long label goes on down to half its type, 8 px at the least, and one that fits nowhere keeps the closest try", { skip }, async () => {
+  const page = await deck();
+  // Two words of ten letters, 16 px type, a button 56 wide and 20 high: a word is 96 px
+  // wide as drawn, still 65 px at 10.9 px and 54 px at 9 px, where two lines fit.
+  const long = await madeUp(page, { width: 56, height: 20, size: 16, text: "ABCDEFGHIJ KLMNOPQRST" });
+  assert.deepEqual([long.fit, long.lines], ["break", 2]);
+  assert.ok(long.type >= 8 && long.type < 10.9, `type ${long.type} px`);
+  assert.ok(long.out <= 0.5, `reaches ${long.out} px past its button`);
+  // The same words in a button they fit as drawn are left alone.
+  const fits = await madeUp(page, { width: 220, height: 20, size: 16, text: "ABCDEFGHIJ KLMNOPQRST" });
+  assert.deepEqual([fits.fit, fits.type, fits.lines], ["as drawn", 16, 1]);
+  // Ten letters in a button 40 px wide and 8 high: nothing fits. One line at 8 px reaches
+  // 4 px past each side; broken in two it would reach further past the top and bottom. So
+  // the one line stays, and a redraw gives the same.
+  const closest = await madeUp(page, { width: 40, height: 8, size: 10, text: "ABCDEFGHIJ" });
+  assert.deepEqual([closest.fit, closest.type, closest.lines], ["wrap", 8, 1]);
+  assert.deepEqual(await madeUp(page, { width: 40, height: 8, size: 10, text: "ABCDEFGHIJ" }), closest);
+  await page.context().close();
+});
