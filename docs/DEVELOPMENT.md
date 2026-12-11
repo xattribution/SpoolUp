@@ -506,7 +506,8 @@ language, add a column to both tables and an entry to `LANGUAGES` in
 button's text inside the button: after a button is drawn or changed it lets a
 label that is too long wrap between words, then break with a hyphen, each with
 smaller type as far as it takes (down to half, never under 8 px; when
-nothing fits, the try that reaches past the least stays). It fits
+nothing fits, the try that reaches past the least stays). A round button's
+label is held to the circle, not to the square around it. It fits
 them again when Larger text, Key labels, the language or the theme changes in
 Deck settings. That is a net under the wording, so still check the deck
 (`?demo`) in the new language, and the window, which has no such net.

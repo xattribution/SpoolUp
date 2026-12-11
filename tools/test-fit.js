@@ -142,3 +142,39 @@ test("a long label goes on down to half its type, 8 px at the least, and one tha
   assert.deepEqual(await madeUp(page, { width: 40, height: 8, size: 10, text: "ABCDEFGHIJ" }), closest);
   await page.context().close();
 });
+
+test("a round button: the ends of each line stay inside the circle, not just inside its box", { skip }, async () => {
+  const page = await deck();
+  // Two words of eight letters at 12 px in a button 60 px square: each line is 58 px
+  // wide, and the label fits on two lines at its own size.
+  const square = await madeUp(page, { width: 60, height: 60, size: 12, text: "ABCDEFGH IJKLMNOP" });
+  assert.deepEqual([square.fit, square.type, square.lines], ["wrap", 12, 2]);
+  // In a circle 60 px across the box still holds those lines and the circle doesn't, 11 px
+  // above and below its middle: the type gets smaller until it does.
+  const round = await madeUp(page, { width: 60, height: 60, size: 12, text: "ABCDEFGH IJKLMNOP", round: true });
+  assert.equal(round.lines, 2);
+  assert.ok(round.out <= 0.5 && round.round <= 0.5, `reaches ${round.round} px past the circle`);
+  assert.ok(round.type >= 8 && round.type <= 12);
+  await page.context().close();
+
+  // On the deck: Engage Quantum's round button on the first screen, in the four languages.
+  for (const lang of ["en", "es", "fr", "de"]) {
+    const phone = await deck({ lang });
+    const past = await phone.evaluate(() => {
+      const btn = document.querySelector("#canvas .cl-qhub");
+      const b = btn.getBoundingClientRect(), label = btn.querySelector(".hud-lbl");
+      const type = parseFloat(getComputedStyle(label).fontSize);
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      let worst = -Infinity;
+      for (const r of range.getClientRects()) {
+        for (const x of [r.left, r.right]) for (const y of [(r.top + r.bottom) / 2 - type * 0.35, (r.top + r.bottom) / 2 + type * 0.35]) {
+          worst = Math.max(worst, Math.hypot(x - (b.left + b.right) / 2, y - (b.top + b.bottom) / 2) - b.width / 2);
+        }
+      }
+      return worst;
+    });
+    assert.ok(past <= 0.5, `${lang}: the label reaches ${past} px past the circle`);
+    await phone.context().close();
+  }
+});

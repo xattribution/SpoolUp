@@ -23,6 +23,8 @@
   ];
   const SMALLEST = 8;  // px: below this nobody reads it
   const SLACK = 0.5;   // px a letter may reach past an edge
+  const ROUND = 12;    // px: a corner rounder than this can cut a label that its box holds
+  const CAPS = 0.7;    // a capital letter's height, as a share of the type's
   // Text and button size -> the try that fitted, for the next redraw; -1 is the button as
   // drawn. `stuck` holds the ones nothing fitted, whose try is the one that came closest.
   const known = new Map();
@@ -54,11 +56,45 @@
     return out;
   }
 
+  // The curve a button's border draws on its inside, which is where a round button cuts
+  // its label: the box inside the border, and its four corners as [across, down] radii in
+  // px on the screen, from the top left clockwise. Null when no corner is round enough to
+  // reach a label.
+  function insideOf(btn, b) {
+    const cs = getComputedStyle(btn);
+    // A canvas layout is drawn at one size and scaled to the screen; px scale with it.
+    const kx = btn.offsetWidth ? b.width / btn.offsetWidth : 1, ky = btn.offsetHeight ? b.height / btn.offsetHeight : 1;
+    const px = (v, side, k) => (v.endsWith("%") ? parseFloat(v) / 100 * side : parseFloat(v) * k) || 0;
+    let r = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => {
+      const [across, down = across] = v.split(" ");
+      return [px(across, b.width, kx), px(down, b.height, ky)];
+    });
+    if (!r.some(([x, y]) => x >= ROUND && y >= ROUND)) return null;
+    // Radii that add up to more than a side shrink together, as the browser draws them.
+    const f = Math.min(1, b.width / (r[0][0] + r[1][0] || 1), b.width / (r[3][0] + r[2][0] || 1), b.height / (r[0][1] + r[3][1] || 1), b.height / (r[1][1] + r[2][1] || 1));
+    const edge = { top: px(cs.borderTopWidth, 0, ky), right: px(cs.borderRightWidth, 0, kx), bottom: px(cs.borderBottomWidth, 0, ky), left: px(cs.borderLeftWidth, 0, kx) };
+    r = r.map(([x, y], i) => [Math.max(0, x * f - (i === 0 || i === 3 ? edge.left : edge.right)), Math.max(0, y * f - (i < 2 ? edge.top : edge.bottom))]);
+    return { left: b.left + edge.left, right: b.right - edge.right, top: b.top + edge.top, bottom: b.bottom - edge.bottom, r };
+  }
+  // How far a point lies outside that curve, in one of its corners: 0 anywhere else.
+  function pastCorner(box, x, y) {
+    const left = x < (box.left + box.right) / 2, top = y < (box.top + box.bottom) / 2;
+    const [rx, ry] = box.r[top ? (left ? 0 : 1) : (left ? 3 : 2)];
+    if (!rx || !ry) return 0;
+    const dx = left ? box.left + rx - x : x - (box.right - rx), dy = top ? box.top + ry - y : y - (box.bottom - ry);
+    if (dx <= 0 || dy <= 0) return 0; // beside the corner, not in it
+    const d = Math.hypot(dx / rx, dy / ry);
+    return d > 1 ? (d - 1) * Math.min(rx, ry) : 0;
+  }
+
   // How far the text reaches past the button, or past a box inside it that cuts it off.
   // A line counts as tall as its type, not as its line box, which is taller than the letters.
+  // A round button is narrower than its box: there the ends of each line count too, against
+  // the inside of its border.
   function over(job) {
     const b = job.btn.getBoundingClientRect();
     if (b.width < 2 || b.height < 2) return 0; // not on screen
+    const inside = insideOf(job.btn, b);
     const range = document.createRange();
     let worst = 0;
     for (const { node, el } of job.texts) {
@@ -73,6 +109,9 @@
         if (!r.width || !r.height) continue;
         const mid = (r.top + r.bottom) / 2;
         for (const box of boxes) worst = Math.max(worst, box.left - r.left, r.right - box.right, box.top - (mid - size / 2), mid + size / 2 - box.bottom);
+        if (inside) {
+          for (const x of [r.left, r.right]) for (const y of [mid - size * CAPS / 2, mid + size * CAPS / 2]) worst = Math.max(worst, pastCorner(inside, x, y));
+        }
       }
     }
     return worst;
