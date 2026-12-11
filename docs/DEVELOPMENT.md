@@ -241,7 +241,7 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `gamelog.js` | follows Star Citizen's `Game.log` for battle alerts |
 | `discovery.js` | the mDNS answers the SpoolUp apps find the PC by |
 | `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game connection (the code calls it the game link): live state from Star Citizen's own local service, and game actions ([GAMELINK.md](GAMELINK.md)) |
-| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, `fit.js` for labels that are too long, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
+| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, `fit.js` for labels that are too long, themes, icons, animations, `sound.js`), the Deadfront interface (`deadfront/`, see [Interfaces](#interfaces)), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |
 | `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile; the game actions SpoolUp may send through the game connection, and the ones that stay on keys (`sc-api-actions.json`) |
@@ -485,9 +485,9 @@ steps. Theme fonts come from Google Fonts.
 
 ### Interfaces
 
-An interface is a way to draw the same layout. Classic (`public/canvas.js`) is the
-only one today and the one a device starts with. Another one registers itself
-before `app.js` runs:
+An interface is a way to draw the same layout. Classic (`public/canvas.js`) is
+the one a device starts with. Another one registers itself before `app.js`
+runs:
 
 ```js
 window.DeckInterfaces.register({ id: "mine", name: "Mine", render(layout, D) { /* draw in #canvas */ return handle; } });
@@ -498,8 +498,51 @@ handle (`render`, `dispose` and the paging functions `app.js` calls). Press
 through `D.bindButton`, `D.tapStep` and `D.bindTalk` and the server sees no
 difference. With two or more registered, Deck settings shows an Interface
 choice, kept per device as `interface`; `?ui=<id>` picks one for a visit, and
-`<html data-ui>` names the one on screen for CSS. The layout editor always
-draws with Classic. `tools/test-interfaces.js` checks the list.
+`<html data-ui>` names the one on screen for CSS. An interface registered with
+`hidden: true` stays off that list and is shown only by `?ui=<id>` or a kept
+choice. The layout editor always draws with Classic. `tools/test-interfaces.js`
+checks the list.
+
+#### Deadfront
+
+Deadfront (`public/deadfront/`) is the second interface: one panel of metal,
+keys, levers and instruments that is dark until something has something to
+say. It is registered hidden while it is being finished, so
+`http://<pc>:<port>/?ui=deadfront` (or `?demo&ui=deadfront` on the "Try it"
+page) shows it. It is drawn for a tablet held sideways, with one maker (Drake)
+so far; a phone that asks for it gets Classic.
+
+| file | what it does |
+|---|---|
+| `index.js` | registers the interface and loads the rest the first time it is shown, so Classic carries none of it; hands the stage to Classic if the panel can't be loaded or built |
+| `ship.js` | reads a layout for the panel (`readLayout`) and binds every control to its button through `D`; shows what the PC and the game say |
+| `panel.js` | the panel itself: bakes the metal, runs the lamps and the frame loop, fits legends |
+| `parts.js` | the controls: keys, levers and faders, the eyebrow's windows, the panel bus, the key bank, the guarded handle |
+| `lenses.js` | the three instruments |
+| `relief.js`, `makers.js` | the height field the metal is lit from, and each maker's materials, colors and fonts |
+| `deadfront.css`, `fonts/` | the moving parts' styles and the lettering (fonts under the SIL Open Font License, `fonts/OFL.txt`) |
+
+Any layout with panels works. Its panels become the breakers of the panel bus
+(six to a bus page), the buttons of the panel that is up fill the key bank
+(nine to a page), and the first lever, the first three levels with their power
+switches, the first fader and the first slide-to-confirm in the layout go to
+the panel's own gear lever, power levers, fader and guarded handle; those
+buttons are then left out of the key bank. The top bar's buttons are the bezel
+keys. Nothing is added to a layout file for it.
+
+What a lamp shows follows where the state comes from: a lit word or window
+when the game reports it, an outline when it is only the deck's own count of
+presses, a quiet "?" while the game isn't saying, and nothing with **Button
+lights** off. A press the PC didn't take dims its key twice and is listed as
+NOT TAKEN in the key log. The instruments go dark with a NO GAME DATA flag
+when the game connection isn't live.
+
+The metal is drawn once, on the CPU, when the panel is built; WebGL only adds
+the light that lamps throw on it and is optional (`?nogl` tries the panel
+without it). The frame loop stops a moment after the last change and starts
+again on the next one, so an idle panel asks for no frames.
+`tools/test-deadfront.js` checks that, and what the panel makes of every
+built-in layout.
 
 ## Translations
 

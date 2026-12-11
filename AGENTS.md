@@ -111,12 +111,15 @@ one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
 (`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
 shows a double press or a stuck key. GitHub runs them, and the three checks
 below, on every pull request and on pushes to `main`
-(`.github/workflows/test.yml`). The deck has one test, `tools/test-fit.js`:
-it checks in a browser that labels stay inside their buttons
-(`public/fit.js`), runs when Playwright can be loaded
-(`NODE_PATH=$(npm root -g) node --test tools/test-fit.js`) and is skipped
-without it, as on GitHub. For everything else, check by hand before you call a
-change done:
+(`.github/workflows/test.yml`). The deck has two tests that need a browser:
+`tools/test-fit.js` checks that labels stay inside their buttons
+(`public/fit.js`), and `tools/test-deadfront.js` draws the Deadfront interface
+(`public/deadfront/`), presses a key and switches to Classic and back. They run
+when Playwright can be loaded
+(`NODE_PATH=$(npm root -g) node --test tools/test-fit.js tools/test-deadfront.js`)
+and are skipped without it, as on GitHub; the rest of `test-deadfront.js` (what
+the panel makes of each layout, its translations and files) runs everywhere.
+For everything else, check by hand before you call a change done:
 
 1. `node --check` every JavaScript file you changed.
 2. `node tools/make-profile.js --check` (the installer build runs it too), and

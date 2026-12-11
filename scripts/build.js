@@ -10,7 +10,7 @@
 //    voice listener and the sound player, with version info.
 // 4. Packs server.js, qr.js, gamelog.js, discovery.js, the game link's modules, public/, layouts/, keybinds/ and data/ into TabletDeckServer.exe, a
 //    Node single executable application made from the node.exe running this script, and
-//    writes THIRD-PARTY-NOTICES.txt with that Node.js's license.
+//    writes THIRD-PARTY-NOTICES.txt with that Node.js's license and the fonts' license.
 // 5. Signs the .exe files, if SIGN_CMD is set (see below).
 // 6. Runs Inno Setup on installer/TabletDeck.iss (which signs the installer too, with
 //    SIGN_CMD) and writes the installer's SHA-256 checksum next to it.
@@ -234,6 +234,11 @@ async function buildApp() {
     `== Node.js ${process.version}, in TabletDeckServer.exe (https://nodejs.org)`,
     "",
     fs.readFileSync(nodeLicense, "utf8"),
+    "",
+    "== Fonts of the Deadfront interface, in TabletDeckServer.exe: Barlow Condensed,",
+    "== Big Shoulders Display and Big Shoulders Stencil Display",
+    "",
+    fs.readFileSync(path.join(ROOT, "public", "deadfront", "fonts", "OFL.txt"), "utf8"),
   ].join("\n").replace(/\r?\n/g, "\r\n"));
 
   step(SIGN_CMD ? "Signing" : "Signing skipped (SIGN_CMD not set)");
