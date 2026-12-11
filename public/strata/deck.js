@@ -509,8 +509,10 @@
     }
     function focus(pi, o) {
       if (!N) return false; pi = clamp(pi, 0, N - 1); if (pi === F.pi) return false;
-      const dir = pi > F.pi ? 1 : -1; mem.panel = M.panels[pi].id; spine = Math.floor(pi / per); C.save();
+      const dir = pi > F.pi ? 1 : -1, to = M.panels[pi], from = M.panels[F.pi]; mem.panel = to.id; spine = Math.floor(pi / per); C.save();
       show(pi, o && o.quiet ? 0 : dir); if (!(o && o.quiet)) sound('page');
+      // the PC hears which panel is up, as it does from Classic (it moves a Stream Deck with it)
+      if (!(o && o.quiet) && to.side && D.paged) D.paged(to.side, to.id, from ? from.id : '');
       return true;
     }
     function turn(step, wrap) {

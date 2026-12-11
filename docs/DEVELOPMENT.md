@@ -550,7 +550,8 @@ fitted to one face is never shown in the other.
 | file | what it does |
 |---|---|
 | `index.js` | registers the interface and loads the rest the first time it is shown, so Classic carries none of it; hands the stage to Classic if the panel can't be loaded or built |
-| `ship.js` | reads a layout for the panel (`readLayout`) and binds every control to its button through `D`; shows what the PC and the game say |
+| `../cockpit.js` | the part Deadfront and Strata share, with no drawing in it: the layout read into panels and mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `ship.js` | gives what `cockpit.js` holds a place on the panel: the panel bus and the key bank (panels that have buttons; `readLayout`), the bezel keys, the eyebrow's windows, the levers and the guarded handle, and paints them when `cockpit.js` says something changed |
 | `panel.js` | the panel itself: bakes the metal, runs the lamps and the frame loop, fits legends |
 | `parts.js` | the controls: keys, levers and faders, the eyebrow's windows, the panel bus, the key bank, the guarded handle |
 | `rsi.js` | RSI's kit: its own drawing of the plates, keys, panel bus, instrument bezels, levers and the guarded handle's cover |
@@ -606,7 +607,7 @@ in front, and `?maker=<id>` shows one maker's glass under any theme.
 | file | what it does |
 |---|---|
 | `index.js` | registers the interface and loads the rest the first time it is shown; hands the stage to Classic if the plates can't be loaded or built |
-| `../cockpit.js` | what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels and mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `../cockpit.js` | the part Strata and Deadfront share: what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels and mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
 | `deck.js` | the plates: lays a panel out, draws it, puts a clear element over each control and binds it, moves the parts under a finger |
 | `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
 | `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the middle, how many pads a side holds), the cut of the glass, the shape of a pad, a key and a place in the spine, where a pilot is, how a pad is fed, how the plates stack and what the gear lever's grip is. `deck.js` asks the maker for all of these and draws nothing of its own shape |

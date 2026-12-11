@@ -14,14 +14,16 @@ const ROOT = path.join(__dirname, "..");
 const DIR = path.join(ROOT, "public", "deadfront");
 const isBtn = (o) => Boolean(o) && typeof o === "object" && typeof o.id === "string" && typeof o.keys === "string";
 
-// ship.js reads a layout with no page behind it; only this much of a browser is needed.
+// cockpit.js reads a layout and ship.js keeps what the panel shows of it, with no page
+// behind them; only this much of a browser is needed.
 function reader() {
   const kept = { window: global.window, document: global.document };
   global.window = { Deadfront: {} };
   global.document = { documentElement: { lang: "en" } };
-  const file = path.join(DIR, "ship.js");
-  delete require.cache[require.resolve(file)];
-  require(file);
+  for (const file of [path.join(ROOT, "public", "cockpit.js"), path.join(DIR, "ship.js")]) {
+    delete require.cache[require.resolve(file)];
+    require(file);
+  }
   const read = global.window.Deadfront.readLayout;
   global.window = kept.window; global.document = kept.document;
   return read;
@@ -76,7 +78,7 @@ test("a layout with none of those still shows all its buttons", () => {
   const key = (id) => ({ id, label: id, keys: "f1" });
   const M = reader()({ regions: [{ id: "left", panels: ["a"] }, { id: "right", panels: ["b"] }],
     panels: { a: { title: "A", elements: [key("one"), { type: "row", items: [key("two"), { ref: "three" }] }] }, b: { title: "B", elements: [key("three"), key("small"), { only: "small", items: [key("phone-only")] }] }, empty: { title: "Empty", elements: [] } } });
-  assert.deepEqual(M.mech, { lever: null, levels: [], fader: null, slider: null, toggles: [] });
+  assert.deepEqual(M.mech, { lever: null, levels: [], fader: null, slider: null, at: {}, toggles: [] });
   assert.deepEqual(M.panels.map((p) => [p.id, p.side, p.entries.map((e) => e.btn.id)]), [["a", "left", ["one", "two", "three"]], ["b", "right", ["three", "small"]]]);
   assert.equal(M.voice, false);
   assert.equal(M.grid, false);
@@ -107,8 +109,11 @@ test("the panel's engraving has Spanish, French and German rows", () => {
   const I = global.window.DeckI18n;
   const ship = fs.readFileSync(path.join(DIR, "ship.js"), "utf8");
   const words = [...ship.slice(ship.indexOf("function words()"), ship.indexOf("// ---------- a layout")).matchAll(/t\('([^']+)'\)/g)].map((m) => m[1]);
-  const windows = [...ship.slice(ship.indexOf("const LAMPS"), ship.indexOf("const POWER")).matchAll(/\['[a-z0-9-]+', '([^']+)'/g)].map((m) => m[1]);
-  assert.ok(words.length > 25 && windows.length > 8, "the legends were found in ship.js");
+  // the windows on the eyebrow: the lamp groups ship.js names, and the low readings cockpit.js keeps
+  const cockpit = fs.readFileSync(path.join(ROOT, "public", "cockpit.js"), "utf8");
+  const windows = [...ship.slice(ship.indexOf("const LAMPS"), ship.indexOf("// The fixed legends")).matchAll(/\['[a-z0-9-]+', '([^']+)'/g)].map((m) => m[1])
+    .concat([...cockpit.matchAll(/\['[a-z0-9]+', '([A-Z ]+)', '(?:amber|red)'/g)].map((m) => m[1]));
+  assert.ok(words.length > 25 && windows.length > 8 && windows.includes("FUEL LOW"), "the legends were found in ship.js and cockpit.js");
   // the same in all four languages: the game's own terms and unit-like marks
   const same = new Set(["MAX", "BUS", "H2", "VTOL"]);
   const others = ["Master caution", "Previous keys", "Next keys", "Deadfront could not be drawn on this device"];

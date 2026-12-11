@@ -232,5 +232,5 @@
     return C;
   }
 
-  window.DeckCockpit = { read, open, COLORS };
+  window.DeckCockpit = { read, open, COLORS, LOW };
 })();

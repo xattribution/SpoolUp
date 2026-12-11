@@ -6,7 +6,7 @@
   'use strict';
   if (!window.DeckInterfaces) return;
   const base = (document.currentScript && document.currentScript.src.replace(/[^/]*$/, '')) || 'deadfront/';
-  const FILES = ['relief.js', 'makers.js', 'panel.js', 'parts.js', 'rsi.js', 'lenses.js', 'ship.js'];
+  const FILES = ['../cockpit.js', 'relief.js', 'makers.js', 'panel.js', 'parts.js', 'rsi.js', 'lenses.js', 'ship.js'];
   let loading = null;
   const load = () => loading || (loading = new Promise((resolve, reject) => {
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'deadfront.css'; document.head.appendChild(css);
