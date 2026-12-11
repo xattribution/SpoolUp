@@ -807,7 +807,8 @@ The deck and the app window come in **English, Español, Français and Deutsch**
   **Language** in **Settings**.
 
 Button labels, panel titles, status words and the deck's messages are
-translated. Some things stay as they are: Star Citizen's own terms (Quantum,
+translated. A label that is too long for its button in your language wraps,
+breaks with a hyphen or gets smaller type until it fits. Some things stay as they are: Star Citizen's own terms (Quantum,
 SCM, NAV, VTOL, mobiGlas), voice commands (Windows' speech recognition listens
 for English), the labels of layouts you made yourself, and the log in the
 window. The translations were made with AI; if something reads wrong in your

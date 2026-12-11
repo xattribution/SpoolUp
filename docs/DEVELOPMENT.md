@@ -241,7 +241,7 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `gamelog.js` | follows Star Citizen's `Game.log` for battle alerts |
 | `discovery.js` | the mDNS answers the SpoolUp apps find the PC by |
 | `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game connection (the code calls it the game link): live state from Star Citizen's own local service, and game actions ([GAMELINK.md](GAMELINK.md)) |
-| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
+| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, `fit.js` for labels that are too long, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |
 | `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile; the game actions SpoolUp may send through the game connection, and the ones that stay on keys (`sc-api-actions.json`) |
@@ -502,8 +502,12 @@ When you add a label, button, panel or message, add its translations too. To
 check a layout's coverage, every `label`, `title` and `text` in `layouts/`
 should have an entry (names like Prospector or mobiGlas stay English). To add a
 language, add a column to both tables and an entry to `LANGUAGES` in
-`i18n.js` and `Choices` in `launcher.cs`; texts must still fit their buttons,
-so check the deck (`?demo`) and the window in the new language.
+`i18n.js` and `Choices` in `launcher.cs`. On the deck, `public/fit.js` keeps a
+button's text inside the button: after a button is drawn or changed it lets a
+label that is too long wrap between words, then break with a hyphen, each with
+smaller type as far as it takes (down to 68 %, never under 8 px). That is a
+net under the wording, so still check the deck (`?demo`) in the new language,
+and the window, which has no such net.
 
 ## The keybind profile
 

@@ -456,7 +456,7 @@
     const root = ctx.make("div", "cl-cluster cl-hull");
     const g = small ? 6 : 10;
     const wide = W >= H * 1.5;
-    let doorBox, oc, lights, locks;
+    let doorBox, oc, lights, locks, short = false;
     if (wide) {
       // Lights | doors over Open and Close | Lock over Unlock
       const sw = clamp(W * 0.26, 56, 190), mw = W - 2 * (sw + g);
@@ -468,11 +468,13 @@
     } else {
       // Lights | Lock | Unlock, the doors, Open | Close
       const rowH = clamp(H * 0.2, 44, 84);
+      short = rowH < 64; // no room for the full icon over its label and a state word
       lights = [0, 0, (W - g) * 0.4, rowH];
       locks = [(W - g) * 0.4 + g, 0, (W - g) * 0.6, rowH, "row"];
       oc = [0, H - rowH, W, rowH];
       doorBox = [0, rowH + g, W, H - 2 * (rowH + g)];
     }
+    root.classList.toggle("short", short);
     button(ctx, root, e.lights, "cl-lights", ...lights.slice(0, 4));
     // Lock and Unlock: stacked in a column, side by side in a row.
     {

@@ -52,6 +52,13 @@ offers today.
   player name and the ids of your ship stay on the PC. The switch **Light the
   deck from the game's live state** in Set up Star Citizen... turns it off
   (`liveState` in `config.json`).
+- **Labels stay inside their buttons.** On a phone, and more so in Spanish,
+  French and German, some labels reached past their button ("Flugbereit",
+  "Modus wechseln", "Changer de mode") or lost a line. A label that is too
+  long now wraps between words, then breaks with a hyphen, then gets smaller
+  type, as far as it takes and no further. On a phone a cell's icon sits
+  beside its label, and the hull panel's top row uses smaller icons on a phone
+  held sideways.
 - The app window's **LINK** panel, with the address and pairing code, is now
   **TABLET LINK**, and **TELEMETRY** is now **ACTIVITY**: three panels with
   three different names, and "telemetry" is left to the game's own setting.

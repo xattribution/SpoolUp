@@ -90,6 +90,11 @@
 .cl-hull .cl-lights, .cl-hull .cl-lockb { flex-direction: column; gap: 6px; text-align: center; font-size: 13px; padding: 6px; }
 .cl-hull .cl-lights .hud-ico svg { width: 34px; height: 34px; }
 .cl-hull .cl-lockb .hud-ico svg { width: 24px; height: 24px; }
+/* A top row too short for all of that (a dashboard on a phone held sideways): smaller
+   icons, and the lights button says on or off by being lit. */
+.cl-hull.short .cl-lights, .cl-hull.short .cl-lockb { gap: 2px; padding: 4px; font-size: 12px; }
+.cl-hull.short .cl-lights .hud-ico svg, .cl-hull.short .cl-lockb .hud-ico svg { width: 18px; height: 18px; }
+.cl-hull.short .cl-lights .fx-state { display: none; }
 .cl-hull .cl-doorb { gap: 8px; font-size: 13px; }
 .cl-hull .cl-doorb .hud-ico svg { width: 24px; height: 24px; }
 /* The doors: a frame on a sill with two leaves that slide apart while they're open. */
