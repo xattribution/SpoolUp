@@ -642,7 +642,11 @@ function cfgRead(text) {
   const own = cfgBlock(lines);
   const cut = cfgCut(lines, own);
   const mine = own ? cfgValues(cut.block) : null;
-  const theirs = cfgValues(cut.rest);
+  // The player's lines are the ones outside every block: with the block in the file twice
+  // (two files pasted together), the second one's settings are SpoolUp's too.
+  let rest = cut.rest;
+  for (let more = own && cfgBlock(rest); more; more = cfgBlock(rest)) rest = cfgCut(rest, more).rest;
+  const theirs = cfgValues(rest);
   const all = cfgValues(lines);
   const external = (v) => v !== undefined && !/^(0|false)$/i.test(v);
   return {

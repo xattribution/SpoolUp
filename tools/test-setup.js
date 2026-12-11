@@ -320,6 +320,30 @@ test("the block in the file twice (two files pasted together): undo takes out bo
   assert.ok(!read().toString("latin1").includes("SpoolUp"));
 });
 
+test("the block in the file twice, actions off: the second block's actions line is SpoolUp's, so it goes and nothing is reported as left", () => {
+  // Set up once with actions on, then the file pasted after itself.
+  put("r_displayinfo = 1\r\n");
+  run("apply", "--channel", "LIVE", "--actions", "on");
+  const once = read().toString("latin1");
+  for (const twice of [once + once, "r_displayinfo = 1\r\n" + block("\r\n", null) + block("\r\n", 1)]) {
+    put(twice);
+    const r = run("apply", "--channel", "LIVE", "--actions", "off");
+    assert.equal(r.code, 0);
+    const text = read().toString("latin1");
+    assert.equal(text.split(BEGIN).length - 1, 1, "one block stays");
+    assert.ok(text.includes(block("\r\n", 0)), "and it says actions off");
+    assert.equal(text.split(ACTIONS).length - 1, 1, "the second block's actions line is gone");
+    assert.equal(r.out.channels[0].note || "", "", "so no line of the player's is reported as left");
+    assert.deepEqual([r.out.channels[0].ours.actions, r.out.channels[0].effective.actions], [false, false]);
+  }
+  // A line of the player's own, outside both blocks, is still left and still reported.
+  put(`${ACTIONS} = 1\r\n` + block("\r\n", 1) + block("\r\n", 1));
+  const r = run("apply", "--channel", "LIVE", "--actions", "off");
+  assert.equal(read().toString("latin1"), `${ACTIONS} = 1\r\n` + block("\r\n", null));
+  assert.equal(r.out.channels[0].note, "actions-left");
+  assert.equal(r.out.channels[0].effective.actions, true);
+});
+
 test("two copies with the same channel name: a copy is changed by its id, and the other one is left as it is", () => {
   // LIVE on two drives: an old copy left behind and the one in use.
   const other = path.join(dir, "Other Drive", "StarCitizen");
