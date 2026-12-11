@@ -61,7 +61,7 @@ was sent), `{t:"listening", on}`, `{t:"heard", id, label, text}`,
 voice, `{t:"reload"}` when the layouts changed, and `{t:"panel", side, panel}`
 (below).
 
-From 2.3 the game itself can answer for a lit button (the game link). The
+From 2.3 the game itself can answer for a lit button (the game connection). The
 messages keep their fields, so a client that ignores the new ones works as
 before: `state` gains `src` (`"game"` or `"press"`) and, while the game answers
 for the group but doesn't say right now, `unknown: true` with `on: false`;

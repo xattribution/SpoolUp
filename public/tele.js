@@ -214,7 +214,7 @@
 
   // One sentence for how the game link stands.
   const NOTES = {
-    "live": "Live from Star Citizen: lit buttons and readouts follow the game.",
+    "live": "Connected to Star Citizen: lit buttons and readouts follow the game.",
     "waiting": "Connected to Star Citizen. Waiting for you to spawn.",
     "connecting": "Looking for Star Citizen's live state…",
     "no-game": "Star Citizen isn't running. Lit buttons follow your taps.",

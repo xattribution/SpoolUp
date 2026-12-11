@@ -75,7 +75,12 @@ four (`parts`). `server.js` gets five such lines, and `scripts/build.js` five mo
 like the one for `gamelog.js`. This also lets a test hand in a made-up transport.
 
 **Naming.** Files and identifiers say `gamelink`; text people read says "game link" or
-"GAME LINK", always two words (community.md, risk 10).
+"GAME LINK", always two words (community.md, risk 10). As built: the second look in point
+12 of section 15 changed what people read to "game connection" and "GAME CONNECTION",
+because "GAME LINK" reads like the community tool SCgamelink; the panel's state word LIVE,
+which is also the name of the game's channel, became FOLLOWING THE GAME. Files, identifiers,
+the flag, setting keys and message types kept `gamelink`. The rest of this document uses
+the names of the time.
 
 ## 3. Module interfaces
 
@@ -1155,7 +1160,8 @@ here and easy to change:
 11. **The count**: `hud.json` has 168 buttons, 167 with an `scAction`; 77 name a listed
     action. Both earlier figures were right.
 12. **The name "GAME LINK"** is kept as decided. community.md, risk 10, explains why it is
-    worth a second look before it is on the window.
+    worth a second look before it is on the window. Decided since: people read "game
+    connection" (section 2, Naming).
 13. **Three new ground rules** (5, 6 and 7 in section 1) are proposed for `AGENTS.md`.
 
 ## 16. Numbers

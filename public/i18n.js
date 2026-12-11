@@ -111,11 +111,11 @@
     "Waiting for the PC": ["Esperando al PC", "En attente du PC", "Warte auf den PC"],
     "Live state needs SpoolUp on your PC.": ["El estado en directo necesita SpoolUp en tu PC.", "L'état en direct a besoin de SpoolUp sur votre PC.", "Der Live-Status braucht SpoolUp auf deinem PC."],
     // The game link (tele.js): what Star Citizen itself reports.
-    "Game link": ["Enlace con el juego", "Liaison avec le jeu", "Spielverbindung"],
+    "Game connection": ["Conexión con el juego", "Connexion au jeu", "Spielverbindung"],
     "Readouts": ["Lecturas", "Relevés", "Messwerte"],
     "Shows speed, fuel, altitude, G, hull and shields in a strip at the top while Star Citizen reports them. A phone held upright has no room for it.": ["Muestra velocidad, combustible, altitud, G, casco y escudos en una franja arriba mientras Star Citizen los indica. En un teléfono en vertical no hay sitio para ella.", "Affiche vitesse, carburant, altitude, G, coque et boucliers dans une bande en haut tant que Star Citizen les indique. Sur un téléphone tenu à la verticale, il n'y a pas la place.", "Zeigt Geschwindigkeit, Treibstoff, Höhe, G, Rumpf und Schilde in einer Leiste oben, solange Star Citizen sie meldet. Auf einem hochkant gehaltenen Handy ist dafür kein Platz."],
     "Readouts from the game": ["Lecturas del juego", "Relevés du jeu", "Messwerte aus dem Spiel"],
-    "Live from Star Citizen: lit buttons and readouts follow the game.": ["En directo desde Star Citizen: los botones iluminados y las lecturas siguen al juego.", "En direct de Star Citizen : les voyants et les relevés suivent le jeu.", "Live aus Star Citizen: Tastenbeleuchtung und Messwerte folgen dem Spiel."],
+    "Connected to Star Citizen: lit buttons and readouts follow the game.": ["Conectado a Star Citizen: los botones iluminados y las lecturas siguen al juego.", "Connecté à Star Citizen : les voyants et les relevés suivent le jeu.", "Mit Star Citizen verbunden: Tastenbeleuchtung und Messwerte folgen dem Spiel."],
     "Connected to Star Citizen. Waiting for you to spawn.": ["Conectado a Star Citizen. Esperando a que aparezcas.", "Connecté à Star Citizen. En attente de votre apparition.", "Mit Star Citizen verbunden. Warte, bis du im Spiel erscheinst."],
     "Looking for Star Citizen's live state…": ["Buscando el estado en directo de Star Citizen…", "Recherche de l'état en direct de Star Citizen…", "Suche den Live-Status von Star Citizen…"],
     "Star Citizen isn't running. Lit buttons follow your taps.": ["Star Citizen no está en marcha. Los botones iluminados siguen tus pulsaciones.", "Star Citizen n'est pas lancé. Les voyants suivent vos appuis.", "Star Citizen läuft nicht. Die Tastenbeleuchtung folgt deinem Tippen."],

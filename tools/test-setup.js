@@ -14,8 +14,8 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..");
-const BEGIN = '; >>> SpoolUp game link. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.';
-const END = "; <<< SpoolUp game link";
+const BEGIN = '; >>> SpoolUp game connection. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.';
+const END = "; <<< SpoolUp game connection";
 const TELEMETRY = "server.game.telemetry.enabled = 1";
 const ACTIONS = "server.game.telemetry.trigger.actions.enabled";
 const block = (eol, actions) => [BEGIN, TELEMETRY, ...(actions === null ? [] : [`${ACTIONS} = ${actions}`]), END].map((l) => l + eol).join("");
@@ -342,6 +342,22 @@ test("the block in the file twice, actions off: the second block's actions line 
   assert.equal(read().toString("latin1"), `${ACTIONS} = 1\r\n` + block("\r\n", null));
   assert.equal(r.out.channels[0].note, "actions-left");
   assert.equal(r.out.channels[0].effective.actions, true);
+});
+
+test("a block with the earlier \"game link\" markers is SpoolUp's: status reads it, Turn on replaces it where it stands, Undo removes it", () => {
+  const old = (actions) => ['; >>> SpoolUp game link. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.', TELEMETRY, `${ACTIONS} = ${actions}`, "; <<< SpoolUp game link"].map((l) => l + "\r\n").join("");
+  put("r_displayinfo = 1\r\n" + old(1) + "sys_spec = 3\r\n");
+  assert.deepEqual(run("status").out.channels[0].ours, { telemetry: true, actions: true });
+  const r = run("apply", "--channel", "LIVE", "--actions", "off");
+  assert.equal(r.code, 0);
+  assert.equal(read().toString("latin1"), "r_displayinfo = 1\r\n" + block("\r\n", 0) + "sys_spec = 3\r\n", "one block, with today's markers");
+  put("r_displayinfo = 1\r\n" + old(0) + "sys_spec = 3\r\n");
+  assert.equal(run("undo", "--channel", "LIVE").code, 0);
+  assert.equal(read().toString("latin1"), "r_displayinfo = 1\r\nsys_spec = 3\r\n");
+  // One of each, pasted together: one block stays.
+  put(old(1) + block("\r\n", 1));
+  run("apply", "--channel", "LIVE", "--actions", "on");
+  assert.equal(read().toString("latin1"), block("\r\n", 1));
 });
 
 test("two copies with the same channel name: a copy is changed by its id, and the other one is left as it is", () => {

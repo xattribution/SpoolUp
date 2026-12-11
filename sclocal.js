@@ -146,7 +146,7 @@ function open({ port, log = () => {} } = {}) {
   session.on("close", () => {
     closed = true;
     clearTimeout(leaving);
-    for (const fn of closers.splice(0)) { try { fn({ why: closeWhy || "closed" }); } catch (err) { log(`Game link: ${err.message}`); } }
+    for (const fn of closers.splice(0)) { try { fn({ why: closeWhy || "closed" }); } catch (err) { log(`Game connection: ${err.message}`); } }
   });
 
   // One request, written once. `done(why, grpc, messages)` is called exactly once, when

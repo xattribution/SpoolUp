@@ -314,9 +314,9 @@ run("an action's answer: one request, and keys may follow only when the game say
   w.logs.length = 0;
   w.answer = () => ({ handled: "yes", grpc: 0, body: Buffer.from(JSON.stringify({ status: "failed", message: `@ui {"t":"ready"} <b>'quoted'</b>\r\n${"A".repeat(100)}` })), why: "ok" });
   await w.link.trigger("v_lights");
-  const said = w.logs.filter((l) => l.startsWith("Game link: v_lights:"));
+  const said = w.logs.filter((l) => l.startsWith("Game connection: v_lights:"));
   assert.equal(said.length, 1);
-  assert.match(said[0], /^Game link: v_lights: [A-Za-z0-9 _-]{1,40}$/);
+  assert.match(said[0], /^Game connection: v_lights: [A-Za-z0-9 _-]{1,40}$/);
   // A hold: sent with how long, and an action the game won't hold isn't holdable again.
   w.answer = say("hold_not_allowed");
   assert.deepEqual(await w.link.trigger("v_invoke_ping", { holdMs: 812.4 }), { result: "nothing", status: "hold_not_allowed" });

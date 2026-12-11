@@ -168,8 +168,8 @@ static class Lang
         { "STOPPED", new[] { "DETENIDO", "ARRÊTÉ", "GESTOPPT" } },
         { "UPTIME", new[] { "ACTIVO", "DURÉE", "LAUFZEIT" } },
         { "CONNECT", new[] { "CONECTAR", "CONNEXION", "VERBINDEN" } },
-        { "LINK", new[] { "ENLACE", "LIEN", "LINK" } },
-        { "TELEMETRY", new[] { "TELEMETRÍA", "TÉLÉMÉTRIE", "TELEMETRIE" } },
+        { "TABLET LINK", new[] { "ENLACE DE LA TABLET", "LIEN DE LA TABLETTE", "TABLET-LINK" } },
+        { "ACTIVITY", new[] { "ACTIVIDAD", "ACTIVITÉ", "AKTIVITÄT" } },
         { "VOICE", new[] { "VOZ", "VOIX", "STIMME" } },
         { "SYSTEM", new[] { "SISTEMA", "SYSTÈME", "SYSTEM" } },
         { "LOG", new[] { "REGISTRO", "JOURNAL", "PROTOKOLL" } },
@@ -373,8 +373,8 @@ static class Lang
         { "Up to 12 links, please.", new[] { "Como máximo 12 enlaces, por favor.", "12 liens au maximum, s'il vous plaît.", "Höchstens 12 Links, bitte." } },
         { "The pairing code can only have letters and numbers (up to 32).", new[] { "El código de emparejamiento solo puede tener letras y números (hasta 32).", "Le code d'appairage ne peut contenir que des lettres et des chiffres (32 au maximum).", "Der Kopplungscode darf nur Buchstaben und Ziffern haben (bis zu 32)." } },
         { "The voice language should look like en-US.", new[] { "El idioma de voz debe tener la forma en-US.", "La langue vocale doit ressembler à en-US.", "Die Sprache für Befehle sollte wie en-US aussehen." } },
-        // ---- the game link: the GAME LINK panel and "Set up Star Citizen..." ----
-        { "GAME LINK", new[] { "ENLACE CON EL JUEGO", "LIAISON AVEC LE JEU", "SPIELVERBINDUNG" } },
+        // ---- the game link: the GAME CONNECTION panel and "Set up Star Citizen..." ----
+        { "GAME CONNECTION", new[] { "CONEXIÓN CON EL JUEGO", "CONNEXION AU JEU", "SPIELVERBINDUNG" } },
         { "OFF", new[] { "APAGADO", "DÉSACTIVÉ", "AUS" } },
         { "STAR CITIZEN ISN'T RUNNING", new[] { "STAR CITIZEN NO ESTÁ EN MARCHA", "STAR CITIZEN N'EST PAS LANCÉ", "STAR CITIZEN LÄUFT NICHT" } },
         { "NOT SET UP", new[] { "SIN CONFIGURAR", "NON CONFIGURÉ", "NICHT EINGERICHTET" } },
@@ -384,7 +384,7 @@ static class Lang
         { "NEEDS A NEWER SPOOLUP", new[] { "NECESITA UN SPOOLUP MÁS NUEVO", "NÉCESSITE UN SPOOLUP PLUS RÉCENT", "BRAUCHT EIN NEUERES SPOOLUP" } },
         { "THE GAME SAID NO", new[] { "EL JUEGO DIJO QUE NO", "LE JEU A REFUSÉ", "DAS SPIEL HAT ABGELEHNT" } },
         { "CONNECTED, WAITING", new[] { "CONECTADO, ESPERANDO", "CONNECTÉ, EN ATTENTE", "VERBUNDEN, WARTE" } },
-        { "LIVE", new[] { "EN DIRECTO", "EN DIRECT", "LIVE" } },
+        { "FOLLOWING THE GAME", new[] { "SIGUIENDO AL JUEGO", "SUIT LE JEU", "FOLGT DEM SPIEL" } },
         { "Live state is turned off.", new[] { "El estado en directo está desactivado.", "L'état en direct est désactivé.", "Der Live-Status ist ausgeschaltet." } },
         { "Star Citizen isn't sending live state. Click \"Set up Star Citizen...\".", new[] { "Star Citizen no envía su estado en directo. Pulsa \"Configurar Star Citizen...\".", "Star Citizen n'envoie pas son état en direct. Cliquez sur \"Configurer Star Citizen...\".", "Star Citizen sendet keinen Live-Status. Klicke auf \"Star Citizen einrichten...\"." } },
         { "Star Citizen {0} doesn't offer live state right now.", new[] { "Star Citizen {0} no ofrece estado en directo por ahora.", "Star Citizen {0} ne propose pas d'état en direct pour l'instant.", "Star Citizen {0} bietet derzeit keinen Live-Status." } },
@@ -431,7 +431,7 @@ static class Lang
         { "{0}: user.cfg opens Star Citizen's service to your whole network (grpc.client.server.external), so SpoolUp left the file alone. Remove that line, then try again.", new[] { "{0}: user.cfg abre el servicio de Star Citizen a toda tu red (grpc.client.server.external), así que SpoolUp no tocó el archivo. Quita esa línea y vuelve a intentarlo.", "{0} : user.cfg ouvre le service de Star Citizen à tout votre réseau (grpc.client.server.external), SpoolUp n'a donc pas touché au fichier. Retirez cette ligne, puis réessayez.", "{0}: Die user.cfg öffnet den Dienst von Star Citizen für dein ganzes Netzwerk (grpc.client.server.external), daher hat SpoolUp die Datei nicht angefasst. Entferne diese Zeile und versuche es erneut." } },
         { "{0}: user.cfg is read-only, so it wasn't changed. Clear Read-only in the file's Properties, then try again.", new[] { "{0}: user.cfg es de solo lectura, así que no se cambió. Desmarca Solo lectura en las Propiedades del archivo y vuelve a intentarlo.", "{0} : user.cfg est en lecture seule, il n'a donc pas été modifié. Décochez Lecture seule dans les Propriétés du fichier, puis réessayez.", "{0}: Die user.cfg ist schreibgeschützt und wurde daher nicht geändert. Entferne den Haken bei Schreibgeschützt in den Eigenschaften der Datei und versuch es noch einmal." } },
         { "{0}: a later line in user.cfg sets server.game.telemetry.enabled = 0, so live state stays off there. Remove that line, then try again.", new[] { "{0}: una línea posterior de user.cfg pone server.game.telemetry.enabled = 0, así que el estado en directo sigue desactivado ahí. Quita esa línea y vuelve a intentarlo.", "{0} : une ligne plus bas dans user.cfg met server.game.telemetry.enabled = 0, l'état en direct y reste donc désactivé. Retirez cette ligne, puis réessayez.", "{0}: Eine spätere Zeile in der user.cfg setzt server.game.telemetry.enabled = 0, daher bleibt der Live-Status dort aus. Entferne diese Zeile und versuch es noch einmal." } },
-        { "Live state is turned on for {0}. If the GAME LINK panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", new[] { "El estado en directo está activado para {0}. Si el panel ENLACE CON EL JUEGO sigue diciendo {1}, cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.", "L'état en direct est activé pour {0}. Si le panneau LIAISON AVEC LE JEU indique toujours {1}, quittez le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.", "Der Live-Status ist für {0} eingeschaltet. Zeigt das Feld SPIELVERBINDUNG weiter {1}, beende den RSI Launcher, auch im Infobereich, und starte das Spiel neu." } },
+        { "Live state is turned on for {0}. If the GAME CONNECTION panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", new[] { "El estado en directo está activado para {0}. Si el panel CONEXIÓN CON EL JUEGO sigue diciendo {1}, cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego.", "L'état en direct est activé pour {0}. Si le panneau CONNEXION AU JEU indique toujours {1}, quittez le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu.", "Der Live-Status ist für {0} eingeschaltet. Zeigt das Feld SPIELVERBINDUNG weiter {1}, beende den RSI Launcher, auch im Infobereich, und starte das Spiel neu." } },
         { "on, by the Windows variable alone", new[] { "activado, solo por la variable de Windows", "activé, par la seule variable Windows", "eingeschaltet, nur über die Windows-Variable" } },
         { "Removed SpoolUp's lines from user.cfg for {0}.", new[] { "Se quitaron las líneas de SpoolUp de user.cfg para {0}.", "Les lignes de SpoolUp ont été retirées de user.cfg pour {0}.", "Die Zeilen von SpoolUp wurden für {0} aus der user.cfg entfernt." } },
         { "Removed the user.cfg SpoolUp created for {0}.", new[] { "Se quitó el user.cfg que SpoolUp había creado para {0}.", "Le user.cfg que SpoolUp avait créé pour {0} a été supprimé.", "Die user.cfg, die SpoolUp für {0} angelegt hatte, wurde entfernt." } },
@@ -445,7 +445,7 @@ static class Lang
         { "Couldn't set the Windows variable {0}: {1}", new[] { "No se pudo ajustar la variable de Windows {0}: {1}", "Impossible de régler la variable Windows {0} : {1}", "Die Windows-Variable {0} konnte nicht gesetzt werden: {1}" } },
         { "Test mode: nothing was written.", new[] { "Modo prueba: no se escribió nada.", "Mode test : rien n'a été écrit.", "Testmodus: Nichts wurde geschrieben." } },
         { "Turned on for {0}.", new[] { "Activado para {0}.", "Activé pour {0}.", "Eingeschaltet für {0}." } },
-        { "Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says.", new[] { "Ahora cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego. El panel ENLACE CON EL JUEGO mostrará entonces lo que dice el juego.", "Quittez maintenant le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu. Le panneau LIAISON AVEC LE JEU affichera alors ce que dit le jeu.", "Beende jetzt den RSI Launcher, auch im Infobereich, und starte das Spiel neu. Das Feld SPIELVERBINDUNG zeigt dann, was das Spiel meldet." } },
+        { "Now quit the RSI Launcher, from the tray too, and start the game again. The GAME CONNECTION panel then shows what the game says.", new[] { "Ahora cierra el RSI Launcher, también desde la bandeja, y vuelve a iniciar el juego. El panel CONEXIÓN CON EL JUEGO mostrará entonces lo que dice el juego.", "Quittez maintenant le RSI Launcher, y compris dans la zone de notification, puis relancez le jeu. Le panneau CONNEXION AU JEU affichera alors ce que dit le jeu.", "Beende jetzt den RSI Launcher, auch im Infobereich, und starte das Spiel neu. Das Feld SPIELVERBINDUNG zeigt dann, was das Spiel meldet." } },
         { "Removed SpoolUp's lines from user.cfg for {0}. The copy SpoolUp kept, user.cfg.spoolup-backup, is still beside it.", new[] { "Se quitaron las líneas de SpoolUp de user.cfg para {0}. La copia que guardó SpoolUp, user.cfg.spoolup-backup, sigue junto a él.", "Les lignes de SpoolUp ont été retirées de user.cfg pour {0}. La copie gardée par SpoolUp, user.cfg.spoolup-backup, est toujours à côté.", "Die Zeilen von SpoolUp wurden für {0} aus der user.cfg entfernt. Die Kopie von SpoolUp, user.cfg.spoolup-backup, liegt weiter daneben." } },
         { "Removed the Windows variable {0}.", new[] { "Se quitó la variable de Windows {0}.", "La variable Windows {0} a été retirée.", "Die Windows-Variable {0} wurde entfernt." } },
         { "Put the Windows variable {0} back as it was.", new[] { "La variable de Windows {0} volvió a como estaba.", "La variable Windows {0} a été remise comme avant.", "Die Windows-Variable {0} ist wieder wie zuvor." } },
@@ -1614,9 +1614,9 @@ class DeckWindow : Form
     // ---------- layout and drawing ----------
 
     // Places the panels and items for the window's size, in 96-dpi pixels: the header, the
-    // Public-network and update banners if shown, CONNECT and LINK side by side, TELEMETRY
-    // under LINK, VOICE and SYSTEM below, and the log filling the rest. 16 pixels around the
-    // edges, 12 between panels.
+    // Public-network and update banners if shown, CONNECT and TABLET LINK side by side,
+    // ACTIVITY under TABLET LINK, VOICE and SYSTEM below, and the log filling the rest. 16
+    // pixels around the edges, 12 between panels.
     void Arrange()
     {
         var area = hud.Area;
@@ -1636,7 +1636,7 @@ class DeckWindow : Form
         voiceBox = new RectangleF(16, top + 324, w - 360, 152);
         systemBox = new RectangleF(w - 332, top + 324, 316, 152);
         logBox = new RectangleF(16, top + 488, w - 32, Math.Max(84, area.Height - top - 488 - 16));
-        // GAME LINK takes the right of the log's row and grows with the window as the log does.
+        // GAME CONNECTION takes the right of the log's row and grows with the window as the log does.
         gameLinkBox = new RectangleF(logBox.Right - GameLinkWidth, logBox.Y, GameLinkWidth, logBox.Height);
         logBox.Width -= GameLinkWidth + 12;
         gameLinkSetup.Box = new RectangleF(gameLinkBox.X + 16, gameLinkBox.Bottom - 23, gameLinkBox.Width - 32, 19);
@@ -1705,14 +1705,14 @@ class DeckWindow : Form
         DrawGameLink(g);
     }
 
-    // The GAME LINK panel: a dot and a line for the state, the actions line while buttons
+    // The GAME CONNECTION panel: a dot and a line for the state, the actions line while buttons
     // may send game actions, a note or a warning in what room is left, and the way into
     // "Set up Star Citizen...". At the window's smallest size that is two lines of text.
     void DrawGameLink(Graphics g)
     {
         var r = gameLinkBox;
         float x = r.X + 16, w = r.Width - 32;
-        Hud.PanelBox(g, r, "GAME LINK");
+        Hud.PanelBox(g, r, "GAME CONNECTION");
         var ev = gameLink ?? new Dictionary<string, object>();
         string state = Str(ev, "state"), mode = Str(ev, "mode"), channel = Str(ev, "channel"), build = Str(ev, "build");
         if (mode != "auto" && mode != "api") mode = "keys";
@@ -1743,7 +1743,7 @@ class DeckWindow : Form
             case "refused": dot = Hud.Warn; line = "THE GAME SAID NO"; note = Lang.T("Star Citizen refused the connection."); break;
             case "waiting": dot = Hud.Good; line = "CONNECTED, WAITING"; note = Lang.T("Waiting for you to spawn."); break;
             case "live":
-                dot = Hud.Good; line = "LIVE";
+                dot = Hud.Good; line = "FOLLOWING THE GAME";
                 note = channel != "" && hz > 0 ? Lang.F("{1} updates a second from {0}, shown on your paired decks.", channel, hz)
                     : Lang.T("Shown on your paired decks.");
                 break;
@@ -1757,7 +1757,7 @@ class DeckWindow : Form
         string actions = Str(ev, "actions");
         bool actionsLine = mode != "keys";
         // Live state switched off with buttons on game actions: the link stays for the
-        // actions, and the lit buttons follow taps. "LIVE" would say the opposite.
+        // actions, and the lit buttons follow taps. "FOLLOWING THE GAME" would say the opposite.
         object liveSetting;
         bool liveOff = ev.TryGetValue("liveState", out liveSetting) && liveSetting is bool && !(bool)liveSetting && (state == "live" || state == "waiting");
         if (liveOff)
@@ -1793,7 +1793,7 @@ class DeckWindow : Form
         {
             // Beside the title, when the title's language leaves room.
             string tag = Lang.T("ACTIONS: KEYS");
-            float title = Hud.SpacedWidth(g, Lang.T("GAME LINK"), Hud.Head(12.5f), 1.4f), tw = Hud.SpacedWidth(g, tag, Hud.Label(11), 1f);
+            float title = Hud.SpacedWidth(g, Lang.T("GAME CONNECTION"), Hud.Head(12.5f), 1.4f), tw = Hud.SpacedWidth(g, tag, Hud.Label(11), 1f);
             if (gameLink != null && mode == "keys" && r.X + 26 + title + 14 + tw <= r.Right - 16) Hud.Spaced(g, tag, Hud.Label(11), Hud.Dim, r.Right - 16 - tw, r.Y + 15, 1f);
         }
         else
@@ -1810,7 +1810,7 @@ class DeckWindow : Form
         if (note != "" && lines > 0) Hud.Wrapped(g, note, font, Hud.Ink, new RectangleF(x, top, w, lines * lineHeight + 1));
     }
 
-    // "Set up Star Citizen...", from the GAME LINK panel or from Settings.
+    // "Set up Star Citizen...", from the GAME CONNECTION panel or from Settings.
     public void OpenGameLinkSetup(IWin32Window owner)
     {
         using (var dialog = new GameLinkWindow(Path.Combine(appDir, "TabletDeckServer.exe"), Icon, serverArgs.Contains("--dry-run"), SaveSetting))
@@ -1912,7 +1912,7 @@ class DeckWindow : Form
     {
         var r = linkBox;
         float x = r.X + 16, w = r.Width - 32;
-        Hud.PanelBox(g, r, "LINK");
+        Hud.PanelBox(g, r, "TABLET LINK");
         if (serverReady)
         {
             Hud.Spaced(g, Lang.T("ADDRESS"), Hud.Label(12), Hud.Dim, x, r.Y + 40, 1.2f);
@@ -1935,7 +1935,7 @@ class DeckWindow : Form
     void DrawTelemetry(Graphics g)
     {
         var r = telemetryBox;
-        Hud.PanelBox(g, r, "TELEMETRY");
+        Hud.PanelBox(g, r, "ACTIVITY");
         float y = r.Y + 40, h = r.Height - 52, x = r.X + 16, gap = 10;
         float total = r.Width - 32 - gap * 2;
         var tablets = new RectangleF(x, y, total * 0.24f, h);
@@ -3222,7 +3222,7 @@ class GameLinkWindow : HudDialog
     bool ran;    // the last status command answered
     int ranCode; // and its exit code
 
-    // gameActions as the window words it; also for the GAME LINK panel.
+    // gameActions as the window words it; also for the GAME CONNECTION panel.
     public static string ModeName(string mode)
     {
         return mode == "auto" ? "Game actions, keys as a backup" : mode == "api" ? "Game actions only" : "Keys only";
@@ -3289,7 +3289,7 @@ class GameLinkWindow : HudDialog
         else if (AllOn())
             // Set up already, and the panel may still say it isn't: the game was started by a
             // launcher that was running before the variable was set.
-            ShowStatus(Lang.F("Live state is turned on for {0}. If the GAME LINK panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", AllNames(), Lang.T("NOT SET UP")), Hud.Dim);
+            ShowStatus(Lang.F("Live state is turned on for {0}. If the GAME CONNECTION panel still says {1}, quit the RSI Launcher, from the tray too, and start the game again.", AllNames(), Lang.T("NOT SET UP")), Hud.Dim);
         else ShowStatus(Lang.T("Tick the copies of the game you want live state for, then click Turn on."), Hud.Dim);
     }
 
@@ -3457,7 +3457,7 @@ class GameLinkWindow : HudDialog
     }
 
     // Windows is set to offer the game's service to the whole network, for this account or
-    // for the PC. Turn on waits while it is so, and the GAME LINK panel names it.
+    // for the PC. Turn on waits while it is so, and the GAME CONNECTION panel names it.
     internal static bool OpenToNetwork()
     {
         foreach (var target in new[] { EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine })
@@ -3590,7 +3590,7 @@ class GameLinkWindow : HudDialog
         if (problems.Length > 0) Add(text, problems.ToString());
         if (done.Count > 0)
             Add(text, Lang.F("Turned on for {0}.", string.Join(", ", done.ToArray())) + " "
-                + Lang.T("Now quit the RSI Launcher, from the tray too, and start the game again. The GAME LINK panel then shows what the game says."));
+                + Lang.T("Now quit the RSI Launcher, from the tray too, and start the game again. The GAME CONNECTION panel then shows what the game says."));
         Fill(false);
         ShowStatus(text.ToString(), problems.Length > 0 ? Hud.Warn : Hud.Good);
     }

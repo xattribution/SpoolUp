@@ -1,12 +1,15 @@
-# The game link
+# The game connection
 
-For people changing SpoolUp. The game link is SpoolUp's connection to a service
-Star Citizen itself offers to programs on the same PC: it reads live state for
+For people changing SpoolUp. The game connection is how SpoolUp talks to a
+service Star Citizen itself offers to programs on the same PC: it reads live state for
 the deck's lamps and readouts (2.3) and can send a press as a game action
 instead of keys (built, off by default, and unused until a build of the game
 lists actions again). What a player sees is in the README's
-[Game link](../README.md#game-link); why each choice was made is in
-[research/gamelink/DESIGN.md](research/gamelink/DESIGN.md).
+[Game connection](../README.md#game-connection); why each choice was made is in
+[research/gamelink/DESIGN.md](research/gamelink/DESIGN.md). A player reads
+"game connection" everywhere; the code still calls it the game link, so file
+names, module names, the `--game-link-setup` flag, setting keys and message
+types keep that name, and so does this file.
 
 **None of this has been run against Star Citizen.** It was built on Linux from
 what community projects found, and tested against a made-up game and against
@@ -18,7 +21,7 @@ until someone has.
 - [The game's service](#the-games-service)
 - [The parts](#the-parts)
 - [From a frame to a lamp](#from-a-frame-to-a-lamp)
-- [The state of the link](#the-state-of-the-link)
+- [The state of the connection](#the-state-of-the-connection)
 - [Messages](#messages)
 - [Game actions](#game-actions)
 - [Set up Star Citizen](#set-up-star-citizen)
@@ -80,7 +83,7 @@ in `gamestate.js`, because that is how it reads a decoded frame.
 
 | file | job |
 |---|---|
-| `gamelink.js` | the life of the link: when to try, which port, the definitions, the stream, the action list, one word for how it stands; `action()` and `trigger()` |
+| `gamelink.js` | the life of the connection: when to try, which port, the definitions, the stream, the action list, one word for how it stands; `action()` and `trigger()` |
 | `sclocal.js` | one HTTP/2 connection to `127.0.0.1`: a stream call and a one-answer call, and what an outcome proves (`handled`: `yes`, `no`, `unknown`). It writes a request once and never reconnects. A one-answer call ends at a second message. After a `GOAWAY` it gives the calls the game had read two seconds, then ends the connection (`going-away`, which proves nothing), so `gamelink.js` makes a new one |
 | `scschema.js` | finds the definition files in the exe (in a worker thread), parses them, caches them per build in `gamelink/` in the settings folder, and reads and writes messages by field name |
 | `gamestate.js` | decoded frames to lamps (`LAMPS`) and readouts (`VALUES`): settling, staleness, trust. No I/O and no timers |
@@ -89,7 +92,7 @@ in `gamestate.js`, because that is how it reads a decoded frame.
 | `data/sc-api-actions.json` | SpoolUp's own table of the actions it may send, and the ones that stay on keys |
 | `server.js` | the wiring: settings, `gameStates`, the `tele` message, `route()`, `--game-link-setup` |
 | `public/tele.js`, `public/tele.css` | the deck's copy of the readouts (`DeckTele`), the strip in the top bar, the counts on Decoy and Noise, the Deck settings line, the "?" mark |
-| `native/launcher.cs` | the GAME LINK panel (`DrawGameLink`) and the "Set up Star Citizen..." dialog (`GameLinkWindow`) |
+| `native/launcher.cs` | the GAME CONNECTION panel (`DrawGameLink`) and the "Set up Star Citizen..." dialog (`GameLinkWindow`) |
 
 **Why the modules don't require each other.** `scripts/build.js` inlines each
 module where `server.js` has the exact line `const x = require("./x");`, and a
@@ -154,7 +157,7 @@ The tables are `LAMPS` and `VALUES` at the top of `gamestate.js`. Only what
 they name is ever read from a frame, and `server.js` checks every outgoing
 value against `VALUES` again (`teleOk`).
 
-## The state of the link
+## The state of the connection
 
 `link.status().state`, sent to the app window and (as one word) to the decks:
 
@@ -169,7 +172,7 @@ value against `VALUES` again (`teleOk`).
 | `unsupported` | the stream's request has fields SpoolUp doesn't know, or what answers on the port sends frames far faster or far longer than the game does |
 | `refused` | the game answered gRPC status 7 or 16 |
 | `waiting` | the stream is open and silent: menus, loading, not in the world yet |
-| `live` | frames are arriving |
+| `live` | frames are arriving (the panel says FOLLOWING THE GAME) |
 
 `actions` beside it is `off` (the setting is `keys`), `none` (the game lists
 none), `ready` or `paused` (an answer was lost: for 30 seconds every button
@@ -206,7 +209,7 @@ the Stream Deck plugin read them as before.
   `@ui {"t":"gamelink","state":"live","channel":"LIVE","build":"4.10.201.48085","generation":"A","port":2942,"hz":17,"mode":"keys","actions":"off","listed":0,"usable":0,"external":false,"cfg":"ok","liveState":true}`.
   `cfg` is `differs` when actions are asked for and the game's `user.cfg`
   doesn't switch them on. `liveState` is the setting: with it off and buttons
-  on game actions the link stays up (`state` `live`), the lit buttons follow
+  on game actions the connection stays up (`state` `live`), the lit buttons follow
   taps, and the panel shows CONNECTED FOR ACTIONS.
 
 Settings, in `config.json`, changed only by the app window (`set` on stdin, or
@@ -221,7 +224,7 @@ Settings, in `config.json`, changed only by the app window (`set` on stdin, or
 
 `route(btn, "tap" | "hold")` in `server.js` runs once when a press arrives
 (`queueTap()` for taps, voice and steps; the top of the `down` handler for
-holds). Its answer, `via`, rides with the press, so a setting or the link
+holds). Its answer, `via`, rides with the press, so a setting or the connection
 changing meanwhile can't split one press across two paths, and a hold's release
 follows the path its press took.
 
@@ -275,10 +278,10 @@ network).
 It writes one marked block at the end of the file, and nothing else:
 
 ```
-; >>> SpoolUp game link. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
+; >>> SpoolUp game connection. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
 server.game.telemetry.enabled = 1
 server.game.telemetry.trigger.actions.enabled = 0
-; <<< SpoolUp game link
+; <<< SpoolUp game connection
 ```
 
 - The only lines it can write come from `GAME_LINK_LINES`. It never writes the
@@ -293,6 +296,8 @@ server.game.telemetry.trigger.actions.enabled = 0
   is renamed over the old one and that would cut the tie.
 - `undo` removes its own block and nothing else: every block, should two files
   have been pasted together. It never copies the backup over the file.
+- A block whose markers say "SpoolUp game link", as they did while 2.3 was
+  being built, is read, replaced and removed like one with today's markers.
 - Copies of the game come from `findInstalls()`; a path is never taken from
   the command line. `status` prints an `id` for each copy (12 hex digits of a
   hash of its folder), and the dialog names the ticked rows with `--copy <id>`,
@@ -311,7 +316,7 @@ server.game.telemetry.trigger.actions.enabled = 0
 ## Rules
 
 The four ground rules in [AGENTS.md](../AGENTS.md) hold for both paths. The
-game link adds these (they are in the code and the tests; adding them to
+game connection adds these (they are in the code and the tests; adding them to
 AGENTS.md as ground rules is the owner's decision):
 
 - **Never act because of something the game reported.** What the game reports
@@ -326,7 +331,7 @@ AGENTS.md as ground rules is the owner's decision):
 - **The wallet, the player's name and the place stay on the PC**, and ids that
   single out a ship, seat or gun never leave it.
 - **No copy of the game's definitions** in the repository or the installer.
-- **The game link adds no route and no listening socket.**
+- **The game connection adds no route and no listening socket.**
 
 ## Running it without the game
 
@@ -354,7 +359,7 @@ window goes away. Started by hand with `--ui`, keep its input open.
 Screenshots of the deck against the made-up game are in
 [research/gamelink/shots/](research/gamelink/shots/): live state at tablet and
 phone size, the "?" marks on foot, the counts on Decoy and Noise, and the Game
-link line in Deck settings.
+connection line in Deck settings.
 
 ## Tests
 
@@ -370,7 +375,7 @@ node --test tools/test-*.js
 | `test-grpcwire.js`, `test-scschema.js` | the wire format; finding the definitions in a fake exe, the cache, reading and writing by name |
 | `test-sclocal.js` | every row of what an outcome proves, cancel, the timer, a peer that isn't gRPC |
 | `test-gamestate.js` | settling, staleness, trust, rounding, the allowlist |
-| `test-linklife.js` | ports, tries, reconnects, the states of the link, with made-up parts |
+| `test-linklife.js` | ports, tries, reconnects, the states of the connection, with made-up parts |
 | `test-routing.js` | every answer in `auto` and `api`, the queue, the holds; about a minute |
 | `test-setup.js` | `--game-link-setup` against a made-up game folder |
 | `test-gamelink.js` | the whole path: a dry-run server against `tools/fake-sc.js`, as a tablet and as a Stream Deck; a minute and a half |
@@ -416,7 +421,7 @@ Two optional settings, both pointing outside the repository:
 - **`grpcwire.js` is packed but not called** at run time.
 - **Older Safari** shows no "?" on a switch in a bank: `tele.css` uses `:has()`
   for it.
-- **The website** (`site/index.html`) doesn't mention the game link yet.
+- **The website** (`site/index.html`) doesn't mention the game connection yet.
 
 ## What still needs Windows and the game
 
@@ -433,7 +438,7 @@ Two optional settings, both pointing outside the repository:
 - The six `yes` lamps on LIVE, the settle times, and which `prove` lamps prove
   themselves. Units and scale of every readout, and the order of shield faces.
 - Every field newer than LIVE's: nobody has seen those frames.
-- The GAME LINK panel and the dialog with the real fonts and at other display
+- The GAME CONNECTION panel and the dialog with the real fonts and at other display
   scales; the Windows variable being set, noted, removed and restored.
 - The uninstaller's question and what it removes: that part of
   `installer/TabletDeck.iss` was written without Inno Setup at hand, so it has

@@ -7,9 +7,9 @@ before tagging a release.
 
 ## 2.3.0 (not released yet)
 
-The game link: SpoolUp can now read what Star Citizen itself reports about your
+The game connection: SpoolUp can now read what Star Citizen itself reports about your
 ship, on your own PC, and show it on the deck. The README's
-[Game link](README.md#game-link) has all of it, and what each build of the game
+[Game connection](README.md#game-connection) has all of it, and what each build of the game
 offers today.
 
 - **Live state from the game.** Star Citizen can tell programs on your PC what
@@ -24,12 +24,12 @@ offers today.
 - **Readouts.** The deck's top bar shows speed, fuel, altitude and G from the
   game (hull and shields when a build sends them), and Decoy and Noise show how
   many are left. A phone held upright has no room for the strip. **Readouts**
-  in Deck settings turns the strip off on a device, and the new **Game link**
-  line there says how the link stands. **Reset button lights** now leaves a
+  in Deck settings turns the strip off on a device, and the new **Game
+  connection** line there says how the connection stands. **Reset button lights** now leaves a
   button the game reports as the game says.
-- **Set up Star Citizen...** The app window has a new **GAME LINK** panel that
-  says how the link stands: not set up, connecting, waiting for you to spawn,
-  or live. Its **Set up Star Citizen...** (also in Settings) turns live state on
+- **Set up Star Citizen...** The app window has a new **GAME CONNECTION** panel
+  that says how the connection stands: not set up, connecting, waiting for you
+  to spawn, or following the game. Its **Set up Star Citizen...** (also in Settings) turns live state on
   for the copies of the game you tick: it adds SpoolUp's own lines to
   `user.cfg`, after keeping a copy of a file that is already there as
   `user.cfg.spoolup-backup`, and sets `GRPC_CLIENT_SERVER_ENABLED` for your
@@ -52,6 +52,9 @@ offers today.
   player name and the ids of your ship stay on the PC. The switch **Light the
   deck from the game's live state** in Set up Star Citizen... turns it off
   (`liveState` in `config.json`).
+- The app window's **LINK** panel, with the address and pairing code, is now
+  **TABLET LINK**, and **TELEMETRY** is now **ACTIVITY**: three panels with
+  three different names, and "telemetry" is left to the game's own setting.
 - Star Citizen's service is undocumented and can change with any patch. This
   was built from what community projects found and checked against recordings
   of real sessions; it hasn't been run against the game itself yet.

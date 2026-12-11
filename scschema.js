@@ -707,7 +707,7 @@ async function load({ exe, cacheDir = "", log = () => {}, limitMs, worker, windo
     // The launcher replacing the exe mid-read: whatever was found belongs to neither build.
     if (!after || after.size !== at.size || after.mtimeMs !== at.mtimeMs) throw new Error("the exe changed while it was read");
   } catch (err) {
-    log(`Game link: couldn't read the game's definitions from ${path.basename(exe)} (${err.message}).`);
+    log(`Game connection: couldn't read the game's definitions from ${path.basename(exe)} (${err.message}).`);
     return { error: "unreadable" };
   }
   if (!found.files) return { error: "not-found" };
@@ -715,11 +715,11 @@ async function load({ exe, cacheDir = "", log = () => {}, limitMs, worker, windo
   try {
     schema = parse(found.files);
   } catch (err) {
-    log(`Game link: the definitions in ${path.basename(exe)} aren't ones SpoolUp knows (${err.message}).`);
+    log(`Game connection: the definitions in ${path.basename(exe)} aren't ones SpoolUp knows (${err.message}).`);
     return { error: "unknown-shape" };
   }
   const build = { ...at, version: found.version };
-  log(`Game link: read the game's definitions from ${path.basename(exe)}${build.version ? ` ${build.version}` : ""} in ${Date.now() - started} ms.`);
+  log(`Game connection: read the game's definitions from ${path.basename(exe)}${build.version ? ` ${build.version}` : ""} in ${Date.now() - started} ms.`);
 
   // What this copy of the game had before, if SpoolUp read it then: a patch that changes
   // the definitions is worth a line in the log, with what came and went.
@@ -729,7 +729,7 @@ async function load({ exe, cacheDir = "", log = () => {}, limitMs, worker, windo
     const old = await cached(cacheDir, before);
     const d = old ? diff(old, schema) : { added: null, removed: null };
     changed = { from: { version: versionText(before.version), id: before.id, generation: generationText(before.generation) }, ...d };
-    log(`Game link: this build of the game changed its definitions${changed.from.version && build.version ? ` (${changed.from.version} to ${build.version})` : ""}`
+    log(`Game connection: this build of the game changed its definitions${changed.from.version && build.version ? ` (${changed.from.version} to ${build.version})` : ""}`
       + `${old ? `: ${d.added.length} added, ${d.removed.length} removed` : ""}.`
       + `${old && d.added.length ? ` Added: ${few(d.added)}.` : ""}${old && d.removed.length ? ` Removed: ${few(d.removed)}.` : ""}`);
   }
@@ -741,7 +741,7 @@ async function load({ exe, cacheDir = "", log = () => {}, limitMs, worker, windo
       entries.push({ file, exe, size: at.size, mtimeMs: at.mtimeMs, version: build.version, id: schema.id, generation: schema.generation, used: now });
       await writeIndex(cacheDir, entries);
     } catch (err) {
-      log(`Game link: couldn't keep the game's definitions (${err.message}); they are read again next time.`);
+      log(`Game connection: couldn't keep the game's definitions (${err.message}); they are read again next time.`);
     }
   }
   return { schema, build, fromCache: false, changed };

@@ -564,10 +564,10 @@ if (mergeArg > -1) {
 //
 // `apply` puts one marked block at the end of <channel>\user.cfg:
 //
-//   ; >>> SpoolUp game link. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
+//   ; >>> SpoolUp game connection. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
 //   server.game.telemetry.enabled = 1
 //   server.game.telemetry.trigger.actions.enabled = 0
-//   ; <<< SpoolUp game link
+//   ; <<< SpoolUp game connection
 //
 // The game takes the last line for a setting, so a block at the end wins without touching
 // the player's own lines, and taking it out puts theirs back in charge. The actions line
@@ -583,8 +583,12 @@ if (mergeArg > -1) {
 // nothing else, and never copies the backup back. What was done is noted in the settings
 // folder's gamelink/setup.json, so undo can also take back a line end it added and a file
 // it created.
-const GAME_LINK_BEGIN = "; >>> SpoolUp game link";
-const GAME_LINK_END = "; <<< SpoolUp game link";
+const GAME_LINK_BEGIN = "; >>> SpoolUp game connection";
+const GAME_LINK_END = "; <<< SpoolUp game connection";
+// While 2.3 was being built the markers said "game link". A block marked that way is
+// SpoolUp's too: it is found, replaced and removed like one with today's markers.
+const GAME_LINK_BEGINS = [GAME_LINK_BEGIN, "; >>> SpoolUp game link"];
+const GAME_LINK_ENDS = [GAME_LINK_END, "; <<< SpoolUp game link"];
 const GAME_LINK_TELEMETRY = "server.game.telemetry.enabled";
 const GAME_LINK_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
 const GAME_LINK_EXTERNAL = "grpc.client.server.external";
@@ -615,9 +619,9 @@ const cfgSplit = (text) => text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) || []
 // is the opening one and the settings right after it.
 function cfgBlock(lines) {
   const body = (l) => l.replace(/[\r\n]+$/, "").trim();
-  const first = lines.findIndex((l) => body(l).startsWith(GAME_LINK_BEGIN));
+  const first = lines.findIndex((l) => GAME_LINK_BEGINS.some((m) => body(l).startsWith(m)));
   if (first < 0) return null;
-  const end = lines.findIndex((l, i) => i > first && body(l).startsWith(GAME_LINK_END));
+  const end = lines.findIndex((l, i) => i > first && GAME_LINK_ENDS.some((m) => body(l).startsWith(m)));
   const own = [first];
   for (let i = first + 1; i < (end < 0 ? lines.length : end); i++) {
     if (GAME_LINK_OURS.test(body(lines[i]))) own.push(i); else if (end < 0) break;

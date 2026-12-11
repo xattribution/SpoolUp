@@ -135,7 +135,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     const text = JSON.stringify(s);
     if (text === lastStatus) return;
     lastStatus = text;
-    try { onStatus(s); } catch (err) { log(`Game link: ${err.message}`); }
+    try { onStatus(s); } catch (err) { log(`Game connection: ${err.message}`); }
   }
   function setState(next) {
     if (next !== state) {
@@ -180,7 +180,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     const f = facts();
     const noSign = f ? f.service !== "running" && !f.enabledBy : now() - runningSince > TRY_FIRST_MS;
     setState(f && f.service === "none" ? "no-service" : allFails >= REFUSALS && noSign ? "not-enabled" : "connecting");
-    if (why && allFails === 1) log(`Game link: no answer from Star Citizen on port ${c.port} yet (${why}).`);
+    if (why && allFails === 1) log(`Game connection: no answer from Star Citizen on port ${c.port} yet (${why}).`);
   }
   // The game answered, but not in a way a new try would change soon.
   function gaveUp(c, next, text) {
@@ -188,7 +188,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     drop();
     rarely = true;
     plan();
-    if (state !== next) log(`Game link: ${text}`);
+    if (state !== next) log(`Game connection: ${text}`);
     setState(next);
   }
   function plan() {
@@ -202,7 +202,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (!list.length) { setState("connecting"); return; }
     const port = list[portAt % list.length];
     let link;
-    try { link = sclocal.open({ port, log }); } catch (err) { log(`Game link: ${err.message}`); nextTry = now() + TRY_LATER_MS; return; }
+    try { link = sclocal.open({ port, log }); } catch (err) { log(`Game connection: ${err.message}`); nextTry = now() + TRY_LATER_MS; return; }
     const c = { link, port, spoke: false, schema: null, build: null, st: null, stream: null, frames: 0, bad: 0, lastFrame: 0, hzFrames: 0, hzAt: now(),
       secondAt: 0, secondFrames: 0,
       list: new Map(), listAsked: false, listAsks: 0, listInWorld: false, listed: 0, usable: 0 };
@@ -246,7 +246,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     // the stream each time would fill the log otherwise.
     if (!told.has(c.port)) {
       told.add(c.port); c.told = true;
-      log(`Game link: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for the game to send.`);
+      log(`Game connection: connected to Star Citizen on port ${c.port}${c.build && c.build.version ? ` (${c.build.version})` : ""}. Waiting for the game to send.`);
     }
     setState("waiting");
     c.stream = c.link.stream(call.path, Buffer.alloc(0), {
@@ -273,7 +273,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     // This port is the game's: the count of tries that brought nothing starts over.
     if (c.frames === 1) { fails = 0; allFails = 0; told.delete(c.port); }
     if (state !== "live") {
-      if (c.frames === 1) log("Game link: reading live state from Star Citizen.");
+      if (c.frames === 1) log("Game connection: reading live state from Star Citizen.");
       setState("live");
     }
     if (live) c.st.frame(decoded);
@@ -308,7 +308,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
       fails++; allFails++;
       if (fails >= REFUSALS) { fails = 0; portAt++; }
     }
-    if ((was === "live" || was === "waiting") && (c.frames || c.told)) log(`Game link: the connection to Star Citizen ended (${why}).`);
+    if ((was === "live" || was === "waiting") && (c.frames || c.told)) log(`Game connection: the connection to Star Citizen ended (${why}).`);
     setState("connecting");
   }
 
@@ -336,7 +336,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     c.listed = c.list.size;
     c.usable = [...c.list.keys()].filter((name) => sendable(name)).length;
     actions = want().mode === "keys" ? "off" : !c.listed ? "none" : pausing() ? "paused" : "ready";
-    if (c.listed) log(`Game link: Star Citizen lists ${c.listed} actions; SpoolUp sends ${c.usable} of them.`);
+    if (c.listed) log(`Game connection: Star Citizen lists ${c.listed} actions; SpoolUp sends ${c.usable} of them.`);
     publish();
   }
   const sendable = (name) => {
@@ -375,7 +375,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
         // The game's own words go to the console only, cut down as all text from the game
         // is (letters, digits, space, _ and -, 40 at most), and no further.
         const said = typeof answer.message === "string" ? answer.message.replace(/[^A-Za-z0-9 _-]/g, "").slice(0, 40) : "";
-        if (said) log(`Game link: ${name}: ${said}`);
+        if (said) log(`Game connection: ${name}: ${said}`);
       } catch { word = "broken answer"; }
     }
     // Only the words in the table count: "constructor" is a name every object answers to.
@@ -388,7 +388,7 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
       // presses go by keys instead of each waiting out a timeout. The connection is made
       // anew at once (the lamps need it), and its list doesn't end the pause: a game
       // that lists its actions and answers none would get every press otherwise.
-      log(`Game link: no clear answer to ${name} (${word}); actions pause for ${Math.round(pauseMs / 1000)} seconds.`);
+      log(`Game connection: no clear answer to ${name} (${word}); actions pause for ${Math.round(pauseMs / 1000)} seconds.`);
       pausedUntil = now() + pauseMs;
       pauseMs = Math.min(pauseMs * 2, ACTIONS_PAUSE_MAX_MS);
       if (conn === c) {

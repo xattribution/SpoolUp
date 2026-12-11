@@ -181,7 +181,7 @@ test("load: the errors", async () => {
   const logged = [];
   assert.deepEqual(await scschema.load({ exe: write(fake.exe({ put: [[100, none.types], [50000, none.api]] })), cacheDir: dir, log: (l) => logged.push(l) }), { error: "unknown-shape" });
   assert.equal(logged.length, 1);
-  assert.match(logged[0], /^Game link: /);
+  assert.match(logged[0], /^Game connection: /);
   // Nothing is kept for an exe that gave nothing.
   assert.equal(fs.existsSync(dir), false);
 });
@@ -201,7 +201,7 @@ test("load: the cache is used the second time", async () => {
   assert.deepEqual(first.build, { size: bytes.length, mtimeMs: when * 1000, version: "4.10.201.48085" });
   assert.equal(first.schema.generation, "B");
   assert.equal(logged.length, 1);
-  assert.match(logged[0], /^Game link: read the game's definitions from exe-\d+\.bin 4\.10\.201\.48085 in \d+ ms\.$/);
+  assert.match(logged[0], /^Game connection: read the game's definitions from exe-\d+\.bin 4\.10\.201\.48085 in \d+ ms\.$/);
 
   // What was kept: the two files as a FileDescriptorSet, under the exe's size and time.
   const name = `schema-${bytes.length}-${when * 1000}.bin`;
@@ -361,7 +361,7 @@ test("load: a patch that changes the definitions is reported", async () => {
     `TelemetryStreamResponse.header = ${next.no("TelemetryStreamResponse.header")}: FrameHeader`,
   ]);
   assert.equal(logged.length, 2);
-  assert.equal(logged[1], "Game link: this build of the game changed its definitions (5.0.202.10025 to 5.0.202.35026): 3 added, 0 removed."
+  assert.equal(logged[1], "Game connection: this build of the game changed its definitions (5.0.202.10025 to 5.0.202.35026): 3 added, 0 removed."
     + " Added: Probe.added_later, Probe.added_part, TelemetryStreamResponse.header.");
   // Loading it again says nothing more.
   const third = await scschema.load({ exe, cacheDir: dir, log: (l) => logged.push(l) });

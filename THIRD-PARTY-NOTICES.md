@@ -45,7 +45,7 @@ community projects recorded in their own game sessions and published
 [greenygh0st/sc-telemetry](https://github.com/greenygh0st/sc-telemetry)); which
 of them SpoolUp sends (`route`, `why`, `hold`) is SpoolUp's own.
 
-The game link itself (`gamelink.js`, `sclocal.js`, `scschema.js`,
+The game connection itself (`gamelink.js`, `sclocal.js`, `scschema.js`,
 `grpcwire.js`, `gamestate.js`) was written for SpoolUp and contains no code
 from those or other projects. SpoolUp ships no copy of the game's data
 definitions: it reads them from your own `StarCitizen.exe`
