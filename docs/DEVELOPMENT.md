@@ -586,11 +586,22 @@ makes of every built-in layout. Its browser tests name the maker they mean
 
 Strata (`public/strata/`) is the third interface: every panel of the layout is
 a plate of edge-lit glass. The plate in front is sharp, the next two stand
-dimmer behind it, and the spine down the left names them all, each with one
-line of what is lit on it. It is registered hidden while it is being finished
-(`?ui=strata`, or `?demo&ui=strata` on the "Try it" page), is cut for a tablet
-held sideways, and hands a phone to Classic. It has one maker so far, Drake
-(wired safety glass in a card cage); every theme gets it.
+dimmer behind it, and a spine names them all, each with one line of what is
+lit on it. It is registered hidden while it is being finished (`?ui=strata`,
+or `?demo&ui=strata` on the "Try it" page), is cut for a tablet held
+sideways, and hands a phone to Classic.
+
+The glass is a maker's, and the maker follows the deck's theme. There are
+two. Drake racks wired safety glass in a card cage: the spine is a rack down
+the left, the pads are cut-corner stencils with the pilot as a strip beside
+them, the feeds are traces in lanes, and the plates behind sit up and to the
+right. Origin fans cut crystal about a hinge far below the screen: the plate
+takes the whole width, the spine is a hand of leaves along the foot, the pads
+are pills with a lens for a pilot and their names in the middle, the feeds are
+ribs sweeping down to the rim, what a control says of itself is in lower-case
+italics, and the gear lever is a pearl knob. A theme with no glass of its own
+yet gets Drake's. Changing the theme cuts the plates again with the same one
+in front, and `?maker=<id>` shows one maker's glass under any theme.
 
 | file | what it does |
 |---|---|
@@ -598,16 +609,17 @@ held sideways, and hands a phone to Classic. It has one maker so far, Drake
 | `../cockpit.js` | what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels and mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
 | `deck.js` | the plates: lays a panel out, draws it, puts a clear element over each control and binds it, moves the parts under a finger |
 | `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
-| `makers.js` | a maker: its colors and faces, where things are, the cut of the glass, how a pad is fed and how the plates stack |
-| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering (Dosis under the SIL Open Font License, `fonts/OFL.txt`; the stencil face is Deadfront's) |
+| `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the middle, how many pads a side holds), the cut of the glass, the shape of a pad, a key and a place in the spine, where a pilot is, how a pad is fed, how the plates stack and what the gear lever's grip is. `deck.js` asks the maker for all of these and draws nothing of its own shape |
+| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Dosis for Drake; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Drake's stencil face and Jost's medium weight are Deadfront's files) |
 
 A panel's first controls go down the two sides of its plate, as pads fed by a
-groove from the edge (seven on the left, six on the right above TALK); the
+groove from the edge (on Drake's glass seven on the left and six on the right
+above TALK, on Origin's six a side); the
 rest are keys in the middle on one shared feed, and more than a plate holds
 go to further pages of the same plate (MORE). The mechanisms written in a
 panel take the middle of its plate: the three levels are beams with a bead to
 drag and their power switches under them, the fader is a beam on its side,
-the lever is a grip in the left column with the gear drawn beside it, and the
+the lever is a grip in the left column (in place of three pads) with the gear drawn beside it, and the
 slide-to-confirm is a bead behind a guard that is tapped away first and closes
 again after four seconds. The layout's top-bar buttons are along the top with
 the alert line and the two connections. With more than eight panels the spine

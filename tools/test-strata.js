@@ -93,7 +93,12 @@ test("the files the loader names are there, and so is the font's license", () =>
   assert.ok(fonts.length > 0);
   for (const f of fonts) assert.ok(fs.existsSync(path.join(DIR, f)), f);
   assert.deepEqual(fs.readdirSync(path.join(DIR, "fonts")).filter((f) => f.endsWith(".woff2")).sort(), fonts.filter((f) => f.startsWith("fonts/")).map((f) => f.slice(6)).sort(), "every font shipped is one the plates use");
-  assert.match(fs.readFileSync(path.join(DIR, "fonts", "OFL.txt"), "utf8"), /^Dosis: Copyright[^\n]+\n[\s\S]*SIL OPEN FONT LICENSE Version 1\.1/);
+  // each family shipped in this folder has its copyright line above the license
+  const license = fs.readFileSync(path.join(DIR, "fonts", "OFL.txt"), "utf8");
+  assert.match(license, /SIL OPEN FONT LICENSE Version 1\.1/);
+  const families = [...css.matchAll(/font-family: "([^"]+)";[^}]*url\(fonts\//g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(families)].sort(), ["Cormorant Garamond", "Dosis", "Jost", "Poiret One"]);
+  for (const family of families) assert.ok(license.split("\n\n")[0].includes(`${family}: Copyright`), family);
   // the installer's notices carry it, and the page loads the interface
   assert.match(fs.readFileSync(path.join(ROOT, "scripts", "build.js"), "utf8"), /"public", "strata", "fonts", "OFL\.txt"/);
   assert.match(fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8"), /<script src="strata\/index\.js"><\/script>/);
@@ -240,6 +245,43 @@ test("with nothing to show, the plates ask for no frames", { skip }, async () =>
   assert.ok(await framesIn(page, 500) > 0, "a press wakes them");
   await page.waitForTimeout(1500);
   assert.equal(await framesIn(page, 1500), 0, "and they rest again");
+  await page.context().close();
+});
+
+test("Origin's theme gets Origin's glass: a press is shown and recorded, it rests, and another theme cuts the plates again", { skip }, async () => {
+  const page = await tablet({ kept: { theme: "origin" } });
+  await drawn(page);
+  const maker = () => deck(page, "maker");
+  assert.equal(await maker(), "origin");
+  // its spine is a hand of leaves along the foot of the screen, under the plate
+  const leaf = await center(page, tab("Pilot")), plate = await page.locator('.st-plate[data-depth="0"]').boundingBox();
+  assert.ok(leaf.y > plate.y + plate.height - 60 && leaf.box.width < 130, "the leaves are along the bottom");
+  assert.equal(await page.locator(tab("Pilot")).getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await shows(page, "pl-vtol"), ["off", "OFF"]);
+  await tapAt(page, pad("pl-vtol"));
+  await page.waitForTimeout(700);
+  assert.deepEqual(await shows(page, "pl-vtol"), ["assumed", "ASSUMED"]);
+  assert.equal(await deck(page, "record"), "pl-vtol:SENT");
+  await page.waitForTimeout(1500);
+  assert.equal(await framesIn(page, 1500), 0, "idle");
+  // a leaf is tapped where it is drawn, turned on its fan
+  await tapAt(page, tab("Shields"));
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator(tab("Shields")).getAttribute("aria-pressed"), "true");
+  // Drake's theme racks the same plate in Drake's cage; a theme with no glass of its own keeps Drake's
+  await page.evaluate(() => document.querySelector('.card[data-theme="drake"]').click());
+  await page.waitForFunction(() => { const d = document.querySelector(".st-deck"); return d && d.dataset.maker === "drake" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
+  assert.equal(await page.locator(".st-deck").count(), 1);
+  assert.equal(await page.locator(tab("Shields")).getAttribute("aria-pressed"), "true");
+  const rack = await center(page, tab("Shields"));
+  assert.ok(rack.x < plate.x + 200 && rack.box.width > 140, "the rack is down the left");
+  await page.evaluate(() => document.querySelector('.card[data-theme="aegis"]').click());
+  await page.waitForTimeout(800);
+  assert.equal(await maker(), "drake");
+  await page.evaluate(() => document.querySelector('.card[data-theme="origin"]').click());
+  await page.waitForFunction(() => { const d = document.querySelector(".st-deck"); return d && d.dataset.maker === "origin" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
+  assert.equal(await page.locator(".st-deck").count(), 1);
+  assert.deepEqual(page.problems, []);
   await page.context().close();
 });
 

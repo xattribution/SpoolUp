@@ -17,7 +17,7 @@
   const makerNow = () => { const q = new URLSearchParams(location.search).get('maker'), t = document.documentElement.dataset.theme; return ST.MAKERS[q] ? q : ST.MAKERS[t] ? t : 'drake'; };
   const E = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
   const box = (e, r) => { e.style.left = r.x + 'px'; e.style.top = r.y + 'px'; e.style.width = r.w + 'px'; e.style.height = r.h + 'px'; return e; };
-  const cut = (r, ch) => Path.cham([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], ch);
+  const turned = (path, cx, cy, a) => { if (!a) return path; const co = Math.cos(a), si = Math.sin(a); return new Path(path.p.map(q => [cx + (q[0] - cx) * co - (q[1] - cy) * si, cy + (q[0] - cx) * si + (q[1] - cy) * co]), path.closed); };
   function hatch(x, shape, col, a, gap, w) {
     const b = shape.bounds(); x.save(); x.beginPath(); shape.trace(x); x.clip(); x.strokeStyle = rgba(col, a); x.lineWidth = w; x.beginPath();
     for (let d = -b.h; d < b.w; d += gap) { x.moveTo(b.x + d, b.y + b.h); x.lineTo(b.x + d + b.h, b.y); } x.stroke(); x.restore();
@@ -33,7 +33,7 @@
     stage.hidden = false; stage.classList.remove('landscape-only'); host.classList.remove('grid-mode', 'compact');
     const rot = stage.querySelector('.hud-rotate'); if (rot) rot.remove();
     host.textContent = '';
-    const root = E('div', 'st-deck', host), lit = E('div', 'st-lit', root); root.dataset.maker = mk.id; root.style.setProperty('--st-ink', rgba(c.ink));
+    const root = E('div', 'st-deck', host), lit = E('div', 'st-lit', root); root.dataset.maker = mk.id; root.style.setProperty('--st-ink', rgba(c.ink)); root.style.setProperty('--st-font', f.css);
     place();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null; if (ro) ro.observe(stage);
     const dpr = clamp(Math.round((window.devicePixelRatio || 1) * fit() * 2) / 2, 1, 2);
@@ -45,36 +45,40 @@
     const sound = name => { if (window.DeckSound) window.DeckSound.play(name); };
 
     // ---------- layers, back to front: the cage, three plates, what is always there, effects
-    const FULL = { x: 0, y: 0, w: L.W, h: L.H }, PR = { x: R.x - 20, y: R.y - 20, w: R.w + 40, h: L.H - R.y + 20 };
+    const FULL = { x: 0, y: 0, w: L.W, h: L.H }, PR = { x: R.x - 20, y: R.y - 20, w: R.w + 40, h: Math.min(L.H, R.y + R.h + 20) - R.y + 20 }, PC = { x: PR.x + PR.w / 2, y: PR.y + PR.h / 2 };
     const layer = (r, d, cls, parent) => { const cv = makeCanvas(r.w, r.h, d); if (cls) cv.className = cls; cv.style.width = r.w + 'px'; cv.style.height = r.h + 'px'; cv._x.translate(-r.x, -r.y); if (parent) parent.appendChild(cv); return cv; };
-    const tf = s => 'translate(' + s.tx + 'px, ' + s.ty + 'px) scale(' + s.s + ')';
+    // where a plate stands: moved, turned about the maker's hinge if it has one, and made a little smaller
+    const tf = s => 'translate(' + s.tx + 'px, ' + s.ty + 'px)' + (s.rot ? ' translate(' + (s.px - PC.x) + 'px, ' + (s.py - PC.y) + 'px) rotate(' + s.rot.toFixed(5) + 'rad) translate(' + (PC.x - s.px) + 'px, ' + (PC.y - s.py) + 'px)' : '') + ' scale(' + s.s + ')';
     const baseCv = layer(FULL, 1, 'st-base', lit), W = [];
     for (const d of [2, 1, 0]) {
       const el = box(E('div', 'st-plate', lit), PR); el.dataset.depth = d; el.style.transform = tf(mk.stack(d, L));
       W[d] = { el, cv: layer(PR, d ? 1 : dpr, '', el), pi: -1 };
     }
     const F = W[0]; F.hits = E('div', 'st-hits', F.el);
-    const readCv = layer({ x: 0, y: 0, w: R.w - 476, h: 84 }, dpr, 'st-read', F.el);
+    const MID = L.mid, readCv = layer({ x: 0, y: 0, w: MID.w, h: 84 }, dpr, 'st-read', F.el);
     const alwaysCv = layer(FULL, dpr, 'st-always', lit), ahits = E('div', 'st-hits', lit), fxCv = layer(FULL, 1, 'st-fx', lit);
     const O = mk.outline(R, L.notches, k), bodyCv = layer(PR, dpr, '', null);
     const mx = document.createElement('canvas').getContext('2d');   // for measuring only
 
     // ---------- lettering: nothing smaller than the floor, and a name too long for its
     // place is broken in two, then set smaller, then closer, then narrower
-    const B = { label: { font: f.label, weight: f.lw, track: f.lt, col: c.ink }, word: { font: f.word, weight: f.ww, track: f.wt, col: c.ink },
-      value: { font: f.value, weight: f.vw, tab: f.tab, col: c.ink }, mark: { font: f.mark, weight: f.mw, track: 0.07, col: c.ink } };
+    const B = { label: { font: f.label, weight: f.lw, track: f.lt, col: c.ink }, word: { font: f.word, weight: f.ww, track: f.wt, col: c.ink, italic: Boolean(f.wi), lower: Boolean(f.wl), scale: f.ws || 1 },
+      value: { font: f.value, weight: f.vw, tab: f.tab, col: c.ink }, fig: { font: f.fig || f.value, weight: f.fw || 500, col: c.ink }, mark: { font: f.mark, weight: f.mw, track: f.mt, col: c.ink } };
     const say = (x, base, s, px, py, o) => {
       o = Object.assign({}, base, o); if (!(o.size >= FLOOR)) o.size = FLOOR;
+      if (o.lower) s = String(s).toLowerCase(); if (o.scale && !o.fitted) o.size *= o.scale;
       if (o.squeeze && o.squeeze < 1) { x.save(); x.translate(px, py); x.scale(o.squeeze, 1); text(x, s, 0, 0, o); x.restore(); } else text(x, s, px, py, o);
     };
     const fits = new Map();
     function fitText(s, room, want, base, two) {
+      if (base.lower) s = String(s).toLowerCase(); if (base.scale) want *= base.scale;
       const key = s + '|' + room + '|' + want + '|' + base.font + (two ? 2 : 1); let r = fits.get(key); if (r) return r;
-      const w = (t, size, track) => measure(mx, t, { font: base.font, weight: base.weight, track: track === undefined ? base.track : track, size });
+      const w = (t, size, track) => measure(mx, t, { font: base.font, weight: base.weight, track: track === undefined ? base.track : track, size, italic: base.italic });
       let lines = [s];
-      if (two && w(s, want) > room && /\S\s+\S/.test(s)) {
-        const ws = s.split(/\s+/); let best = null;
-        for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(w(a, want), w(b, want)); if (a.length > 2 && b.length > 2 && (!best || m < best.m)) best = { m, lines: [a, b] }; }
+      if (two && w(s, want) > room && /\S(\s+|\/)\S/.test(s)) {
+        // a name breaks at a space, or after a stroke
+        const ws = s.replace(/\/(?=\S)/g, '/\n').split(/\s+/), glue = list => list.reduce((t, q) => t + (t && !t.endsWith('/') ? ' ' : '') + q, ''); let best = null;
+        for (let i = 1; i < ws.length; i++) { const a = glue(ws.slice(0, i)), b = glue(ws.slice(i)), m = Math.max(w(a, want), w(b, want)); if (a.length > 2 && b.length > 2 && (!best || m < best.m)) best = { m, lines: [a, b] }; }
         if (best) lines = best.lines;   // a sign or a letter alone is not a line
       }
       const wide = (size, track) => Math.max.apply(null, lines.map(t => w(t, size, track)));
@@ -82,9 +86,9 @@
       let track = base.track || 0; const over = wide(size) - room;
       if (over > 0) track = Math.max(0, track - over / (Math.max.apply(null, lines.map(t => t.length)) * size));
       const left = wide(size, track);
-      r = { lines, size, track, squeeze: left > room ? room / left : 1 }; fits.set(key, r); return r;
+      r = { lines, size, track, squeeze: left > room ? room / left : 1, width: Math.min(left, room) }; fits.set(key, r); return r;
     }
-    const sayFit = (x, base, s, px, py, room, want, o) => { const r = fitText(s, room, want, base, false); say(x, base, s, px, py, Object.assign({ size: r.size, track: r.track, squeeze: r.squeeze }, o)); };
+    const sayFit = (x, base, s, px, py, room, want, o) => { const r = fitText(s, room, want, base, false); say(x, base, s, px, py, Object.assign({ size: r.size, track: r.track, squeeze: r.squeeze, fitted: true }, o)); return r; };
 
     // ---------- what a control shows
     const refused = {};   // button id: the PC would not take its press, a moment ago
@@ -137,46 +141,42 @@
       else if (look.tint) stroke(x, pl.pilot, look.tint, 0.8, 1.2);
       if (hc) stroke(x, p.shape, c.ink, off ? 0.3 : 0.8, 1.4);
     }
+    // A pad's name and, under it, what it says of itself: ranged left from the pilot, or
+    // set in the middle where the maker's pads are cut that way.
+    function padText(x, p, label, word, wcol, la, quiet) {
+      const cen = mk.center, lx = cen ? p.x + p.w / 2 : p.x + p.pl.tx + 12, room = cen ? p.w - 56 : p.w - p.pl.tx - (p.side === 'r' ? 30 : 22), align = cen ? 'center' : 'left';
+      const fl = fitText(label, room, 16, B.label, true), y0 = cen ? p.y + p.h / 2 + (fl.lines.length > 1 ? -4 : 5) - (word ? 8 : 0) : p.y + 27;
+      fl.lines.forEach((s, i) => say(x, B.label, s, lx, y0 + i * fl.size * 1.14, { size: fl.size, track: fl.track, squeeze: fl.squeeze, a: la, align }));
+      if (!quiet && word) sayFit(x, B.word, word, lx, p.y + p.h - (cen ? 15 : 12), room, 13, { col: wcol, a: wcol === c.etch ? 0.82 : 1, align });
+    }
     function drawPad(x, p, dim) {
       const look = p.kind === 'btn' ? lookOf(p.btn) : Object.assign({}, PLAIN, { word: p.word || '', wcol: p.kind === 'switch' ? c.accent : c.etch });
       drawFeed(x, p, look); drawGlass(x, p, look);
-      const lx = p.x + p.pl.tx + 12, room = p.w - p.pl.tx - (p.side === 'r' ? 30 : 22), fl = fitText(p.label, room, 16, B.label, true);
-      const la = (look.kind === 'unbound' ? 0.42 : look.kind === 'on' || look.kind === 'assumed' ? 1 : 0.86) * (dim ? 0.55 : 1);
-      fl.lines.forEach((s, i) => say(x, B.label, s, lx, p.y + 27 + i * fl.size * 1.14, { size: fl.size, track: fl.track, squeeze: fl.squeeze, a: la }));
-      if (!dim && look.word) sayFit(x, B.word, look.word, lx, p.y + p.h - 12, room, 13, { col: look.wcol, a: look.wcol === c.etch ? 0.82 : 1 });
+      padText(x, p, p.label, look.word, look.wcol, (look.kind === 'unbound' ? 0.42 : look.kind === 'on' || look.kind === 'assumed' ? 1 : 0.86) * (dim ? 0.55 : 1), dim);
       if (!dim) tell(p.el, look);
     }
-    // A small pad with no feed of its own: its pilot is a strip along its foot.
+    // A small pad with no feed of its own: the maker says where its pilot is.
     function drawKey(x, r, label, look, o) {
-      o = o || {}; const sh = cut(r, [8, 2, 2, 2]), strip = Path.rect(r.x + 9, r.y + r.h - 6, r.w - 18, 3), cx = r.x + r.w / 2, two = r.h >= 56 && Boolean(look.word);
+      o = o || {}; const sh = mk.keyShape(r), strip = mk.keyPilot(r), cx = r.x + r.w / 2, two = r.h >= 56 && Boolean(look.word), drop = mk.keyDrop || 0;
       if (o.solid) fill(x, sh, o.solid, 1); else frost(x, sh, { col: c.etch, a: look.kind === 'unbound' ? 0.05 : 0.12, dpr: x.canvas._dpr });
-      if (look.kind === 'on') fill(x, strip, look.col, 0.95); else if (look.kind === 'assumed') stroke(x, strip, look.col, 0.9, 1); else if (look.kind === 'unknown') hatch(x, strip, c.etch, 0.5, 4, 1);
+      if (look.kind === 'on') fill(x, strip, look.col, 0.95); else if (look.kind === 'assumed') stroke(x, strip, look.col, 0.9, 1); else if (look.kind === 'unknown') { hatch(x, strip, c.etch, 0.5, 4, 1); if (drop) stroke(x, strip, c.etch, 0.5, 1); }
       if (hc && !o.solid) stroke(x, sh, c.ink, 0.8, 1.2);
-      sayFit(x, B.label, label, cx, r.y + r.h / 2 + (two ? -4 : 5), r.w - 16, o.size || 13.5, { align: 'center', col: o.solid ? DARK : c.ink, a: (look.kind === 'unbound' ? 0.42 : 0.92) * (o.dim ? 0.55 : 1) });
+      sayFit(x, B.label, label, cx, r.y + r.h / 2 + (two ? -4 : 5) + (two ? 0 : drop), r.w - 16, o.size || 13.5, { align: 'center', col: o.solid ? DARK : c.ink, a: (look.kind === 'unbound' ? 0.42 : 0.92) * (o.dim ? 0.55 : 1) });
       if (two && !o.dim) sayFit(x, B.word, look.word, cx, r.y + r.h - 12, r.w - 16, 12, { align: 'center', col: o.solid ? DARK : look.wcol, a: 0.9 });
     }
     function drawBead(x, cx, cy, col, r) {
       glow(x, cx, cy, r * 1.7, col, 0.3); dot(x, cx, cy, r, col, 0.96); dot(x, cx - r * 0.28, cy - r * 0.3, r * 0.34, [255, 255, 255], 0.4);
       x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 1; x.stroke();
     }
-    // The gear lever's grip: the one solid thing on the glass.
-    function drawGrip(x, cx, cy) {
-      const w = 100, h = 40, r = { x: cx - w / 2, y: cy - h / 2, w, h }, sh = cut(r, 7), g = x.createLinearGradient(0, r.y, 0, r.y + h);
-      g.addColorStop(0, '#4a483f'); g.addColorStop(0.45, '#2b2a25'); g.addColorStop(1, '#151411');
-      x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.beginPath(); sh.trace(x); x.fillStyle = g; x.fill(); x.restore();
-      x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2; x.beginPath(); for (let i = -3; i <= 3; i++) { x.moveTo(cx + i * 11, r.y + 8); x.lineTo(cx + i * 11, r.y + h - 8); } x.stroke();
-      x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(150,146,126,.5)'; x.lineWidth = 1; x.stroke();
-      x.fillStyle = rgba(c.accent, 0.95); x.fillRect(r.x + 6, cy - 1.5, 8, 3); x.fillRect(r.x + w - 14, cy - 1.5, 8, 3);
-    }
-    const leverGeom = p => ({ cx: p.x + p.pl.tx + (p.w - p.pl.tx) / 2, yU: p.y + 70, yD: p.y + p.h - 58 });
+    const LV = L.lever, leverGeom = p => ({ cx: p.x + p.pl.tx + (p.w - p.pl.tx) / 2, yU: p.y + LV.up, yD: p.y + p.h - LV.down });
     function drawLever(x, p, dim) {
-      const look = gearLook(), g = leverGeom(p), lx = p.x + p.pl.tx + 12, room = p.w - p.pl.tx - 22;
+      const look = gearLook(), g = leverGeom(p), cen = mk.center, lx = cen ? g.cx : p.x + p.pl.tx + 12, room = p.w - p.pl.tx - 22, align = cen ? 'center' : 'left';
       drawFeed(x, p, look); drawGlass(x, p, look);
       groove(x, Path.line([g.cx, g.yU - 22], [g.cx, g.yD + 22]), { etch: c.etch, ea: 0.5, w: 5 });
       for (const y of [g.yU - 22, g.yD + 22]) groove(x, Path.line([g.cx - 16, y], [g.cx + 16, y]), { etch: c.etch, ea: 0.5, w: 1.6 });
-      sayFit(x, B.label, p.label, lx, p.y + 27, room, 16, { a: dim ? 0.55 : 1 });
-      if (!dim) sayFit(x, B.word, look.word, lx, p.y + p.h - 12, room, 13, { col: look.wcol, a: look.wcol === c.etch ? 0.82 : 1 });
-      if (dim) drawGrip(x, g.cx, look.down ? g.yD : g.yU);
+      sayFit(x, B.label, p.label, lx, p.y + LV.label, LV.room || room, 16, { a: dim ? 0.55 : 1, align });
+      if (!dim) sayFit(x, B.word, look.word, lx, p.y + p.h - LV.word, LV.wroom || room, 13, { col: look.wcol, a: look.wcol === c.etch ? 0.82 : 1, align });
+      if (dim) mk.grip(x, g.cx, look.down ? g.yD : g.yU);
     }
     // Our own picture of a ship from the front, with its gear as far out as `gear` says.
     function shipFront(x, cx, cy, s, gear, o) {
@@ -200,7 +200,7 @@
         for (const g of powerGeom(b)) {
           const m = g.m, col = c[m.color] || c.accent, v = m.get();
           sayFit(x, B.label, up(tr(m.item.label || m.item.id)), g.cx - 10, b.y + 20, 96, 15, { align: 'right', a: dim ? 0.55 : 1 });
-          if (!dim) say(x, B.value, signed(v), g.cx + 2, b.y + 22, { size: 22, weight: 500, col: v ? col : c.etch, a: v ? 1 : 0.8 });
+          if (!dim) say(x, B.fig, signed(v), g.cx + 2, b.y + 22, { size: 22, col: v ? col : c.etch, a: v ? 1 : 0.8 });
           groove(x, Path.line([g.cx, g.yb], [g.cx, g.yt]), { etch: c.etch, ea: 0.34, w: 2.2 });
           for (let s = -m.steps; s <= m.steps; s++) { const y = g.cy - s * g.step, h = s === 0 ? 13 : 6, on = v && s * v > 0 && Math.abs(s) <= Math.abs(v); groove(x, Path.line([g.cx - h, y], [g.cx + h, y]), on ? { col, a: 0.9, lit: 1, w: 1.4, fade: 0 } : { etch: c.etch, ea: s === 0 ? 0.6 : 0.36, w: 1.4 }); }
           if (v) groove(x, Path.line([g.cx, g.cy], [g.cx, g.cy - v * g.step]), { col, a: 0.95, lit: 1, w: 3, fade: 0 });
@@ -211,7 +211,7 @@
       fader(x, b, dim) {
         const g = faderGeom(b), m = g.m, col = c[m.color] || c.accent, v = m.get();
         sayFit(x, B.label, up(tr(m.item.label || m.item.id)), b.x, b.y + 20, b.w - 60, 15, { a: dim ? 0.55 : 1 });
-        if (!dim) say(x, B.value, signed(v), b.x + b.w, b.y + 22, { size: 22, weight: 500, align: 'right', col: v ? col : c.etch, a: v ? 1 : 0.8 });
+        if (!dim) say(x, B.fig, signed(v), b.x + b.w, b.y + 22, { size: 22, align: 'right', col: v ? col : c.etch, a: v ? 1 : 0.8 });
         groove(x, Path.line([g.x0, g.cy], [g.x1, g.cy]), { etch: c.etch, ea: 0.34, w: 2.2 });
         for (let s = -m.steps; s <= m.steps; s++) { const px = g.cx + s * g.step, h = s === 0 ? 13 : 6, on = v && s * v > 0 && Math.abs(s) <= Math.abs(v); groove(x, Path.line([px, g.cy - h], [px, g.cy + h]), on ? { col, a: 0.9, lit: 1, w: 1.4, fade: 0 } : { etch: c.etch, ea: s === 0 ? 0.6 : 0.36, w: 1.4 }); }
         if (v) groove(x, Path.line([g.cx, g.cy], [g.cx + v * g.step, g.cy]), { col, a: 0.95, lit: 1, w: 3, fade: 0 });
@@ -226,14 +226,14 @@
         if (!dim) say(x, B.mark, look.word, b.x + 252, b.y + 66, { size: 34, col: look.wcol === c.etch ? c.ink : look.wcol, a: look.wcol === c.etch ? 0.6 : 1 });
       },
       slide(x, b, dim) {
-        const g = slideGeom(b), on = ejectArmed && !dim, run = Path.line([g.x0, g.cy], [g.x1, g.cy]), flap = cut(g.guard, [12, 3, 12, 3]);
+        const g = slideGeom(b), on = ejectArmed && !dim, run = Path.line([g.x0, g.cy], [g.x1, g.cy]), flap = mk.padShape(g.guard, k);
         sayFit(x, B.label, up(tr(C.eject.btn.label || 'Eject')), b.x + b.w, b.y + 22, b.w - 150, 15, { align: 'right', col: c.red, a: dim ? 0.5 : 0.95 });
         if (on) { groove(x, run, { col: c.red, a: 0.85, lit: 1, dash: [6, 7], w: 2.2, fade: 0 }); say(x, B.word, up(tr('ARMED')), b.x, b.y + 22, { size: 13, col: c.red }); }
         else groove(x, run, { etch: c.etch, ea: 0.36, w: 2.2 });
         stroke(x, Path.arc(g.x1, g.cy, 15, 15, 0, TAU, 28), on ? c.red : c.etch, on ? 0.95 : 0.45, 1.6);
         if (on) { x.save(); x.setLineDash([4, 5]); stroke(x, flap, c.amber, 0.6, 1.2); x.restore(); return; }
         frost(x, flap, { col: c.amber, a: 0.2, dpr: x.canvas._dpr }); hatch(x, flap, c.amber, dim ? 0.3 : 0.6, 12, 4); stroke(x, flap, c.amber, 0.85, 1.3);
-        if (!dim) { const t = { x: g.guard.x + 44, y: g.guard.y + 18, w: 80, h: 24 }; fill(x, cut(t, 3), c.amber, 1); sayFit(x, B.label, up(tr('GUARD')), t.x + t.w / 2, t.y + 17, t.w - 10, 13, { align: 'center', col: DARK }); }
+        if (!dim) { const t = { x: g.guard.x + 44, y: g.guard.y + 18, w: 80, h: 24 }; fill(x, mk.chip(t), c.amber, 1); sayFit(x, B.label, up(tr('GUARD')), t.x + t.w / 2, t.y + 17, t.w - 10, 13, { align: 'center', col: DARK }); }
       },
       record(x, b, dim) {
         if (dim) return;
@@ -259,17 +259,17 @@
       if (at.slider === p.id) add(M.mech.slider);
       return I;
     });
-    const MID = { x: R.x + 238, w: R.w - 476 }, KEY = { h: 56, gap: 10 };
+    const KEY = { h: 56, gap: 10 }, T = L.title;
     let models = {};
     function model(pi) {
       const p = M.panels[pi]; if (models[p.id]) return models[p.id];
       const at = M.mech.at, has = { lever: Boolean(C.gear) && at.lever === p.id, power: C.power.length > 0 && at.levels === p.id, fader: Boolean(C.fader) && at.fader === p.id, slide: Boolean(C.eject) && at.slider === p.id };
       // the middle, from the plate's name down: the readings, this panel's mechanisms,
       // then as many rows of keys as are left
-      const top = R.y + 30, floor = R.y + R.h - 26, blocks = []; let y = top + 54;
+      const floor = MID.floor, blocks = []; let y = MID.y;
       const take = (kind, h) => { if (y + h <= floor) { blocks.push({ kind, x: MID.x, y, w: MID.w, h }); y += h + 12; } };
       take('read', 84); if (has.power) take('power', 278); if (has.fader) take('fader', 84); if (has.lever) take('well', 126); if (has.slide) take('slide', 108);
-      const vis = C.visible(p), capL = has.lever ? 4 : 7, capR = 6, rowsMax = Math.max(0, Math.floor((floor - y + KEY.gap) / (KEY.h + KEY.gap))), cap = capL + capR + rowsMax * 3;
+      const vis = C.visible(p), capL = has.lever ? L.caps.lever : L.caps.l, capR = L.caps.r, rowsMax = Math.max(0, Math.floor((floor - y + KEY.gap) / (KEY.h + KEY.gap))), cap = capL + capR + rowsMax * 3;
       const pages = vis.length > cap ? Math.ceil(vis.length / (cap - 1)) : 1, page = clamp(mem.pages[p.id] | 0, 0, pages - 1);
       const items = pages > 1 ? vis.slice(page * (cap - 1), (page + 1) * (cap - 1)) : vis, n = items.length;
       let nL, nR; if (n >= capL + capR) { nL = capL; nR = capR; } else { nR = Math.min(capR, n >> 1); nL = n - nR; if (nL > capL) { nL = capL; nR = n - nL; } }
@@ -277,28 +277,28 @@
       const spec = e => (e.local ? { kind: 'switch', sw: e.local, label: up(tr(e.local.label || e.local.group)), word: up(tr(cap1(String(C.switchVal(e.local.group))))) } : { kind: 'btn', btn: e.btn, label: up(tr(e.btn.label || e.btn.id)) });
       const left = items.slice(0, nL).map(spec).reverse(), right = items.slice(nL, nL + nR).map(spec).reverse(), rest = items.slice(nL + nR).map(spec);
       if (has.lever) left.unshift({ kind: 'lever', h: 232, label: up(tr(C.gear.item.label || C.gear.btn.label || 'Gear')) });
-      const lp = mk.column(left, 'l', R, L, 0), rp = mk.column(right, 'r', R, L, L.notches[0].h);
+      const lp = mk.column(left, 'l', R, L, 0), rp = mk.column(right, 'r', R, L, L.notches[0] ? L.notches[0].h : 0);
       mk.feeds(lp, 'l', R, R.y + R.h * 0.56, k); mk.feeds(rp, 'r', R, R.y + R.h * 0.5, k);
       const pads = lp.concat(rp); for (const q of pads) { q.shape = mk.padShape(q, k); q.pl = mk.pilot(q, k); }
       if (pages > 1) rest.push({ kind: 'more', label: up(tr('MORE')), word: (page + 1) + '/' + pages });
       const kw = (MID.w - 2 * KEY.gap) / 3, keys = rest.map((s, i) => Object.assign(s, { r: { x: MID.x + (i % 3) * (kw + KEY.gap), y: y + Math.floor(i / 3) * (KEY.h + KEY.gap), w: kw, h: KEY.h } }));
-      for (const q of keys) q.shape = cut(q.r, [8, 2, 2, 2]);
-      const rows = Math.ceil(keys.length / 3), bus = rows ? { x: MID.x - 12, y0: R.y, y1: y + (rows - 1) * (KEY.h + KEY.gap) + KEY.h - 4.5, rows: Array.from({ length: rows }, (_, i) => ({ y: y + i * (KEY.h + KEY.gap) + KEY.h - 4.5, x1: MID.x + Math.min(3, keys.length - i * 3) * (kw + KEY.gap) - KEY.gap - 9 })) } : null;
+      for (const q of keys) q.shape = mk.keyShape(q.r);
+      const rows = Math.ceil(keys.length / 3), bus = rows ? mk.bus({ x: MID.x - 12, R, rows: Array.from({ length: rows }, (_, i) => { const top = y + i * (KEY.h + KEY.gap), x1 = MID.x + Math.min(3, keys.length - i * 3) * (kw + KEY.gap) - KEY.gap; return { top, foot: top + KEY.h, x0: MID.x, x1, xc: x1 - kw / 2 }; }) }) : null;
       y += rows * (KEY.h + KEY.gap);
       if (floor - y >= 48) blocks.push({ kind: 'record', x: MID.x, y: y + 6, w: MID.w, h: floor - y - 6 });
-      return (models[p.id] = { p, pi, pads, keys, bus, blocks, pages, page, top, title: up(tr(p.title)), mech: has.lever || has.power || has.fader || has.slide });
+      return (models[p.id] = { p, pi, pads, keys, bus, blocks, pages, page, title: up(tr(p.title)), mech: has.lever || has.power || has.fader || has.slide });
     }
     function drawPlate(d) {
       const w = W[d], x = w.cv._x; clear(w.cv); if (w.pi < 0) return;
       const m = model(w.pi), dim = d > 0;
-      if (!dim) fill(x, O, [5, 8, 6], 0.84);   // the plate in front hides most of what is behind it
+      if (!dim) fill(x, O, mk.under, 0.84);   // the plate in front hides most of what is behind it
       x.drawImage(bodyCv, PR.x, PR.y, PR.w, PR.h);
-      sayFit(x, B.mark, m.title, MID.x, m.top + 30, MID.w - 70, 36, { a: dim ? 0.5 : 0.94 });
-      if (m.pages > 1 && !dim) say(x, B.word, (m.page + 1) + '/' + m.pages, MID.x + MID.w, m.top + 30, { size: 15, align: 'right', col: c.etch, a: 0.9 });
-      groove(x, Path.line([MID.x, m.top + 42], [MID.x + MID.w, m.top + 42]), { etch: c.etch, ea: 0.3, w: 1.2 });
+      sayFit(x, B.mark, m.title, T.x, T.y, T.room, T.size, { a: dim ? 0.5 : 0.94 });
+      if (m.pages > 1 && !dim) say(x, B.word, (m.page + 1) + '/' + m.pages, T.page.x, T.page.y, { size: 15, align: T.page.align, col: c.etch, a: 0.9 });
+      if (T.rule) groove(x, Path.line([MID.x, T.rule], [MID.x + MID.w, T.rule]), { etch: c.etch, ea: 0.3, w: 1.2 });
       for (const p of m.pads) (p.kind === 'lever' ? drawLever : drawPad)(x, p, dim);
-      // the keys in the middle share one feed: a trunk from the top edge and a branch under each row
-      if (m.bus) { const b = m.bus; groove(x, Path.line([b.x, b.y0], [b.x, b.y1]), { etch: c.etch, ea: 0.3, w: 1.6 }); for (const r of b.rows) groove(x, Path.line([b.x, r.y], [r.x1, r.y]), { etch: c.etch, ea: 0.3, w: 1.6 }); }
+      // the keys in the middle share one feed, run the maker's way
+      if (m.bus) for (const q of m.bus) groove(x, q, { etch: c.etch, ea: 0.3, w: 1.6 });
       for (const q of m.keys) { const look = q.kind === 'btn' ? lookOf(q.btn) : Object.assign({}, PLAIN, { word: q.word, wcol: q.kind === 'switch' ? c.accent : c.etch }); drawKey(x, q.r, q.label, look, { dim }); if (!dim) tell(q.el, look); }
       for (const b of m.blocks) BLOCK[b.kind](x, b, dim);
     }
@@ -310,14 +310,14 @@
       clear(readCv); readSig = sigOfRead(); if (!readAt || !S.live) return;
       const x = readCv._x;
       [['SPEED', num(S.spd)], ['ALT', S.alt === undefined ? '' : S.alt >= 10000 ? num(S.alt / 1000, 1) + 'k' : num(S.alt)], ['G', num(S.g, 1)]].forEach(([name, v], i) => {
-        const px = i * 112; say(x, B.label, up(tr(name)), px, 14, { size: FLOOR, a: 0.7 }); say(x, B.value, v || '– –', px, 62, { size: 40, a: v ? 1 : 0.5 });
+        const px = i * 112; say(x, B.label, up(tr(name)), px, 14, { size: FLOOR, a: 0.7 }); say(x, B.value, v || '– –', px, 62, { size: 40 * (f.vs || 1), a: v ? 1 : 0.5 });
       });
       [['H2', S.h2, 20, c.amber], ['HULL', S.hull, 60, c.red], ['SHIELD', S.shield, 25, c.amber]].forEach(([name, v, low, warn], i) => {
         const y = 12 + i * 26, bar = { x: 372, y: y - 2, w: 82, h: 9 }, sh = Path.round([[bar.x, bar.y], [bar.x + bar.w, bar.y], [bar.x + bar.w, bar.y + bar.h], [bar.x, bar.y + bar.h]], 4.5, true), col = v !== undefined && v < low ? warn : c.green;
         say(x, B.label, up(tr(name)), 364, y + 7, { size: FLOOR, align: 'right', a: 0.7 }); frost(x, sh, { col: c.etch, a: 0.16, dpr });
         if (v === undefined) { hatch(x, sh, c.etch, 0.3, 6, 1); return; }
         x.save(); x.beginPath(); x.rect(bar.x, bar.y, bar.w * clamp(v / 100), bar.h); x.clip(); fill(x, sh, col, 0.9); x.restore();
-        say(x, B.word, num(v), MID.w, y + 7, { size: 12.5, align: 'right', col, tab: 0.56 });
+        say(x, B.fig, num(v), MID.w, y + 7, { size: 12.5, align: 'right', col, tab: 0.56 });
       });
     }
 
@@ -354,20 +354,24 @@
       // the spine: a plate's edge each, with one line of what is lit on it
       for (let i = 0; i < L.tabs.length; i++) {
         const t = L.tabs[i], more = N > 8 && i === 7, pi = spine * per + i; if (!more && (i >= per || pi >= N)) continue;
-        const sel = !more && pi === F.pi, sh = cut(t, [12, 3, 3, 3]), ink = sel ? DARK : c.ink, depth = more ? -1 : W.findIndex(w => w.pi === pi);
+        const sel = !more && pi === F.pi, sh = mk.tabShape(t), ink = sel ? DARK : c.ink, depth = more ? -1 : W.findIndex(w => w.pi === pi), cen = mk.center, tx = cen ? t.x + t.w / 2 : t.x + 13, align = cen ? 'center' : 'left';
+        // a leaf is turned on its fan and lifted by how far forward its plate is
+        const lift = mk.lift && depth >= 0 ? mk.lift[depth] : 0, mcx = t.x + t.w / 2, mcy = t.y + t.h / 2;
+        x.save(); if (t.rot || lift) { x.translate(mcx, mcy); x.rotate(t.rot || 0); x.translate(-mcx, -mcy - lift); }
         if (sel) fill(x, sh, c.accent, 1); else { frost(x, sh, { col: c.etch, a: 0.1, dpr }); if (hc) stroke(x, sh, c.ink, 0.7, 1.2); }
-        if (!sel) groove(x, Path.line([t.x + t.w - 1, t.y + 5], [t.x + t.w - 1, t.y + t.h - 3]), depth > 0 ? { col: c.accent, a: depth === 1 ? 0.8 : 0.4, lit: 1, w: 1.8, fade: 0 } : { etch: c.etch, ea: 0.4, w: 1.8 });
-        const fl = fitText(more ? up(tr('MORE')) : up(tr(M.panels[pi].title)), t.w - 26, 15, B.label, true), line = more ? { word: (spine + 1) + '/' + spages, col: c.etch } : tabLine(pi);
-        fl.lines.forEach((s, j) => say(x, B.label, s, t.x + 13, t.y + (fl.lines.length > 1 ? 22 : 29) + j * fl.size * 1.12, { size: fl.size, track: fl.track, squeeze: fl.squeeze, col: ink, a: sel ? 1 : 0.9 }));
+        if (!sel) { const mark = mk.tabMark(t); if (mark.closed) { if (depth > 0) fill(x, mark, c.accent, depth === 1 ? 0.9 : 0.45); else stroke(x, mark, c.etch, 0.5, 1); } else groove(x, mark, depth > 0 ? { col: c.accent, a: depth === 1 ? 0.8 : 0.4, lit: 1, w: 1.8, fade: 0 } : { etch: c.etch, ea: 0.4, w: 1.8 }); }
+        const fl = fitText(more ? up(tr('MORE')) : up(tr(M.panels[pi].title)), t.w - (cen ? 16 : 26), 15, B.label, true), line = more ? { word: (spine + 1) + '/' + spages, col: c.etch } : tabLine(pi);
+        fl.lines.forEach((s, j) => say(x, B.label, s, tx, t.y + (cen ? (fl.lines.length > 1 ? 27 : 34) : fl.lines.length > 1 ? 22 : 29) + j * fl.size * 1.12, { size: fl.size, track: fl.track, squeeze: fl.squeeze, col: ink, a: sel ? 1 : 0.9, align }));
         if (line) {
-          const col = sel ? DARK : line.col, cy = t.y + t.h - 15;
-          if (!more) { const ring = Path.arc(t.x + 18, cy, 4, 4, 0, TAU, 16); if (line.hollow) stroke(x, ring, col, 1, 1.4); else fill(x, ring, col, 1); }
-          sayFit(x, B.word, line.word, t.x + (more ? 13 : 29), cy + 4.5, t.w - 42, 12.5, { col, a: col === c.etch ? 0.85 : 1 });
+          const col = sel ? DARK : line.col, cy = t.y + t.h - (cen ? 13 : 15), ring = !more, wr = fitText(line.word, t.w - 42, 12.5, B.word, false), x0 = cen ? tx - (wr.width + (ring ? 13 : 0)) / 2 : t.x + (ring ? 14 : 13);
+          if (ring) { const o = Path.arc(x0 + 4, cy, 4, 4, 0, TAU, 16); if (line.hollow) stroke(x, o, col, 1, 1.4); else fill(x, o, col, 1); }
+          sayFit(x, B.word, line.word, x0 + (ring ? (cen ? 13 : 15) : 0), cy + 4.5, t.w - 42, 12.5, { col, a: col === c.etch ? 0.85 : 1 });
         }
+        x.restore();
       }
       for (const md of modes) drawKey(x, md.r, md.label, PLAIN, { size: 12.5 });
       { const p = talkPad, look = talking ? { kind: 'on', col: c.green } : PLAIN; drawGlass(x, p, look);
-        sayFit(x, B.label, up(tr('TALK')), p.x + p.pl.tx + 12, p.y + 27, p.w - p.pl.tx - 22, 16, {}); sayFit(x, B.word, up(tr(talking ? 'ON' : 'HOLD')), p.x + p.pl.tx + 12, p.y + p.h - 12, p.w - p.pl.tx - 22, 13, { col: talking ? c.green : c.etch, a: talking ? 1 : 0.82 }); }
+        padText(x, p, up(tr('TALK')), up(tr(talking ? 'ON' : 'HOLD')), talking ? c.green : c.etch, 1); }
     }
     const talkPad = Object.assign({ side: 'l', feedPt: [L.ptt.x, L.ptt.y + L.ptt.h / 2] }, L.ptt); talkPad.shape = mk.padShape(talkPad, k); talkPad.pl = mk.pilot(talkPad, k);
 
@@ -433,7 +437,7 @@
         for (const g of powerGeom(b)) {
           const m = g.m, col = c[m.color] || c.accent, h = hit(F.hits, { x: g.cx - 52, y: g.yt - 20, w: 104, h: g.yb - g.yt + 40 }, tr(m.item.label || m.item.id), PR);
           beam(h, m, sprite(34, 34, x => drawBead(x, 17, 17, col, 9)), p => (g.cy - p.y) / g.step, v => ({ x: g.cx, y: g.cy - v * g.step }));
-          if (g.tog) { const t = hit(F.hits, g.tog, '', PR), sh = cut(g.tog, [8, 2, 2, 2]); C.bind(t, m.toggle); bloom(t, sh); shapes[m.toggle.id] = sh; }
+          if (g.tog) { const t = hit(F.hits, g.tog, '', PR), sh = mk.keyShape(g.tog); C.bind(t, m.toggle); bloom(t, sh); shapes[m.toggle.id] = sh; }
         }
       },
       fader(b) {
@@ -456,7 +460,7 @@
       },
     };
     function wireLever(p) {
-      const g = leverGeom(p), spr = sprite(112, 56, x => drawGrip(x, 56, 26)), h = hit(F.hits, p, p.label, PR);
+      const g = leverGeom(p), G = mk.gripBox, spr = sprite(G.w, G.h, x => mk.grip(x, G.w / 2, G.h / 2 - 2)), h = hit(F.hits, p, p.label, PR);
       let from = false;
       const rest = () => move(spr, g.cx, C.gear.state().down ? g.yD : g.yU);
       drag(h, {
@@ -500,7 +504,7 @@
       wireFocal(); all();
       if (!dir || calm) return;
       // each plate arrives from where the one behind it was; going back, from in front
-      W.forEach((w, d) => { const s = dir > 0 ? mk.stack(d + 1, L) : d ? mk.stack(d - 1, L) : { tx: -24, ty: 16, s: 1.02 }; w.el.style.setProperty('--from', tf(s)); w.el.style.setProperty('--from-o', dir > 0 ? (OP[d + 1] || '0') : d ? OP[d - 1] : '0'); });
+      W.forEach((w, d) => { const s = dir > 0 ? mk.stack(d + 1, L) : d ? mk.stack(d - 1, L) : mk.front; w.el.style.setProperty('--from', tf(s)); w.el.style.setProperty('--from-o', dir > 0 ? (OP[d + 1] || '0') : d ? OP[d - 1] : '0'); });
       lit.classList.remove('shift'); void lit.offsetWidth; lit.classList.add('shift');
     }
     function focus(pi, o) {
@@ -532,16 +536,16 @@
     function wire() {
       // what is always there gets its elements once
       for (const it of topItems) {
-        const h = hit(ahits, { x: it.r.x, y: it.r.y, w: it.r.w, h: 44 }, it.voice ? tr('Voice commands') : ''); it.shape = cut(it.r, [8, 2, 2, 2]);
+        const h = hit(ahits, { x: it.r.x, y: it.r.y, w: it.r.w, h: 44 }, it.voice ? tr('Voice commands') : ''); it.shape = mk.keyShape(it.r);
         if (it.btn) C.bind(h, it.btn); else tap(h, () => D.openVoiceHelp());
         bloom(h, it.shape);
       }
       L.tabs.forEach((t, i) => {
-        const h = hit(ahits, t, ''), sh = cut(t, [12, 3, 3, 3]);
+        const h = hit(ahits, t, ''), sh = turned(mk.tabShape(t), t.x + t.w / 2, t.y + t.h / 2, t.rot); if (t.rot) h.style.transform = 'rotate(' + t.rot.toFixed(4) + 'rad)';
         tap(h, () => { if (N > 8 && i === 7) { spine = (spine + 1) % spages; dirty.always = true; want(); sound('page'); return; } const pi = spine * per + i; if (i < per && pi < N) focus(pi); });
         bloom(h, sh); t.hit = h;
       });
-      for (const md of modes) { const h = hit(ahits, md.r, tr(md.name)); tap(h, md.go); bloom(h, cut(md.r, [8, 2, 2, 2])); }
+      for (const md of modes) { const h = hit(ahits, md.r, tr(md.name)); tap(h, md.go); bloom(h, mk.keyShape(md.r)); }
       { const h = hit(ahits, L.ptt, tr('Hold to talk')); D.bindTalk(h); bloom(h, talkPad.shape);
         const set = on => () => { if (talking !== on) { talking = on; dirty.always = true; want(); } };
         h.addEventListener('pointerdown', set(true)); h.addEventListener('pointerup', set(false)); h.addEventListener('pointercancel', set(false)); }

@@ -5,6 +5,11 @@
 @font-face { font-family: "Dosis"; font-weight: 500; src: url(fonts/dosis-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: "Dosis"; font-weight: 600; src: url(fonts/dosis-latin-600-normal.woff2) format("woff2"); }
 @font-face { font-family: "Big Shoulders Stencil"; font-weight: 700; src: url(../deadfront/fonts/big-shoulders-stencil-display-latin-700-normal.woff2) format("woff2"); }
+/* Origin's glass: Jost for names, Poiret One for numbers, Cormorant Garamond's italic for what a control says of itself */
+@font-face { font-family: "Jost"; font-weight: 400; src: url(fonts/jost-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 500; src: url(../deadfront/fonts/jost-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Poiret One"; font-weight: 400; src: url(fonts/poiret-one-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 600; src: url(fonts/cormorant-garamond-latin-600-italic.woff2) format("woff2"); }
 
 /* around the deck, where the screen is another shape: an unlit room */
 html[data-ui="strata"] #stage { background: #050506; }
@@ -31,7 +36,7 @@ html[data-ui="strata"] #canvas::after { content: none; }
 .st-hits { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .st-hit { position: absolute; overflow: hidden; cursor: pointer; touch-action: none; }
 .st-hit > * { display: none; }
-.st-hit > .tele-count { display: block; position: absolute; right: 16px; top: 9px; font: 600 15px/1 "Dosis", sans-serif; color: var(--st-ink); pointer-events: none; }
+.st-hit > .tele-count { display: block; position: absolute; right: 16px; top: 9px; font: 600 15px/1 var(--st-font, sans-serif); color: var(--st-ink); pointer-events: none; }
 
 /* a part that moves under a finger, and settles when it is let go */
 .st-spr { transition: transform .16s ease-out, opacity .12s linear; }

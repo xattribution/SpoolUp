@@ -1,4 +1,7 @@
+Cormorant Garamond: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
 Dosis: Copyright 2011 The Dosis Project Authors (https://github.com/googlefonts/dosis-vf)
+Jost: Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+Poiret One: Copyright 2011 The Poiret One Project Authors (https://github.com/alexeiva/poiretone)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

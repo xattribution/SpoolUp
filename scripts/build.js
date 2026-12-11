@@ -240,7 +240,8 @@ async function buildApp() {
     "",
     fs.readFileSync(path.join(ROOT, "public", "deadfront", "fonts", "OFL.txt"), "utf8"),
     "",
-    "== Font of the Strata interface, in TabletDeckServer.exe: Dosis",
+    "== Fonts of the Strata interface, in TabletDeckServer.exe: Cormorant Garamond, Dosis,",
+    "== Jost and Poiret One",
     "",
     fs.readFileSync(path.join(ROOT, "public", "strata", "fonts", "OFL.txt"), "utf8"),
   ].join("\n").replace(/\r?\n/g, "\r\n"));
