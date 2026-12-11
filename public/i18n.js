@@ -17,6 +17,8 @@
     "Close": ["Cerrar", "Fermer", "Schließen"],
     "Layout": ["Diseño", "Disposition", "Layout"],
     "Language": ["Idioma", "Langue", "Sprache"],
+    "Interface": ["Interfaz", "Interface", "Oberfläche"],
+    "Classic": ["Clásica", "Classique", "Klassisch"],
     "Each tablet and phone keeps its own choice.": ["Cada tablet y móvil guarda su propia elección.", "Chaque tablette et téléphone garde son propre choix.", "Jedes Tablet und Handy merkt sich seine eigene Wahl."],
     "Display": ["Pantalla", "Affichage", "Anzeige"],
     "Night mode": ["Modo nocturno", "Mode nuit", "Nachtmodus"],
@@ -596,7 +598,7 @@
   const originals = new WeakMap();
   const ATTRS = ["aria-label", "placeholder", "title"];
   function apply(root = document.body) {
-    const skip = (el) => el.closest && el.closest("#stage, #grid, #tabs, #cards, #layoutPick, #langPick, #pcLinkBtns, #voiceList, #gameNote, #teleNote, #teleStrip, #toast, #title, #statusText, .js-status, .js-intro-maker, script, style");
+    const skip = (el) => el.closest && el.closest("#stage, #grid, #tabs, #cards, #layoutPick, #uiPick, #langPick, #pcLinkBtns, #voiceList, #gameNote, #teleNote, #teleStrip, #toast, #title, #statusText, .js-status, .js-intro-maker, script, style");
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (skip(node.parentElement)) continue;

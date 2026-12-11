@@ -1465,4 +1465,6 @@
     };
     return current;
   };
+  // Classic is the first interface, and the one the layout editor always draws with.
+  if (window.DeckInterfaces) window.DeckInterfaces.register({ id: "classic", name: "Classic", render: window.renderCanvas });
 })();

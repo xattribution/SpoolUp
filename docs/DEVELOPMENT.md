@@ -483,6 +483,24 @@ of the HUD (plates, button materials, widgets, lit looks) is in
 `THEMES` in `public/app.js`; [DESIGN.md](DESIGN.md#adding-a-theme) has the
 steps. Theme fonts come from Google Fonts.
 
+### Interfaces
+
+An interface is a way to draw the same layout. Classic (`public/canvas.js`) is the
+only one today and the one a device starts with. Another one registers itself
+before `app.js` runs:
+
+```js
+window.DeckInterfaces.register({ id: "mine", name: "Mine", render(layout, D) { /* draw in #canvas */ return handle; } });
+```
+
+`render` gets the layout and the same `D` Classic gets, and returns the same
+handle (`render`, `dispose` and the paging functions `app.js` calls). Press
+through `D.bindButton`, `D.tapStep` and `D.bindTalk` and the server sees no
+difference. With two or more registered, Deck settings shows an Interface
+choice, kept per device as `interface`; `?ui=<id>` picks one for a visit, and
+`<html data-ui>` names the one on screen for CSS. The layout editor always
+draws with Classic. `tools/test-interfaces.js` checks the list.
+
 ## Translations
 
 Text is written in English and translated where it's shown, so layouts, keys

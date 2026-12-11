@@ -169,7 +169,7 @@
     if (gameInUse) note.textContent = tr(gameInUse.picked ? "Star Citizen {0}, from the folder picked in the PC app's Settings." : "Star Citizen {0}, found automatically.", `${gameInUse.channel}: ${gameInUse.dir}`);
     if (window.DeckTele) window.DeckTele.refresh(); // the game link's sentence and readouts, in this language
   };
-  const openPicker = () => { $("picker").classList.add("open"); applyTheme(document.documentElement.dataset.theme); fillLayoutPick(); fillLinks(); fillSounds(); fillSwipes(); fillAwake(); fillGame(); };
+  const openPicker = () => { $("picker").classList.add("open"); applyTheme(document.documentElement.dataset.theme); fillLayoutPick(); fillInterfaces(); fillLinks(); fillSounds(); fillSwipes(); fillAwake(); fillGame(); };
 
   // ---------- sounds ----------
 
@@ -305,6 +305,7 @@
     buildPicker();
     applyTheme(document.documentElement.dataset.theme);
     fillLayoutPick();
+    fillInterfaces();
     refreshStatus();
     fillSounds();
     fillAwake();
@@ -1190,6 +1191,22 @@
   // to switch layouts in place, without reloading (which would replay the intro and leave
   // full screen).
   let deckCanvas = null;
+  let deckUi = "";  // the interface that drew it
+  // The interface this device draws with (Deck settings), Classic until another is chosen.
+  // ?ui=<id> picks one for this visit without keeping it.
+  const interfaceNow = () => window.DeckInterfaces.get(new URLSearchParams(location.search).get("ui") || store.get("interface"));
+  function fillInterfaces() {
+    const list = window.DeckInterfaces.list();
+    $("uiRow").hidden = list.length < 2;
+    const pick = $("uiPick");
+    pick.innerHTML = "";
+    for (const { id, name } of list) pick.add(new Option(tr(name), id));
+    pick.value = interfaceNow().id;
+  }
+  $("uiPick").onchange = () => {
+    store.set("interface", $("uiPick").value);
+    if (layout && document.body.classList.contains("canvas-mode")) showLayout(layout);
+  };
   function showLayout(l) {
     layout = l;
     stopPaging(); // its panels are the old layout's
@@ -1197,7 +1214,12 @@
     document.title = tr(layout.name);
     if (layout.canvas || gridLayout()) {
       document.body.classList.add("canvas-mode");
-      deckCanvas = window.renderCanvas(layout, {
+      const ui = interfaceNow();
+      // Another interface drew the last one: it lets go of the stage first.
+      if (deckCanvas && deckUi !== ui.id) { deckCanvas.dispose(); deckCanvas = null; $("canvas").innerHTML = ""; }
+      deckUi = ui.id;
+      document.documentElement.dataset.ui = ui.id;
+      deckCanvas = ui.render(layout, {
         send, bindButton, bindTalk, buzz, store, refreshStatus, openPicker, openVoiceHelp, toggleFullscreen,
         tapStep, bindControl, toast, canPress: () => DEMO || connected(), stateOf,
         swiping: isSwiping, swipeMode: () => ({ two: twoOn(), one: oneOn() }), viewport,
