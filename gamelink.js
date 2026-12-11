@@ -13,9 +13,9 @@
 //     after one, actions pause for a while (ACTIONS_PAUSE_MS) and presses go by keys.
 //   - It reaches this PC only (sclocal.js). From the log, the player's file and the
 //     environment it takes a port number and nothing else.
-//   - The player's StarCitizen.exe is opened (read only, by scschema.js) only after the
-//     port has answered as gRPC, so it is never read for a player who hasn't turned the
-//     service on.
+//   - The player's StarCitizen.exe is opened (read only, by scschema.js) after a port has
+//     answered as gRPC: the game's own (2942), or one the player set. With the service
+//     off nothing answers there, and the exe stays closed.
 //
 // The server requires this (and the installer build inlines it, scripts/build.js), so it
 // uses Node's built-in modules only.
@@ -23,7 +23,6 @@
 const path = require("path");
 
 const DEFAULT_PORT = 2942;       // where the game listens unless told otherwise
-const OTHER_PORT = 50051;        // where players who moved it usually put it; tried last
 const TRY_MS = 3000;             // between tries in the first minute ...
 const TRY_FIRST_MS = 60000;
 const TRY_LATER_MS = 10000;      // ... after that ...
@@ -100,12 +99,14 @@ function create({ parts, settings, game = () => ({}), logFacts = () => null, use
     if (typeof g.exe === "string") return g.exe !== "";
     return Boolean(f && f.grewAt && now() - f.grewAt < LOG_GREW_MS && !f.quit);
   };
-  // Ports to try, best first. Only numbers pass.
+  // Ports to try, best first: where the player moved the service (the log, their file,
+  // the environment), then the game's own. That is the whole list, because what answers
+  // as gRPC on one of them has the exe read. Only numbers pass.
   const ports = (f) => {
     if (fake) return [fake.port].filter(validPort);
     let mine = 0;
     try { mine = Number(userPort()) || 0; } catch { mine = 0; }
-    const list = [f && f.port, mine, Number(env.GRPC_CLIENT_SERVER_PORT), DEFAULT_PORT, OTHER_PORT];
+    const list = [f && f.port, mine, Number(env.GRPC_CLIENT_SERVER_PORT), DEFAULT_PORT];
     return [...new Set(list.filter(validPort))];
   };
 

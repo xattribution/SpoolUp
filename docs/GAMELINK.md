@@ -107,15 +107,21 @@ random bytes through both readers and requires the same result.
    does nothing.
 2. It tries the ports in order: the one in this session's `Game.log`,
    `grpc.client.server.port` in that channel's `user.cfg`,
-   `GRPC_CLIENT_SERVER_PORT` in SpoolUp's own environment, 2942, then 50051.
-   From each source it takes a number from 1024 to 65535 and nothing else.
+   `GRPC_CLIENT_SERVER_PORT` in SpoolUp's own environment, then 2942. That is
+   the whole list: port 50051, where gRPC programs listen by default and where
+   early guides moved the game's service, gets a try when the log, the
+   player's `user.cfg` or the variable names it. From each source it takes a
+   number from 1024 to 65535 and nothing else.
    After three tries on a port that brought no frame (a refusal, or something
    that answers as gRPC and ends the stream), the next port gets its turn.
    Every 3 s in the first minute, then every 10 s, and every 60 s when a new
    try wouldn't change anything soon.
 3. Once something answers, one `Health/Check` call shows whether it speaks
-   gRPC. Only then is the exe opened: a player who never turned the service on
-   never has it read.
+   gRPC, and then the exe is opened. With the service off, nothing answers on
+   the game's port and the player has set no other, so the exe stays closed (a
+   test holds that, with gRPC programs on other ports). Another gRPC program on
+   the game's own port, or on the port the player set, also has the exe read:
+   nothing tells it from the game before the definitions are known.
 4. `scschema.load()` reads the definitions from the cache or the exe. A stream
    request that has fields means the build wants something SpoolUp doesn't
    know: the state is `unsupported` and nothing is guessed.

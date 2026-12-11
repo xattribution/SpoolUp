@@ -141,17 +141,34 @@ run("no-game: nothing is tried while Star Citizen isn't running, and a growing l
   assert.equal(w.loads[0], require("path").join("C:\\SC\\LIVE", "Bin64", "StarCitizen.exe"));
 });
 
-run("ports: the log's, the file's, the environment's, 2942, then 50051; three refusals each; only numbers pass", async (w) => {
+run("ports: the log's, the file's, the environment's, then 2942; three refusals each; only numbers pass", async (w) => {
   w.listening = new Set();
   w.facts = { service: "running", port: 3111, enabledBy: "cfg", grewAt: w.t };
   w.userPort = 3222; w.env.GRPC_CLIENT_SERVER_PORT = "3333";
   w.link.start(); await w.pass(60000);
-  assert.deepEqual(w.opened.slice(0, 15), [3111, 3111, 3111, 3222, 3222, 3222, 3333, 3333, 3333, 2942, 2942, 2942, 50051, 50051, 50051]);
+  assert.deepEqual(w.opened.slice(0, 15), [3111, 3111, 3111, 3222, 3222, 3222, 3333, 3333, 3333, 2942, 2942, 2942, 3111, 3111, 3111]);
   assert.equal(w.state(), "connecting", "the log says the service runs: keep trying");
   assert.deepEqual(w.loads, [], "the exe isn't read before the port has answered");
   const v = world({ listening: new Set(), userPort: 80, env: { GRPC_CLIENT_SERVER_PORT: "evil.example:2942" }, facts: { service: "unknown", port: 99999, enabledBy: "" } });
   v.mock = w.mock; v.link.start(); await v.pass(30000); v.link.stop();
-  assert.deepEqual([...new Set(v.opened)], [2942, 50051]);
+  assert.deepEqual([...new Set(v.opened)], [2942]);
+});
+
+// docs/GAMELINK.md, "From a frame to a lamp", step 3. 50051 is where gRPC programs listen
+// by default, and where early guides moved the game's service: SpoolUp goes there when
+// the player's own setting says so, and not otherwise.
+run("the service was never turned on: only the game's own port is tried, and the exe stays unread whatever speaks gRPC elsewhere", async (w) => {
+  w.listening = new Set([50051, 50052, 8080]);
+  w.facts = { service: "unknown", port: 0, enabledBy: "", grewAt: w.t };
+  w.link.start(); await w.pass(300000, 1000);
+  assert.deepEqual([...new Set(w.opened)], [2942]);
+  assert.deepEqual(w.loads, []);
+  assert.ok(!w.calls.length, "nothing was asked of anyone");
+  assert.equal(w.state(), "not-enabled");
+  // The player moves the service there themselves: now it is the game's port.
+  w.userPort = 50051; w.link.again(); await w.pass(15000);
+  assert.ok(w.opened.includes(50051));
+  assert.deepEqual(w.loads, [w.game.exe]);
 });
 
 run("how often: every 3 s for a minute, then every 10 s, and every 60 s while the build offers no service", async (w) => {
@@ -181,9 +198,10 @@ run("not-enabled after three refusals with no sign in the log; connecting while 
 });
 
 run("something else on the port: not counted as the game, the exe stays unread, the next port gets its turn", { grpc: false }, async (w) => {
+  w.userPort = 3222; w.listening = new Set([3222, 2942]);
   w.link.start(); await w.pass(12000);
   assert.deepEqual(w.loads, []);
-  assert.ok(w.opened.includes(50051));
+  assert.ok(w.opened.includes(3222) && w.opened.includes(2942), `tried: ${w.opened.join(" ")}`);
   assert.ok(["connecting", "not-enabled"].includes(w.state()));
   assert.equal(w.link.status().port, 0);
   assert.ok(!w.calls.some((c) => c.path.includes("TelemetryStream")));
@@ -388,19 +406,21 @@ run("actions pause twice as long when the next answer can't be read either, and 
 });
 
 run("a port that answers as gRPC and never sends a frame gives way to the next port, and is logged once", async (w) => {
-  // The game's own port (2942) isn't up yet. On 50051 something answers the health check
-  // and ends the stream each time, as a proxy with nothing behind it does.
-  w.listening = new Set([50051]);
+  // The game's own port (2942) isn't up yet. On the port left in the player's user.cfg
+  // something answers the health check and ends the stream each time, as a proxy with
+  // nothing behind it does.
+  w.userPort = 3222;
+  w.listening = new Set([3222]);
   w.link.start();
   const endStreams = async (seconds) => {
     for (let i = 0; i < seconds * 2; i++) {
       await w.pass(500);
       const l = w.last();
-      if (l.port === 50051 && l.stream && !l.closed) l.stream.onEnd({ grpc: 5, why: "status 5" });
+      if (l.port === 3222 && l.stream && !l.closed) l.stream.onEnd({ grpc: 5, why: "status 5" });
     }
   };
   await endStreams(40);
-  assert.ok(w.opened.filter((p) => p === 50051).length >= 3, `tried: ${w.opened.join(" ")}`);
+  assert.ok(w.opened.filter((p) => p === 3222).length >= 3, `tried: ${w.opened.join(" ")}`);
   const from = w.opened.length;
   w.listening.add(2942); // the game starts its service
   await endStreams(30);
@@ -408,7 +428,7 @@ run("a port that answers as gRPC and never sends a frame gives way to the next p
   assert.equal(w.last().port, 2942);
   w.frame(VEHICLE); await settle();
   assert.equal(w.state(), "live");
-  assert.equal(w.logs.filter((l) => l.includes("connected to Star Citizen on port 50051")).length, 1, w.logs.join(" | "));
+  assert.equal(w.logs.filter((l) => l.includes("connected to Star Citizen on port 3222")).length, 1, w.logs.join(" | "));
   assert.equal(w.logs.filter((l) => l.includes("the connection to Star Citizen ended (status 5)")).length, 1);
 });
 
