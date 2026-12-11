@@ -1163,6 +1163,7 @@ here and easy to change:
     worth a second look before it is on the window. Decided since: people read "game
     connection" (section 2, Naming).
 13. **Three new ground rules** (5, 6 and 7 in section 1) are proposed for `AGENTS.md`.
+    Decided since: `AGENTS.md` has them, and a fourth for what stays on the server.
 
 ## 16. Numbers
 

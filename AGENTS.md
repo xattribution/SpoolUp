@@ -32,8 +32,8 @@ Imperium Games.
 
 ## Ground rules
 
-How the key path and the routes work. Don't change these without the owner's
-agreement:
+How the key path, the routes and the game connection work. Don't change these
+without the owner's agreement:
 
 - **One press per tap.** A button presses its key or key combo once, through
   `tapButton()` in `server.js`. A control that is dragged or swiped sends one
@@ -46,6 +46,23 @@ agreement:
 - **Pairing on routes.** The WebSocket and every data route check the pairing
   code (`checkPairing()`), and the layout editor's routes also check
   `fromThisPC`. New routes do the same.
+- **An action is sent once.** A press that goes to the game as an action
+  (`action()` in `gamelink.js`) is written once. When the answer is lost or
+  can't be read, the outcome is unknown: no key follows and nothing is sent
+  again, the deck says "No answer from the game", and actions pause while
+  presses go by keys.
+- **The game's reports change what the deck shows.** A press comes from a tap,
+  a voice phrase or a step. What the game reports lights buttons, fills
+  readouts and decides which of the two paths a press the player just made
+  takes; it starts, repeats and holds back no press.
+- **The game connection goes to `127.0.0.1`.** `sclocal.js` connects to the
+  game on this PC by that literal address. There is no host parameter and no
+  setting for one, and the connection adds no route and no listening socket.
+- **The wallet, name, place and ids stay on the server.** `gamestate.js` reads
+  from a frame what its two tables name (`LAMPS`, `VALUES`) and nothing else,
+  so the aUEC balance, the player's name, where they are and the ids of a
+  ship, seat or gun reach no deck, no Stream Deck, no log and not the app
+  window.
 
 ## Code conventions
 

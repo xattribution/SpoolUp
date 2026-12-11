@@ -315,9 +315,12 @@ server.game.telemetry.trigger.actions.enabled = 0
 
 ## Rules
 
-The four ground rules in [AGENTS.md](../AGENTS.md) hold for both paths. The
-game connection adds these (they are in the code and the tests; adding them to
-AGENTS.md as ground rules is the owner's decision):
+The ground rules in [AGENTS.md](../AGENTS.md) hold for both paths. Four of
+them are the game connection's own since 2.3: an action is sent once, the
+game's reports change what the deck shows, the connection goes to
+`127.0.0.1`, and the wallet, name, place and ids stay on the server. Here they
+are in more detail, with the rest of what the game connection keeps (all of it
+is in the code and the tests):
 
 - **Never act because of something the game reported.** What the game reports
   changes what the deck shows, and which of two paths a press the player just
