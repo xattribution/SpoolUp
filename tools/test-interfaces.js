@@ -29,3 +29,11 @@ test("an interface needs an id and a render function, and an id is used once", (
   assert.throws(() => I.register({ id: "classic", render: draw }));
   assert.strictEqual(I.list()[0].name, "classic");
 });
+
+test("a hidden interface can be shown by its id and stays off the list", () => {
+  const I = fresh();
+  I.register({ id: "classic", name: "Classic", render: draw });
+  I.register({ id: "deadfront", name: "Deadfront", hidden: true, render: draw });
+  assert.deepStrictEqual(I.list(), [{ id: "classic", name: "Classic" }]);
+  assert.strictEqual(I.get("deadfront").id, "deadfront");
+});

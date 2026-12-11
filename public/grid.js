@@ -244,12 +244,12 @@
     register(def) {
       if (!def || typeof def.id !== "string" || !/^[a-z][a-z0-9-]*$/.test(def.id) || typeof def.render !== "function") throw new Error("DeckInterfaces.register: bad interface");
       if (interfaces.some((i) => i.id === def.id)) throw new Error(`DeckInterfaces.register: "${def.id}" is already there`);
-      interfaces.push({ id: def.id, name: String(def.name || def.id), render: def.render });
+      interfaces.push({ id: def.id, name: String(def.name || def.id), render: def.render, hidden: def.hidden === true });
     },
     // The interface with this id, or the first one when the id is unknown (a choice kept
     // from a version that had another list).
     get: (id) => interfaces.find((i) => i.id === id) || interfaces[0] || null,
-    list: () => interfaces.map(({ id, name }) => ({ id, name })),
+    list: () => interfaces.filter((i) => !i.hidden).map(({ id, name }) => ({ id, name })),
   };
 
   if (typeof window !== "undefined") { window.DeckGrid = DeckGrid; window.DeckWidgets = DeckWidgets; window.DeckInterfaces = DeckInterfaces; }
