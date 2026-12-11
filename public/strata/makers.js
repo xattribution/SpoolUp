@@ -4,6 +4,9 @@
 //           the plates are cards pulled out of it, the feeds are traces in lanes
 //   Origin  cut crystal fanned about a hinge far below the screen: the spine is a hand of
 //           leaves along the bottom, the pads are pills, the feeds are ribs sweeping to the rim
+//   RSI     instrument glass filed upright between two light bars: the spine is the row of
+//           index tabs along the top, one on each plate, the plates stand one behind the
+//           other, the pads are pointers that end where the light comes in
 (function () {
   'use strict';
   const ST = window.Strata, { Path, rgba, dot, fill, stroke, makeCanvas, TAU, rad } = ST.DRAW;
@@ -32,6 +35,17 @@
       mid: { x: 348, w: 498, y: 124, floor: 708 }, title: { x: 86, y: 99, room: 400, size: 19, page: { x: 852, y: 99, align: 'left' } },
       caps: { l: 6, lever: 3, r: 6 }, lever: { up: 92, down: 62, label: 46, room: 112, word: 14, wroom: 92 } };
   }
+  // RSI: the tabs that name the plates run along the top, each on its own plate's edge, and
+  // the plate stands on a foot between the two corners that hold set up and talk.
+  function rsiLayout() {
+    const plate = { x: 18, y: 132, w: 1158, h: 690 }, tabs = [], nw = 172, nh = 80;
+    for (let i = 0; i < SLOTS; i++) tabs.push({ x: 40 + i * 140, y: 66, w: 134, h: 66 });
+    return { W, H, plate, tabs, mode: { x: 22, y: 754, w: 156, h: 64 }, ptt: { x: 1016, y: 754, w: 156, h: 64, side: 'r', feedPt: [1172, 786] },
+      link: { x: 24, y: 8, w: 156, h: 40 }, alert: { x: 200, y: 4, w: 372, h: 40 }, top: { x: 580, y: 4, w: 600, h: 40 },
+      notches: [{ side: 'br', w: nw, h: nh }, { side: 'bl', w: nw, h: nh }], pad: { w: 176, h: 78, gap: 12, L: 118, inset: 30 / 0.55 }, k: 1,
+      mid: { x: 337, w: 520, y: 200, floor: 806 }, title: { x: 52, y: 168, room: 560, size: 22, page: { x: 1142, y: 168, align: 'right' } },
+      caps: { l: 6, lever: 3, r: 6 }, lever: { up: 70, down: 58, label: 27, word: 12 } };
+  }
   function drakeOutline(R, notches, k) {
     const { x, y, w, h } = R, pts = [[x, y], [x + w, y]], ch = [30 * k, 12 * k];
     const br = (notches || []).find(n => n.side === 'br');
@@ -43,6 +57,15 @@
   function originOutline(R, notches, k, inset) {
     inset = inset || 0; const x = R.x + inset, y = R.y + inset, w = R.w - inset * 2, h = R.h - inset * 2, big = Math.min(150 * k, R.h * 0.4) - inset, sm = 24 * k - inset * 0.6;
     return Path.round([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], [sm, big, sm, big], true);
+  }
+
+  // square, with the corners broken as a machinist leaves them, and a foot between two notches
+  function rsiOutline(R, notches, k) {
+    const { x, y, w, h } = R, c = 4 * k, pts = [[x, y], [x + w, y]], ch = [c, c];
+    const br = (notches || []).find(n => n.side === 'br'), bl = (notches || []).find(n => n.side === 'bl');
+    if (br) { pts.push([x + w, y + h - br.h], [x + w - br.w, y + h - br.h], [x + w - br.w, y + h]); ch.push(c, 10 * k, c); } else { pts.push([x + w, y + h]); ch.push(c); }
+    if (bl) { pts.push([x + bl.w, y + h], [x + bl.w, y + h - bl.h], [x, y + h - bl.h]); ch.push(c, 10 * k, c); } else { pts.push([x, y + h]); ch.push(c); }
+    return Path.cham(pts, ch, true);
   }
 
   // ---------- the glass itself and whatever holds it
@@ -108,6 +131,50 @@
     const g = x.createRadialGradient(L.W * 0.5, L.H * 1.25, 0, L.W * 0.5, L.H * 1.25, L.H * 1.1); g.addColorStop(0, 'rgba(70,52,28,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, L.W, L.H);
   }
 
+  // Instrument glass: water clear, lit from a bar at each side, with a scale ruled under the
+  // plate's name and a turned standoff at each corner it is held by.
+  function standoff(x, cx, cy, r) {
+    const g = x.createRadialGradient(cx - r * 0.35, cy - r * 0.45, 0, cx, cy, r); g.addColorStop(0, '#b4bfcc'); g.addColorStop(0.6, '#5b6572'); g.addColorStop(1, '#1d222a');
+    x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 5; x.shadowOffsetY = 1.5; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fillStyle = g; x.fill(); x.restore();
+    x.beginPath(); x.arc(cx, cy, r * 0.64, 0, TAU); x.strokeStyle = 'rgba(0,0,0,.42)'; x.lineWidth = 0.8; x.stroke();
+    x.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.26; x.lineTo(cx + Math.cos(a) * r * 0.32, cy + Math.sin(a) * r * 0.32); } x.closePath(); x.fillStyle = 'rgba(5,7,10,.92)'; x.fill();
+  }
+  function rsiBody(cv, R, O, L, opt) {
+    opt = opt || {}; const x = cv._x, k = L.k, c = RSI.col, reach = 76 * k;
+    fill(x, O, [8, 13, 22], opt.slide ? 0.9 : 0.6);
+    // what the two bars let in: brightest at the edge, gone a thumb's width in
+    x.save(); x.beginPath(); O.trace(x); x.clip();
+    for (const [x0, x1] of [[R.x, R.x + reach], [R.x + R.w, R.x + R.w - reach]]) { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, rgba(c.accent, 0.15)); g.addColorStop(1, rgba(c.accent, 0)); x.fillStyle = g; x.fillRect(Math.min(x0, x1), R.y, reach, R.h); }
+    x.restore();
+    stroke(x, O, c.etch, 0.07, 6 * k); stroke(x, O, c.etch, 0.6, 1.2);
+    x.save(); x.beginPath(); O.trace(x); x.clip(); x.translate(0, 3 * k); stroke(x, O, c.etch, 0.15, 1); x.restore();   // the ground edge, seen from above
+    const r = 6.5 * k, in_ = 15 * k;
+    if (opt.slide) { standoff(x, R.x + in_, R.y + in_, r); standoff(x, R.x + R.w - in_, R.y + in_, r); return; }
+    // the scale under the name: a tick every ten points, a longer one every fifty
+    const y = R.y + 46 * k, x0 = R.x + 34 * k, x1 = R.x + R.w - 34 * k;
+    x.strokeStyle = rgba(c.etch, 0.36); x.lineWidth = 1; x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y);
+    for (let i = 0, t = x0; t <= x1 + 0.5; i++, t += 10 * k) { x.moveTo(t, y); x.lineTo(t, y + (i % 5 ? 3 : 6.5) * k); }
+    x.stroke();
+    const nt = (L.notches || []).reduce((m, n) => Math.max(m, n.h), 0), nwid = (L.notches || []).reduce((m, n) => Math.max(m, n.w), 0);
+    for (const [sx, sy] of [[R.x + in_, R.y + in_], [R.x + R.w - in_, R.y + in_], [R.x + nwid + in_, R.y + R.h - in_], [R.x + R.w - nwid - in_, R.y + R.h - in_], [R.x + in_, R.y + R.h - nt - in_], [R.x + R.w - in_, R.y + R.h - nt - in_]]) standoff(x, sx, sy, r);
+  }
+  // the bars that light the glass: a milled channel with a slit of light on the side facing it
+  function rsiBase(cv, L) {
+    const x = cv._x, R = L.plate, k = L.k, c = RSI.col, n = L.notches[0] || { w: 0, h: 0 };
+    x.fillStyle = '#04070c'; x.fillRect(0, 0, L.W, L.H);
+    const g = x.createRadialGradient(L.W * 0.5, L.H * 0.42, 0, L.W * 0.5, L.H * 0.42, L.W * 0.62); g.addColorStop(0, 'rgba(20,38,64,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, L.W, L.H);
+    const bar = (bx, by, bw, bh, sx, sy, sw, sh) => {
+      const vert = bh > bw, m = x.createLinearGradient(bx, by, vert ? bx + bw : bx, vert ? by : by + bh); m.addColorStop(0, '#39424e'); m.addColorStop(0.5, '#1c222b'); m.addColorStop(1, '#0d1116');
+      x.fillStyle = m; x.fillRect(bx, by, bw, bh); x.strokeStyle = 'rgba(150,170,196,.28)'; x.lineWidth = 0.8; x.strokeRect(bx + 0.4, by + 0.4, bw - 0.8, bh - 0.8);
+      x.save(); x.shadowColor = rgba(c.accent, 0.9); x.shadowBlur = 9 * k; x.fillStyle = rgba([214, 236, 255], 0.9); x.fillRect(sx, sy, sw, sh); x.restore();
+    };
+    const y0 = R.y + 58 * k, y1 = R.y + R.h - n.h - 8 * k;
+    bar(R.x - 13 * k, y0, 10 * k, y1 - y0, R.x - 4.5 * k, y0 + 6 * k, 1.5 * k, y1 - y0 - 12 * k);
+    bar(R.x + R.w + 3 * k, y0, 10 * k, y1 - y0, R.x + R.w + 3 * k, y0 + 6 * k, 1.5 * k, y1 - y0 - 12 * k);
+    const fx0 = R.x + n.w + 10 * k, fx1 = R.x + R.w - n.w - 10 * k;
+    bar(fx0, R.y + R.h + 3 * k, fx1 - fx0, 8 * k, fx0 + 6 * k, R.y + R.h + 3 * k, fx1 - fx0 - 12 * k, 1.5 * k);
+  }
+
   // ---------- feeds: how a pad's groove reaches the edge that lights it
   // Drake routes them like traces to an edge connector, in lanes, bending at 45 degrees.
   function drakeFeeds(pads, side, R, connY, k) {
@@ -131,6 +198,12 @@
       const sx = inner(p), cy = p.y + p.h / 2, ex = far + sgn * (14 + 16 * i) * k;
       p.feed = Path.cubic([ex, by], [ex, by + (cy - by) * 0.62], [ex + (sx - ex) * 0.45, cy], [sx, cy], 30); p.feedPt = [sx, cy];
     });
+  }
+
+  // RSI takes each one straight in from the bar beside it: the shortest way light can go.
+  function rsiFeeds(pads, side, R) {
+    const edge = side === 'l' ? R.x : R.x + R.w;
+    for (const p of pads) { const px = side === 'l' ? p.x : p.x + p.w, cy = p.y + p.h / 2; p.feed = Path.line([edge, cy], [px, cy]); p.feedPt = [px, cy]; }
   }
 
   // where the pads of a column sit: stacked up from the bottom corner, leaning in along a thumb's arc
@@ -226,5 +299,66 @@
     },
   };
 
-  ST.MAKERS = { drake: DRAKE, origin: ORIGIN };
+  // A pointer: a pad whose end toward the light is a point, with a chevron set in that
+  // point as its pilot. t is how deep the point is, b the chevron's width, g the gap.
+  const NOSE = { t: 16, b: 6, g: 3, half: 39 };
+  function pointer(p, k) {
+    const { t, b, g } = NOSE, hh = Math.min(p.h / 2, NOSE.half * k), cy = p.y + p.h / 2, r = p.side === 'r', X = v => (r ? p.x + p.w - v : p.x + v), in_ = t + b + g;
+    const whole = [[X(t), p.y], [X(p.w), p.y], [X(p.w), p.y + p.h], [X(t), p.y + p.h]], body = [[X(in_), p.y], [X(p.w), p.y], [X(p.w), p.y + p.h], [X(in_), p.y + p.h]];
+    if (hh < p.h / 2 - 0.5) { whole.push([X(t), cy + hh]); body.push([X(in_), cy + hh]); }
+    whole.push([X(0), cy]); body.push([X(b + g), cy]);
+    if (hh < p.h / 2 - 0.5) { whole.push([X(t), cy - hh]); body.push([X(in_), cy - hh]); }
+    const cut3 = pts => Path.cham(pts, pts.map((q, i) => (i === 1 || i === 2 ? 3 * k : 0)));
+    return { shape: cut3(whole), body: cut3(body), pilot: new Path([[X(0), cy], [X(t), cy - hh], [X(t + b), cy - hh], [X(b), cy], [X(t + b), cy + hh], [X(t), cy + hh]], true), in_ };
+  }
+
+  const RSI = {
+    id: 'rsi', name: 'RSI', arc: 0,
+    col: { etch: [150, 186, 222], ink: [230, 241, 252], accent: [79, 179, 255], green: [70, 215, 154], amber: [255, 178, 62], red: [255, 92, 86], blue: [124, 164, 255] },
+    // Exo 2 is the deck's own face and the page brings it, so no copy is shipped. Where the
+    // page could not fetch it (a tablet with no way out of the house), Dosis stands in for
+    // as long as these plates stand.
+    font: { label: '"Exo 2"', lw: 600, lt: 0.07, value: '"Exo 2"', vw: 400, vs: 0.9, tab: 0.6, word: '"Exo 2"', ww: 500, wt: 0.07, mark: '"Exo 2"', mw: 700, mt: 0.16, fig: '"Exo 2"', fw: 500, css: '"Exo 2", sans-serif',
+      page: '"Exo 2"', spare: 'Dosis' },
+    faces: ['600 16px "Exo 2"', '500 16px "Exo 2"', '400 40px "Exo 2"', '700 20px "Exo 2"', '600 16px Dosis', '500 16px Dosis', '400 40px Dosis'],
+    under: [5, 8, 13],
+    layout: rsiLayout, outline: rsiOutline, body: rsiBody, backdrop: rsiBase, feeds: rsiFeeds,
+    // straight columns, standing on the shoulders beside the foot
+    column(specs, side, R, L, floor) { const bl = L.notches.find(n => n.side === 'bl'); return column(this, specs, side, R, L, side === 'l' && bl ? bl.h : floor); },
+    padShape(r, k) { return r.side ? pointer(r, k || 1).shape : cut(r, [2, 9 * (k || 1), 2, 2]); },
+    // the pilot: the chevron in the pad's point. rx is what it takes from the room for a name.
+    pilot(p, k) { const q = pointer(p, k); return { pilot: q.pilot, body: q.body, tx: p.side === 'r' ? 0 : q.in_ - 4, rx: p.side === 'r' ? q.in_ + 18 : 18 }; },
+    // back plates stand straight behind, each a little smaller and its top edge one step higher
+    stack(d, L) { return { tx: 0, ty: -14.1 * L.k * d, s: 1 - 0.018 * d }; },
+    front: { tx: 0, ty: 14, s: 1.02 },
+    // a key: one corner cut, and its pilot a bar down the side the light reaches first
+    keyShape(r) { return cut(r, [2, 9, 2, 2]); },
+    keyPilot(r) { return Path.rect(r.x + 6, r.y + 9, 3, r.h - 18); },
+    chip(r) { return cut(r, [1, 5, 1, 1]); },
+    // an index tab: it stands on its own plate's top edge, so the one in front is lowest,
+    // and the line along its foot is lit by how far forward its plate is
+    tabShape(t) { return cut(t, [3, 12, 0, 0]); },
+    tabMark(t) { return Path.line([t.x + 3, t.y + t.h - 1.5], [t.x + t.w - 3, t.y + t.h - 1.5]); },
+    lift: [0, 8, 16, 16],
+    // the keys in the middle stand in a ladder: two rails up from the bar under the foot,
+    // and a rung between the rows
+    bus(b) {
+      const by = b.R.y + b.R.h, x1 = b.rows[0].x1 + 12, top = b.rows[0].top - 6;
+      return [Path.line([b.x, by], [b.x, top]), Path.line([x1, by], [x1, top]), Path.line([b.x, top], [x1, top])].concat(b.rows.map(r => Path.line([b.x, r.foot + 5], [x1, r.foot + 5])));
+    },
+    // the gear lever's grip: a bar of satin aluminum with two knurled bands and a lit index
+    gripBox: { w: 104, h: 52 },
+    grip(x, cx, cy) {
+      const w = 92, h = 34, r = { x: cx - w / 2, y: cy - h / 2, w, h }, sh = pill(r, 8), g = x.createLinearGradient(0, r.y, 0, r.y + h);
+      g.addColorStop(0, '#c3ccd6'); g.addColorStop(0.35, '#8791a0'); g.addColorStop(0.7, '#4a525f'); g.addColorStop(1, '#232830');
+      x.save(); x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 7; x.shadowOffsetY = 3; x.beginPath(); sh.trace(x); x.fillStyle = g; x.fill(); x.restore();
+      x.save(); x.beginPath(); sh.trace(x); x.clip(); x.fillStyle = 'rgba(8,11,15,.62)';
+      for (const bx of [r.x + 14, r.x + w - 24]) for (let i = 0; i < 4; i++) x.fillRect(bx + i * 3, r.y, 1.4, h);
+      x.restore();
+      x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(220,232,246,.5)'; x.lineWidth = 1; x.stroke();
+      x.save(); x.shadowColor = rgba(this.col.accent, 0.9); x.shadowBlur = 6; x.fillStyle = rgba(this.col.accent, 1); x.fillRect(cx - 1.25, r.y + 6, 2.5, h - 12); x.restore();
+    },
+  };
+
+  ST.MAKERS = { drake: DRAKE, origin: ORIGIN, rsi: RSI };
 })();

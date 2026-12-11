@@ -593,7 +593,14 @@ or `?demo&ui=strata` on the "Try it" page), is cut for a tablet held
 sideways, and hands a phone to Classic.
 
 The glass is a maker's, and the maker follows the deck's theme. There are
-two. Drake racks wired safety glass in a card cage: the spine is a rack down
+three. RSI, the deck's default theme, files instrument glass upright between
+two light bars: the spine is a row of index tabs along the top, each standing
+on its own plate's edge, so the tab of the plate in front is the lowest; the
+plates behind stand straight behind it, each a step higher; the pads are
+pointers whose point toward the light bar holds a chevron for a pilot, fed
+straight in from the bar; the keys in the middle stand in a ladder up from the
+bar under the plate's foot; and set up, fullscreen and TALK are in the two
+corners beside that foot. Drake racks wired safety glass in a card cage: the spine is a rack down
 the left, the pads are cut-corner stencils with the pilot as a strip beside
 them, the feeds are traces in lanes, and the plates behind sit up and to the
 right. Origin fans cut crystal about a hinge far below the screen: the plate
@@ -601,7 +608,11 @@ takes the whole width, the spine is a hand of leaves along the foot, the pads
 are pills with a lens for a pilot and their names in the middle, the feeds are
 ribs sweeping down to the rim, what a control says of itself is in lower-case
 italics, and the gear lever is a pearl knob. A theme with no glass of its own
-yet gets Drake's. Changing the theme cuts the plates again with the same one
+yet gets Drake's. RSI's lettering is Exo 2, which the deck's page fetches, so
+no file is added for it; a maker names such a face in `font.page`, and where
+it hasn't come by the time the plates are built (2.5 seconds at most, or no
+internet) the maker's `font.spare`, a face Strata ships, takes its place for
+as long as those plates stand. Changing the theme cuts the plates again with the same one
 in front, and `?maker=<id>` shows one maker's glass under any theme.
 
 | file | what it does |
@@ -611,11 +622,11 @@ in front, and `?maker=<id>` shows one maker's glass under any theme.
 | `deck.js` | the plates: lays a panel out, draws it, puts a clear element over each control and binds it, moves the parts under a finger |
 | `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
 | `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the middle, how many pads a side holds), the cut of the glass, the shape of a pad, a key and a place in the spine, where a pilot is, how a pad is fed, how the plates stack and what the gear lever's grip is. `deck.js` asks the maker for all of these and draws nothing of its own shape |
-| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Dosis for Drake; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Drake's stencil face and Jost's medium weight are Deadfront's files) |
+| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Dosis for Drake and as RSI's spare; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Drake's stencil face and Jost's medium weight are Deadfront's files) |
 
 A panel's first controls go down the two sides of its plate, as pads fed by a
 groove from the edge (on Drake's glass seven on the left and six on the right
-above TALK, on Origin's six a side); the
+above TALK, on Origin's and RSI's six a side); the
 rest are keys in the middle on one shared feed, and more than a plate holds
 go to further pages of the same plate (MORE). The mechanisms written in a
 panel take the middle of its plate: the three levels are beams with a bead to

@@ -205,7 +205,12 @@ test("the plates draw the HUD; a press is sent, shown and recorded, and a refuse
   await drawn(page);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.ui), "strata");
   assert.equal(await page.locator(".st-deck").count(), 1);
-  assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.maker), "drake");
+  // with no theme chosen the deck's is RSI, and so is the glass. Its lettering is the face the
+  // page fetches; this browser has no way out, so the face the plates ship stands in for it
+  assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.maker), "rsi");
+  assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.face), "spare");
+  const index = await center(page, tab("Pilot")), glass = await page.locator('.st-plate[data-depth="0"]').boundingBox();
+  assert.ok(index.y < glass.y + 40 && index.box.height >= 44, "the index tabs are along the top");
   assert.equal(await page.locator("#canvas .hud-btn").count(), 0, "nothing of Classic is on the stage");
   // the Pilot plate is in front: thirteen pads down its sides, the rest as keys, and the top bar's five
   assert.equal(await page.locator(tab("Pilot")).getAttribute("aria-pressed"), "true");
@@ -278,6 +283,10 @@ test("Origin's theme gets Origin's glass: a press is shown and recorded, it rest
   await page.evaluate(() => document.querySelector('.card[data-theme="aegis"]').click());
   await page.waitForTimeout(800);
   assert.equal(await maker(), "drake");
+  // RSI's theme files it upright, with the same plate in front
+  await page.evaluate(() => document.querySelector('.card[data-theme="rsi"]').click());
+  await page.waitForFunction(() => { const d = document.querySelector(".st-deck"); return d && d.dataset.maker === "rsi" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
+  assert.equal(await page.locator(tab("Shields")).getAttribute("aria-pressed"), "true");
   await page.evaluate(() => document.querySelector('.card[data-theme="origin"]').click());
   await page.waitForFunction(() => { const d = document.querySelector(".st-deck"); return d && d.dataset.maker === "origin" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
   assert.equal(await page.locator(".st-deck").count(), 1);

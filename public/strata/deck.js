@@ -144,7 +144,7 @@
     // A pad's name and, under it, what it says of itself: ranged left from the pilot, or
     // set in the middle where the maker's pads are cut that way.
     function padText(x, p, label, word, wcol, la, quiet) {
-      const cen = mk.center, lx = cen ? p.x + p.w / 2 : p.x + p.pl.tx + 12, room = cen ? p.w - 56 : p.w - p.pl.tx - (p.side === 'r' ? 30 : 22), align = cen ? 'center' : 'left';
+      const cen = mk.center, lx = cen ? p.x + p.w / 2 : p.x + p.pl.tx + 12, room = cen ? p.w - 56 : p.w - p.pl.tx - (p.pl.rx || (p.side === 'r' ? 30 : 22)), align = cen ? 'center' : 'left';
       const fl = fitText(label, room, 16, B.label, true), y0 = cen ? p.y + p.h / 2 + (fl.lines.length > 1 ? -4 : 5) - (word ? 8 : 0) : p.y + 27;
       fl.lines.forEach((s, i) => say(x, B.label, s, lx, y0 + i * fl.size * 1.14, { size: fl.size, track: fl.track, squeeze: fl.squeeze, a: la, align }));
       if (!quiet && word) sayFit(x, B.word, word, lx, p.y + p.h - (cen ? 15 : 12), room, 13, { col: wcol, a: wcol === c.etch ? 0.82 : 1, align });
@@ -356,7 +356,7 @@
         const t = L.tabs[i], more = N > 8 && i === 7, pi = spine * per + i; if (!more && (i >= per || pi >= N)) continue;
         const sel = !more && pi === F.pi, sh = mk.tabShape(t), ink = sel ? DARK : c.ink, depth = more ? -1 : W.findIndex(w => w.pi === pi), cen = mk.center, tx = cen ? t.x + t.w / 2 : t.x + 13, align = cen ? 'center' : 'left';
         // a leaf is turned on its fan and lifted by how far forward its plate is
-        const lift = mk.lift && depth >= 0 ? mk.lift[depth] : 0, mcx = t.x + t.w / 2, mcy = t.y + t.h / 2;
+        const lift = mk.lift ? mk.lift[depth >= 0 ? depth : 3] || 0 : 0, mcx = t.x + t.w / 2, mcy = t.y + t.h / 2;
         x.save(); if (t.rot || lift) { x.translate(mcx, mcy); x.rotate(t.rot || 0); x.translate(-mcx, -mcy - lift); }
         if (sel) fill(x, sh, c.accent, 1); else { frost(x, sh, { col: c.etch, a: 0.1, dpr }); if (hc) stroke(x, sh, c.ink, 0.7, 1.2); }
         if (!sel) { const mark = mk.tabMark(t); if (mark.closed) { if (depth > 0) fill(x, mark, c.accent, depth === 1 ? 0.9 : 0.45); else stroke(x, mark, c.etch, 0.5, 1); } else groove(x, mark, depth > 0 ? { col: c.accent, a: depth === 1 ? 0.8 : 0.4, lit: 1, w: 1.8, fade: 0 } : { etch: c.etch, ea: 0.4, w: 1.8 }); }
@@ -611,8 +611,14 @@
     // The faces are waited for, so nothing is engraved in a stand-in; a deck that can't
     // be built (no memory for its glass, say) is handed back.
     const faces = document.fonts && document.fonts.load ? Promise.all(mk.faces.map(face => document.fonts.load(face).catch(() => null))) : Promise.resolve();
-    Promise.race([faces, new Promise(res => setTimeout(res, 2500))]).then(() => {
+    Promise.race([faces, new Promise(res => setTimeout(res, 2500))]).then(got => {
       if (dead) return;
+      // A face the page was to bring that didn't come in time: the maker's spare takes its
+      // place for as long as these plates stand, so a name fitted in one is never drawn in the other.
+      if (f.page && !(got && mk.faces.every((face, i) => !face.includes(f.page) || (got[i] && got[i].length)))) {
+        for (const b of Object.values(B)) if (b.font === f.page) b.font = f.spare;
+        root.style.setProperty('--st-font', f.spare + ', sans-serif'); root.dataset.face = 'spare';
+      }
       mk.backdrop(baseCv, L); mk.body(bodyCv, R, O, L);
       wire();
     }).catch(fail);
