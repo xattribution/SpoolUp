@@ -512,15 +512,40 @@ say. It is registered hidden while it is being finished, so
 page) shows it. It is drawn for a tablet held sideways; a phone that asks for
 it gets Classic.
 
-The panel is built by a maker, and the maker follows the deck's theme: the
-Origin theme gets Origin's panel (ivory and gold, round instruments, a crown
-with the panels' names around it for the panel bus), and a theme with no maker
-of its own yet gets Drake's (steel, hazard stripes, a row of breakers).
-Changing the theme rebuilds the panel in place. `?maker=<id>` shows one
-maker's panel under any theme. A maker is an entry in `makers.js` (materials,
-colors, fonts, how many panels its bus shows at once) plus whatever the parts
-draw differently for it; the layout mapping, the truth model and every press
-are the same for all of them.
+The panel is built by a maker, and the maker follows the deck's theme. There
+are three: the RSI theme, which is the deck's default, gets RSI's panel (satin
+blue-gray aluminum in flush machined sub-panels, flat glass pushbuttons with
+cut corners, rectangular glass instruments, and two rows of three lit
+pushbuttons for the panel bus, of which one stays in); the Origin theme gets
+Origin's (ivory and gold, round instruments, a crown with the panels' names
+around it for the panel bus); and a theme with no maker of its own yet gets
+Drake's (steel, hazard stripes, a row of breakers). Changing the theme
+rebuilds the panel in place. `?maker=<id>` shows one maker's panel under any
+theme.
+
+A maker is an entry in `makers.js`: materials, colors, fonts, how fast its
+lamps come up, how many panels its bus shows at once. A maker whose parts have
+a form of their own also brings a kit, `MAKERS.<id>.kit`, set by a file of its
+own that loads after `parts.js` (`rsi.js` is RSI's). `parts.js` asks for a kit
+entry by name at the top of each part (`kit(d, 'plate')`, `'window'`, `'cap'`,
+`'key'`, `'ann'`, `'eyebrow'`, `'instruments'`, `'lens'`, `'bezelKeys'`,
+`'gear'`, `'power'`, `'bus'`, `'limiter'`, `'guard'`) and `lenses.js` reads
+`kit.face`. An entry is either a function that draws the part's metal, or an
+object of that part's sizes and the functions for its pieces; a part with no
+entry is drawn the way `parts.js` draws it for Drake and Origin, which bring
+no kit. What a kit draws is the form only. The mechanisms (`Key`, `Slider`,
+`tap`, the lamps, `d.act`), the layout mapping, the truth model and every
+press are the same for all makers: a bus draws its own selector but gives back
+`br`, `show`, `light` and `page` as the others do, and tells the panel of a
+choice only through `d.act({ type: 'panel', slot })` and
+`d.act({ type: 'bus', page })`.
+
+RSI's lettering is Exo 2, the face the deck's own page loads for that theme,
+so no font file is added for it. A maker names such a face in `fonts.page`,
+and the panel waits for it for up to 2.5 seconds before the legends are
+fitted; where it doesn't arrive (no internet), the maker's `fonts.spare`, a
+face the panel ships, is used for as long as that panel stands, so a legend
+fitted to one face is never shown in the other.
 
 | file | what it does |
 |---|---|
@@ -528,13 +553,14 @@ are the same for all of them.
 | `ship.js` | reads a layout for the panel (`readLayout`) and binds every control to its button through `D`; shows what the PC and the game say |
 | `panel.js` | the panel itself: bakes the metal, runs the lamps and the frame loop, fits legends |
 | `parts.js` | the controls: keys, levers and faders, the eyebrow's windows, the panel bus, the key bank, the guarded handle |
+| `rsi.js` | RSI's kit: its own drawing of the plates, keys, panel bus, instrument bezels, levers and the guarded handle's cover |
 | `lenses.js` | the three instruments |
 | `relief.js`, `makers.js` | the height field the metal is lit from, and each maker's materials, colors and fonts |
 | `deadfront.css`, `fonts/` | the moving parts' styles and the lettering (fonts under the SIL Open Font License, `fonts/OFL.txt`) |
 
 Any layout with panels works. Its panels become the positions of the panel bus
 (six breakers to a bus page on Drake's panel, four names around Origin's
-crown), the buttons of the panel that is up fill the key bank
+crown, six pushbuttons on RSI's), the buttons of the panel that is up fill the key bank
 (nine to a page), and the first lever, the first three levels with their power
 switches, the first fader and the first slide-to-confirm in the layout go to
 the panel's own gear lever, power levers, fader and guarded handle; those
@@ -552,8 +578,9 @@ The metal is drawn once, on the CPU, when the panel is built; WebGL only adds
 the light that lamps throw on it and is optional (`?nogl` tries the panel
 without it). The frame loop stops a moment after the last change and starts
 again on the next one, so an idle panel asks for no frames.
-`tools/test-deadfront.js` checks that, and what the panel makes of every
-built-in layout.
+`tools/test-deadfront.js` checks that for each maker, and what the panel
+makes of every built-in layout. Its browser tests name the maker they mean
+(`kept: { theme: "drake" }`); the one with no theme kept draws RSI's.
 
 #### Strata
 

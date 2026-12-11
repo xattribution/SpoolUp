@@ -73,12 +73,20 @@
       this.keys = []; this.spec = o.spec || {}; this.onAct = null; this.onKey = null; this.swiping = o.swiping || (() => false);
     }
     async build() {
-      const mk = this.mk, L = this.L, root = this.root, f = mk.fonts;
+      let mk = this.mk, f = mk.fonts; const L = this.L, root = this.root;
       // Letters are painted into the metal, so the faces have to be there before the bake.
       // A face that will not load is no reason to show nothing: the bake goes ahead without it.
       const faces = ['700 20px "Big Shoulders Stencil"', '800 20px "Big Shoulders"', '600 20px "Big Shoulders"', '600 20px "Barlow Condensed"'];
       if (mk.id === 'origin') faces.push('600 20px "Cinzel"', '700 20px "Cormorant Garamond"', '600 20px "Jost"', '500 20px "Jost"');
-      await Promise.all(faces.map(x => document.fonts.load(x).catch(() => null)));
+      const load = x => document.fonts.load(x).catch(() => null), shipped = Promise.all(faces.map(load));
+      // A maker may letter in a face the deck's page brings from outside the PC (RSI's Exo 2).
+      // It gets a moment to arrive and no more. Without it the maker's spare face is used, on
+      // this panel for good, so a legend fitted to one face is never shown in the other.
+      if (f.page) {
+        const got = await Promise.race([Promise.all(f.page.map(load)), new Promise(done => setTimeout(done, 2500))]);
+        if (!got || got.some(x => !x || !x.length)) this.mk = mk = Object.assign({}, mk, { fonts: f = Object.assign({}, f, f.spare) });
+      }
+      await shipped;
       if (this.dead) return this;
       root.dataset.maker = mk.id; root.classList.toggle('hc', this.hc);
       root.style.width = L.W + 'px'; root.style.height = L.H + 'px';

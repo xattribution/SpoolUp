@@ -85,5 +85,53 @@
     ],
   };
 
-  (window.Deadfront = window.Deadfront || {}).MAKERS = { drake, origin, M };
+  // Roberts Space Industries: machined, anodized, clean. Its drawing of the parts is a kit
+  // of its own (rsi.js); this is what the kit is made of.
+  const rsi = {
+    id: 'rsi', name: 'RSI', plate: 'ROBERTS SPACE INDUSTRIES · AVIONICS UNIT 2942-A',
+    busPer: 6,                              // two rows of three pushbuttons, wide enough to read a name on
+    // lamps: LEDs. On is on and off is off, with nothing in between to watch.
+    lamp: { rise: 34, fall: 62 },
+    needle: { k: 260, c: 31 },             // driven, not sprung: it goes where it is sent and stops
+    // Exo 2 is the deck's own face, and the page brings it (index.html), so the panel ships no
+    // copy. `page` is what to wait for before the bake; where the page could not fetch it
+    // (a tablet with no way out of the house), `spare` takes its place in every legend: a face
+    // the panel does ship. fig, adv and txt set the instruments' figures for a wide face: the
+    // size of a digit, its advance, and the size of a line in the log.
+    fonts: { legend: '"Exo 2"', num: '"Exo 2"', small: '"Exo 2"', legendW: 600, numW: 600, track: '.05em', legendScale: 0.74, numScale: 0.8, fig: 0.84, adv: 0.6, txt: 0.8,
+      page: ['600 20px "Exo 2"'],
+      spare: { legend: '"Barlow Condensed"', num: '"Barlow Condensed"', small: '"Barlow Condensed"', track: '.07em', legendScale: 0.98, numScale: 1.05, fig: 1, adv: 0.5, txt: 1 } },
+    light: { dir: nrm([-0.15, -0.6, 0.78]), key: 0.92, keyColor: [0.97, 0.985, 1.0], amb: 0.3, ambColor: [0.8, 0.9, 1.0], aoK: 0.24, aoK2: 0.06, shadowSlope: 0.65, relief: 1, fall: 0.2 },
+    floor: 0.045,
+    lit: { white: '#eaf5ff', green: '#4fe592', amber: '#ffb43c', red: '#ff4c4f', blue: '#4fb3ff' },
+    // dark glass by day and by night, cool white and cyan on it
+    face: { day: { bg: '#04070a', bg2: '#0a1118', ink: '#e6f4ff', dim: '#7ea4c0', faint: '#263d4e', hand: '#5fdcff', green: '#4fe592', amber: '#ffb43c', red: '#ff4c4f', blue: '#4fb3ff' },
+      night: { bg: '#030507', bg2: '#070c11', ink: '#c5dcec', dim: '#5f8098', faint: '#1c2e3b', hand: '#52c6e8', green: '#45cc82', amber: '#eba232', red: '#ee4346', blue: '#469fe4' } },
+    engrave: { off: 'rgba(206,228,246,.085)', hi: 'rgba(0,0,0,.5)' },
+    mats: [
+      { c: '#000000' },
+      { c: '#5d6a77', gk: 2, grain: 0.07, bump: 0.03, rough: 0.46, spec: 0.3, metal: 0.45, env: 0.08 },      // PLATE: satin anodized aluminum, blue-gray
+      { c: '#566370', gk: 2, grain: 0.07, bump: 0.03, rough: 0.46, spec: 0.3, metal: 0.45, env: 0.08 },      // PLATE2: the same from another batch
+      { c: '#0b0f13', rough: 0.9, spec: 0.04 },                                                             // CHASSIS: the floor of a milled channel
+      { c: '#414c57', gk: 1, grain: 0.06, rough: 0.6, spec: 0.16, metal: 0.3 },                             // POCKET: a milled strip, left as cut
+      { c: '#04070a', rough: 0.12, spec: 1.3, env: 0.9 },                                                   // GLASS
+      { c: '#8d9aa7', gk: 4, grain: 0.07, bump: 0.035, rough: 0.34, spec: 0.8, metal: 0.85, env: 0.3 },     // BEZEL: clear anodized, turned
+      { c: '#20272e', gk: 1, grain: 0.07, rough: 0.5, spec: 0.35, metal: 0.4, env: 0.1 },                   // CAP: a key's frame, black anodized
+      { c: '#a3afba', gk: 4, grain: 0.06, bump: 0.03, rough: 0.3, spec: 1.0, metal: 1, env: 0.45 },         // KNOB: bare machined aluminum
+      { c: '#2f9de6', rough: 0.4, spec: 0.5, env: 0.2 },                                                    // ACCENT: the index color
+      { c: '#12161a', gk: 5, grain: 0.3, rough: 0.8, spec: 0.12 },                                          // RUBBER
+      { c: '#b0251f', gk: 1, grain: 0.05, rough: 0.4, spec: 0.5, metal: 0.3, env: 0.2 },                    // RED: anodized
+      { c: '#04070a', rough: 0.9 },                                                                         // FACE
+      { c: '#b3bdc6', gk: 1, grain: 0.06, rough: 0.3, spec: 1.0, metal: 1, env: 0.4 },                      // BOLT: a countersunk screw
+      { c: '#05070a', rough: 0.95, spec: 0.03 },                                                            // SLOT
+      { c: '#081016', rough: 0.14, spec: 1.2, env: 0.8 },                                                   // JEWEL
+      { c: '#7f8c98', gk: 1, grain: 0.06, rough: 0.36, spec: 0.8, metal: 0.85, env: 0.3 },                  // CAP2: a key of the deck's own, its frame left bare
+      { c: '#20272e', gk: 1, grain: 0.07, rough: 0.5, spec: 0.35, metal: 0.4, env: 0.1 },                   // CAP3 (unused)
+      { c: '#c0c9d1', gk: 4, grain: 0.05, rough: 0.22, spec: 1.2, metal: 1, env: 0.7 },                     // STEEL
+      { c: '#dfeaf2', rough: 0.6 },                                                                         // INLAY: white fill
+      { c: '#34090a', rough: 0.13, spec: 1.2, env: 0.85 },                                                  // RUBY: red glass
+    ],
+  };
+
+  (window.Deadfront = window.Deadfront || {}).MAKERS = { drake, origin, rsi, M };
 })();

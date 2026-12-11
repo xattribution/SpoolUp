@@ -1,6 +1,7 @@
 // lenses.js: the instruments behind the glass. Three planes: the scale, the
 // hands (which cast a shadow on it), and the glass. Everything drawn is a reading.
-// Drake builds strip gauges and tapes in bolted boxes; Origin builds dials.
+// Drake builds strip gauges and tapes in bolted boxes; Origin builds dials. A maker with a
+// kit says which of the two its glass takes and how it is drawn on (kit.face).
 (function () {
   'use strict';
   const DFX = window.Deadfront, { S } = DFX.DECK, { clamp, mix } = DFX.RF;
@@ -22,13 +23,18 @@
   function shipPath(cx, cy, k) { const p = [[0, -30], [9, -16], [11, 6], [22, 20], [22, 27], [9, 23], [6, 30], [-6, 30], [-9, 23], [-22, 27], [-22, 20], [-11, 6], [-9, -16]]; return 'M' + p.map(q => f1(cx + q[0] * k) + ' ' + f1(cy + q[1] * k)).join('L') + 'Z'; }
 
   // ----- shared pieces, drawn in each maker's hand -----
+  // dr: the strips and tapes (Drake's family of faces, for a rectangular glass) and not the
+  // dials. A kit's face says `rect` for the first, and may bring the color of its hands and
+  // its own flag for no data. A wide lettering face sets its figures smaller and further
+  // apart, and the lines of the log smaller (fonts.fig, adv, txt).
   function styleOf(d) {
-    const dr = d.mk.id === 'drake';
-    return { dr, sw: dr ? 2 : 1.1, swB: dr ? 3 : 1.8, cap: dr ? 'butt' : 'round', leg: dr ? 14 : 10.5, num: dr ? 1 : 1.08, k: d.mk.needle.k, c: d.mk.needle.c };
+    const own = (d.mk.kit && d.mk.kit.face) || null, dr = own ? Boolean(own.rect) : d.mk.id === 'drake', f = d.mk.fonts;
+    return { dr, sw: dr ? 2 : 1.1, swB: dr ? 3 : 1.8, cap: dr ? 'butt' : 'round', leg: dr ? 14 : 10.5, num: dr ? 1 : 1.08, k: d.mk.needle.k, c: d.mk.needle.c,
+      hand: (own && own.hand) || INK, fig: f.fig || 1, adv: f.adv || 0.5, txt: f.txt || 1 };
   }
   // a number in a window; the digits are set one by one so they never jiggle
   function numBox(p, x, y, n, size, st, o) {
-    o = o || {}; const adv = size * (st.dr ? 0.5 : 0.5), w = adv * n + size * 0.5, h = size * 1.08;
+    o = o || {}; size *= st.fig; const adv = size * st.adv, w = adv * n + size * 0.5, h = size * 1.08;
     const g = S('g', {}, p);
     if (!o.bare) S('rect', { x: f1(x - w / 2), y: f1(y - h / 2), width: f1(w), height: f1(h), rx: st.dr ? 2 : h / 2, fill: 'var(--f-bg2)', stroke: st.dr ? DIM : C('dim'), 'stroke-width': st.dr ? 1.5 : 1 }, g);
     const t = S('text', { y: f1(y + size * (st.dr ? 0.36 : 0.31)), 'font-size': size, 'text-anchor': 'middle', fill: o.fill || INK, class: 'val' }, g);
@@ -38,7 +44,7 @@
   // a hand: Drake's is a lit bar, Origin's a blued leaf with a gold boss
   function hand(p, cx, cy, len, st, o) {
     o = o || {}; const g = S('g', { class: 'hand' }, p), w = o.w || (st.dr ? 4 : 5.5);
-    if (st.dr) { S('rect', { x: f1(cx - w / 2), y: f1(cy - len), width: w, height: f1(len * (o.from === undefined ? 1.15 : 1 - o.from)), fill: INK }, g); if (o.boss !== false) S('circle', { cx, cy, r: w * 1.5, fill: 'var(--f-bg2)', stroke: DIM, 'stroke-width': 1.5 }, g); }
+    if (st.dr) { S('rect', { x: f1(cx - w / 2), y: f1(cy - len), width: w, height: f1(len * (o.from === undefined ? 1.15 : 1 - o.from)), fill: st.hand }, g); if (o.boss !== false) S('circle', { cx, cy, r: w * 1.5, fill: 'var(--f-bg2)', stroke: DIM, 'stroke-width': 1.5 }, g); }
     else { S('path', { d: 'M' + cx + ' ' + f1(cy - len) + 'L' + f1(cx + w / 2) + ' ' + f1(cy - len * 0.32) + 'L' + f1(cx + w * 0.22) + ' ' + f1(cy + len * 0.2) + 'L' + f1(cx - w * 0.22) + ' ' + f1(cy + len * 0.2) + 'L' + f1(cx - w / 2) + ' ' + f1(cy - len * 0.32) + 'Z', fill: HAND }, g);
       if (o.boss !== false) { S('circle', { cx, cy, r: w * 0.95, fill: '#b08a44' }, g); S('circle', { cx: cx - w * 0.2, cy: cy - w * 0.25, r: w * 0.35, fill: '#e7cf96' }, g); } }
     return { g, set(a) { wr(g, 'transform', 'rotate(' + (a / RAD).toFixed(2) + ' ' + cx + ' ' + cy + ')'); } };
@@ -171,7 +177,7 @@
     const x0 = st.dr ? 16 : G.cx - G.R * 0.56, x1 = st.dr ? G.W - 16 : G.cx + G.R * 0.56, y0 = st.dr ? 58 : G.cy - (rows - 1) * 14, pitch = st.dr ? (G.H - 78) / rows : 28, lines = [];
     for (let i = 0; i < rows; i++) { const y = y0 + i * pitch;
       if (st.dr && i) S('path', { d: 'M' + x0 + ' ' + f1(y - pitch * 0.62) + 'H' + x1, stroke: FAINT, 'stroke-width': 1 }, g);
-      lines.push({ a: T(g, x0, y, '', { size: st.dr ? 17 : 12.5, anchor: 'start', cls: 't-leg', fill: i ? DIM : INK }), b: T(g, x1, y, '', { size: st.dr ? 15 : 11, anchor: 'end', cls: 't-sm', fill: DIM }) }); }
+      lines.push({ a: T(g, x0, y, '', { size: (st.dr ? 17 : 12.5) * st.txt, anchor: 'start', cls: 't-leg', fill: i ? DIM : INK }), b: T(g, x1, y, '', { size: (st.dr ? 15 : 11) * st.txt, anchor: 'end', cls: 't-sm', fill: DIM }) }); }
     let seen = null;
     P.update = s => { if (s.log === seen) return; seen = s.log;
       lines.forEach((ln, i) => { const e = s.log[i]; ln.a.textContent = e ? e.label : ''; ln.b.textContent = e ? e.word : ''; wr(ln.b, 'fill', e && e.color ? C(e.color) : DIM); }); };
@@ -183,10 +189,13 @@
     const M = { H, faces: {}, cur: null, want: null, fade: 1 };
     for (const k in defs) { const before = H.svg.childNodes.length; const f = defs[k](d, H); f.nodes = Array.prototype.slice.call(H.svg.childNodes, before).filter(n => n.tagName === 'g'); f.nodes.forEach(n => { n.style.display = 'none'; }); M.faces[k] = f; }
     // the flag that drops while the game isn't saying anything
-    const G = geom(H), fg = S('g', { style: 'display:none' }, H.svg), dr = d.mk.id === 'drake', word = d.words.nodata;
-    const pid = 'nl' + Math.random().toString(36).slice(2, 7), pat = S('pattern', { id: pid, width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, H.svg); S('rect', { width: 14, height: 14, fill: dr ? '#0c0c0b' : '#efe7d5' }, pat); S('rect', { width: 7, height: 14, fill: dr ? '#c9981b' : '#a85f00' }, pat);
-    if (dr) { const fw = Math.max(104, word.length * 9.5 + 30); S('rect', { x: G.W - fw - 12, y: G.H - 40, width: fw, height: 28, fill: 'url(#' + pid + ')' }, fg); S('rect', { x: G.W - fw, y: G.H - 35, width: fw - 24, height: 18, fill: '#0c0c0b' }, fg); T(fg, G.W - fw / 2 - 12, G.H - 21, word, { size: 14, fill: '#c9981b', cls: 't-leg' }); }
-    else { S('path', { d: arcD(G.cx, G.cy, G.R - 14, 150 * RAD, 210 * RAD), fill: 'none', stroke: 'url(#' + pid + ')', 'stroke-width': 13 }, fg); T(fg, G.cx, G.cy + G.R - 27, word, { size: 11, fill: C('amber'), cls: 't-leg', ls: '.16em' }); }
+    const G = geom(H), fg = S('g', { style: 'display:none' }, H.svg), dr = d.mk.id === 'drake', word = d.words.nodata, own = d.mk.kit && d.mk.kit.face;
+    if (own && own.flag) own.flag(fg, G, word, { S, T, C });
+    else {
+      const pid = 'nl' + Math.random().toString(36).slice(2, 7), pat = S('pattern', { id: pid, width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, H.svg); S('rect', { width: 14, height: 14, fill: dr ? '#0c0c0b' : '#efe7d5' }, pat); S('rect', { width: 7, height: 14, fill: dr ? '#c9981b' : '#a85f00' }, pat);
+      if (dr) { const fw = Math.max(104, word.length * 9.5 + 30); S('rect', { x: G.W - fw - 12, y: G.H - 40, width: fw, height: 28, fill: 'url(#' + pid + ')' }, fg); S('rect', { x: G.W - fw, y: G.H - 35, width: fw - 24, height: 18, fill: '#0c0c0b' }, fg); T(fg, G.W - fw / 2 - 12, G.H - 21, word, { size: 14, fill: '#c9981b', cls: 't-leg' }); }
+      else { S('path', { d: arcD(G.cx, G.cy, G.R - 14, 150 * RAD, 210 * RAD), fill: 'none', stroke: 'url(#' + pid + ')', 'stroke-width': 13 }, fg); T(fg, G.cx, G.cy + G.R - 27, word, { size: 11, fill: C('amber'), cls: 't-leg', ls: '.16em' }); }
+    }
     M.flag = fg;
     M.show = k => { M.want = k; };
     // Returns whether anything is still moving, so the deck knows when it can stop drawing.

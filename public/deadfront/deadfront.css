@@ -84,6 +84,23 @@ html[data-ui="deadfront"] #canvas::after { content: none; }
 .df-deck[data-maker="origin"] .ann .glow { background: radial-gradient(ellipse 90% 120% at 50% 50%, color-mix(in srgb, var(--c) 34%, transparent) 0%, color-mix(in srgb, var(--c) 22%, transparent) 60%, color-mix(in srgb, var(--c) 12%, transparent) 100%); box-shadow: inset 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
 .df-deck[data-maker="origin"] .ann.assumed .glow { background: none; box-shadow: none; }
 
+/* RSI: LEDs behind flat glass. A lit letter is crisp, with a little bloom and no halo, and
+   the index on a knob is the accent color. */
+.df-deck[data-maker="rsi"] .lg .n { text-shadow: 0 0 .45em color-mix(in srgb, var(--c, var(--l-white)) 38%, transparent); }
+.df-deck[data-maker="rsi"] .df-index { background: var(--l-blue); box-shadow: 0 0 5px color-mix(in srgb, var(--l-blue) 65%, transparent); }
+.df-deck[data-maker="rsi"] .ann .glow { background: color-mix(in srgb, var(--c) 15%, transparent); box-shadow: inset 0 0 7px color-mix(in srgb, var(--c) 30%, transparent); }
+.df-deck[data-maker="rsi"] .ann.assumed .glow { background: none; box-shadow: none; }
+/* its panel bus: the bar under the button that is in, and the two keys that step the bus */
+.df-deck .df-busbar { background: var(--l-blue); border-radius: 1px; box-shadow: 0 0 6px color-mix(in srgb, var(--l-blue) 70%, transparent); opacity: 0; pointer-events: none; }
+.df-deck .df-arrow { clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+.df-deck .df-arrow.r { transform: scaleX(-1); }
+.df-deck .df-arrow.o { background: var(--eng-off); }
+.df-deck .df-arrow.n { background: var(--l-white); opacity: 0; }
+/* its guard: clear, so the handle is seen under it; one sheen says there is something there */
+.df-deck .df-pane { border-radius: 3px; pointer-events: none; filter: brightness(var(--keyb, 1));
+  background: linear-gradient(104deg, rgba(255, 255, 255, .05) 0%, rgba(255, 255, 255, .05) 28%, rgba(255, 255, 255, .2) 40%, rgba(255, 255, 255, .06) 50%, rgba(255, 255, 255, .04) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 0 10px rgba(255, 90, 90, .12); }
+
 /* high contrast: an unlit legend is still plain to read, a lit one is solid with no glow,
    and a lit window is a filled block with dark letters, so lit and unlit differ in shape as well as color */
 .df-deck.hc { --eng-off: rgba(255, 244, 222, .5) !important; }
@@ -95,7 +112,8 @@ html[data-ui="deadfront"] #canvas::after { content: none; }
 .df-deck.hc .lens .hand { filter: none; }
 
 .df-deck .glow.df-gear-on { --c: var(--l-green); background: radial-gradient(circle at 50% 50%, var(--l-green) 0%, color-mix(in srgb, var(--l-green) 55%, #000) 75%); }
-.df-deck.hc .df-index, .df-deck.hc .df-swlamp { box-shadow: none; }
+.df-deck.hc .df-index, .df-deck.hc .df-swlamp, .df-deck.hc .df-busbar { box-shadow: none; }
+.df-deck.hc .df-arrow.o { background: var(--eng-off); }
 /* Origin's crown: a blued hand on the cap, and the bus written on the cap in ink */
 .df-deck .df-crown-tip { background: var(--f-hand); clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: brightness(var(--keyb, 1)); }
 .df-deck .df-cap .o { color: var(--f-dim); }

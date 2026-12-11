@@ -9,6 +9,11 @@
   const DFX = window.Deadfront, R = DFX.RF, { rrect, circle, cutrect, ngon, line, minus, grow, clamp, hash } = R;
   const { M } = DFX.MAKERS, { E, S, box, layout } = DFX.DECK;
   const outline = (sh, w) => ({ x0: sh.x0 - w, y0: sh.y0 - w, x1: sh.x1 + w, y1: sh.y1 + w, d: (x, y) => Math.abs(sh.d(x, y)) - w / 2 });
+  // A maker may bring a kit: its own drawing of a part, by the part's name (rsi.js is one).
+  // A part asks for it first; with none, it is Drake's drawing or Origin's, written out below.
+  // A kit cuts metal and says what size things are. What a part does (its drag, its lamps,
+  // what it reports through d.act) stays here, the same whoever drew it.
+  const kit = (d, name) => (d.mk.kit && d.mk.kit[name]) || null;
 
   // One finger at a time on a dragged control; a finger that is part of a swipe moves nothing.
   function drag(d, el, on) {
@@ -61,8 +66,9 @@
   }
   // A sub-panel. Drake bolts a plate on. Origin inlays a gold wire and cuts a title.
   function plate(d, r, o) {
-    o = o || {}; const F = d.F, u = d.u;
-    if (d.mk.id === 'drake') {
+    o = o || {}; const F = d.F, u = d.u, own = kit(d, 'plate');
+    if (own) own(d, r, o);
+    else if (d.mk.id === 'drake') {
       const g = 1.5, c = o.cut === undefined ? 7 : o.cut;
       F.add(cutrect(r.x + g, r.y + g, r.w - g * 2, r.h - g * 2, c), { h: 4, bevel: 1.5, mat: o.mat || M.PLATE });
       if (o.bolts !== false) { const i = 10; for (const [bx, by] of [[r.x + i + c * 0.3, r.y + i + c * 0.3], [r.x + r.w - i - c * 0.3, r.y + i + c * 0.3], [r.x + i + c * 0.3, r.y + r.h - i - c * 0.3], [r.x + r.w - i - c * 0.3, r.y + r.h - i - c * 0.3]]) bolt(d, bx, by); }
@@ -83,8 +89,9 @@
   }
   // a black glass legend window let into the surface
   function window_(d, x, y, w, h, rad) {
-    const F = d.F;
-    if (d.mk.id === 'drake') {
+    const F = d.F, own = kit(d, 'window');
+    if (own) own(d, x, y, w, h, rad);
+    else if (d.mk.id === 'drake') {
       F.add(rrect(x - 2, y - 2, w + 4, h + 4, (rad || 2) + 1.5), { h: -3, bevel: 1.5, mat: M.SLOT });
       F.add(rrect(x, y, w, h, rad || 2), { h: 1.2, bevel: 0.8, mat: M.GLASS });
     } else {
@@ -97,9 +104,10 @@
 
   // ---------- keys ----------
   function capSprite(d, w, h, variant, shape) {
-    const drake = d.mk.id === 'drake';
+    const drake = d.mk.id === 'drake', own = kit(d, 'cap');
     return d.sprite('cap' + variant + shape, w, h, 5, (F, x, y) => {
-      if (drake) {
+      if (own) own(d, F, x, y, w, h, variant, shape);
+      else if (drake) {
         const mat = variant === 2 ? M.CAP2 : variant === 3 ? M.CAP3 : variant === 4 ? M.RUBY : M.CAP, rad = variant === 2 ? 2.5 : variant === 3 ? 9 : 5;
         F.add(rrect(x, y, w, h, rad), { h: 7, bevel: variant === 2 ? 2 : 3.2, profile: variant === 2 ? 'chamfer' : 'round', mat, solid: 1 });
         const i = variant === 2 ? 8 : 6;
@@ -111,27 +119,32 @@
       }
     });
   }
+  // How a key sits in its maker's panel: the gap around the cap, the legend's margin, how
+  // much of the cap's width the letters keep clear of, and the face of the state word.
+  // A kit's `key` says the same, and cuts its own well.
+  const SEAT = { drake: { gap: 4, m: 8, clear: 18, word: '' }, origin: { gap: 5, m: 9, clear: 21, word: 'sm' } };
   class Key {
     // o: {variant, big, round, single, size, noWell}
     constructor(d, layer, r, o) {
       o = o || {}; this.d = d; this.o = o; this.r = r; this.st = ''; this.want = ['off']; this.def = null; this.emph = 1; this.dis = false; this.swap = 0; this.hitEl = null; this.onLegend = null;
-      const drake = d.mk.id === 'drake', F = d.F, u = d.u;
+      const drake = d.mk.id === 'drake', F = d.F, u = d.u, seat = kit(d, 'key') || SEAT[drake ? 'drake' : 'origin'];
       this.variant = o.variant || 1;
-      const gap = drake ? 4 : 5, cr = this.cr = { x: r.x + gap, y: r.y + gap, w: r.w - gap * 2, h: r.h - gap * 2 };
+      const gap = seat.gap, cr = this.cr = { x: r.x + gap, y: r.y + gap, w: r.w - gap * 2, h: r.h - gap * 2 };
       if (!o.noWell) {
-        if (drake) F.add(rrect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 5), { h: -6, bevel: 1.6, mat: M.SLOT });
+        if (seat.well) seat.well(d, r, cr, o);
+        else if (drake) F.add(rrect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 5), { h: -6, bevel: 1.6, mat: M.SLOT });
         else { const rad = o.round ? Math.min(cr.w, cr.h) / 2 : Math.min(cr.h / 2, 26 * u); const sh = rrect(cr.x - 1.5, cr.y - 1.5, cr.w + 3, cr.h + 3, rad + 1.5); F.add(grow(sh, 2.4), { h: 1.5, bevel: 1.3, profile: 'round', mat: M.BEZEL }); F.add(sh, { h: -4.5, bevel: 1.2, mat: M.SLOT }); }
       }
       const el = this.el = box(E('div', 'df-key', layer), cr.x, cr.y, cr.w, cr.h), cap = E('div', 'cap', el);
       this.sprEl = d.spr(cap, capSprite(d, cr.w, cr.h, this.variant, o.round ? 'round' : 'sq'), 0, 0, 3);
-      const fs = (o.size || (o.big ? 23 : 20)) * u * d.mk.fonts.legendScale, m = drake ? 8 : 9;
+      const fs = (o.size || (o.big ? 23 : 20)) * u * d.mk.fonts.legendScale, m = seat.m;
       const split = o.single ? 1 : 0.62;
-      this.fs = fs; this.availW = cr.w - (drake ? 18 : 21); this.availH = (cr.h - m * 2) * split - 2;
+      this.fs = fs; this.availW = cr.w - seat.clear; this.availH = (cr.h - m * 2) * split - 2;
       this.fn = d.legend(cap, m, m - 1, cr.w - m * 2, (cr.h - m * 2) * split, '', { size: fs });
       if (!o.single) {
         const sy = m + (cr.h - m * 2) * split, sh = (cr.h - m * 2) * (1 - split);
         this.wfs = fs * 0.82; this.wordW = cr.w - m * 2 - 4;
-        this.word = d.legend(cap, m, sy, cr.w - m * 2, sh, '', { size: this.wfs, cls: drake ? '' : 'sm' });
+        this.word = d.legend(cap, m, sy, cr.w - m * 2, sh, '', { size: this.wfs, cls: seat.word });
         const bw = Math.min(cr.w - m * 2 - 10, 46 * u), bh = Math.max(6, sh * 0.34);
         this.bar = box(E('div', 'stbar', cap), (cr.w - bw) / 2, sy + (sh - bh) / 2, bw, bh);
         this.barLamp = d.lamp({}).bind(this.bar);
@@ -246,11 +259,13 @@
   // A dead-front window: black glass until its lamp is on.
   function annWindow(d, layer, x, y, w, h, text, color) {
     const u = d.u, drake = d.mk.id === 'drake';
-    window_(d, x, y, w, h, drake ? 2 : h / 2);
-    const el = box(E('div', 'ann', layer), x, y, w, h); el.style.borderRadius = drake ? '2px' : h / 2 + 'px';
+    // the window's corner, its legend's full size and what the letters keep clear of
+    const look = kit(d, 'ann') || (drake ? { rad: 2, size: 22, clear: 10 } : { rad: h / 2, size: 19, clear: 20 });
+    window_(d, x, y, w, h, look.rad);
+    const el = box(E('div', 'ann', layer), x, y, w, h); el.style.borderRadius = look.rad + 'px';
     const glow = box(E('div', 'glow', el), 0, 0, w, h); glow.style.setProperty('--c', 'var(--l-' + color + ')');
     const lamp = d.lamp({ color, spill: d.spill(x + w / 2, y + h / 2, 70 * u, 1.0, 10) }).bind(glow); lamp.full = true;      // in high contrast a window is on or off
-    const f = d.wrap(text || ' ', (drake ? 22 : 19) * u, w - (drake ? 10 : 20), h - 10, 2);
+    const f = d.wrap(text || ' ', look.size * u, w - look.clear, h - 10, 2);
     const lg = d.legend(el, 0, 0, w, h, text ? f.text : '', { size: f.size, color, lamp });
     const A = { el, lamp, lg, glow,
       setColor(c) { lamp.setColor(c); el.style.setProperty('--c', 'var(--l-' + c + ')'); glow.style.setProperty('--c', 'var(--l-' + c + ')'); lg.el.style.setProperty('--c', 'var(--l-' + c + ')'); },
@@ -259,20 +274,24 @@
     return A;
   }
   function eyebrow(d) {
-    const L = d.L, eb = L.eb, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.eyebrow, P = {}, W = d.words;
-    plate(d, drake ? { x: 0, y: 0, w: L.W, h: eb.r.h } : { x: 2, y: 2, w: L.W - 4, h: eb.r.h - 3 }, { r: 24 });
+    const L = d.L, eb = L.eb, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.eyebrow, P = {}, W = d.words, own = kit(d, 'eyebrow');
+    // the plate, the master key (its shape, legend size, and the lamp's inset and corner) and the gap between windows
+    const look = own || (drake ? { plate: { x: 0, y: 0, w: L.W, h: eb.r.h }, round: false, size: 19, inset: 16, rad: '4px', gap: 4 }
+      : { plate: { x: 2, y: 2, w: L.W - 4, h: eb.r.h - 3 }, round: true, size: 16, inset: 18, rad: '50%', gap: 8 });
+    plate(d, look.plate, { r: 24 });
     // master caution: the one lamp that asks for your eyes
     const m = eb.master;
-    if (drake) hazard(F.paint, g => { g.rect(m.x - 5, m.y - 5, m.w + 10, m.h + 10); g.rect(m.x + 1, m.y + 1, m.w - 2, m.h - 2); }, 7);
-    P.master = new Key(d, layer, m, { variant: 4, round: !drake, single: true, size: drake ? 19 : 16 });
+    if (own) own.master(d, m);
+    else if (drake) hazard(F.paint, g => { g.rect(m.x - 5, m.y - 5, m.w + 10, m.h + 10); g.rect(m.x + 1, m.y + 1, m.w - 2, m.h - 2); }, 7);
+    P.master = new Key(d, layer, m, { variant: 4, round: look.round, single: true, size: look.size });
     P.master.set({ label: W.master });
-    P.masterGlow = box(E('div', 'glow', P.master.el.firstChild), 4, 4, m.w - (drake ? 16 : 18), m.h - (drake ? 16 : 18)); P.masterGlow.style.borderRadius = drake ? '4px' : '50%';
+    P.masterGlow = box(E('div', 'glow', P.master.el.firstChild), 4, 4, m.w - look.inset, m.h - look.inset); P.masterGlow.style.borderRadius = look.rad;
     P.masterLamp = d.lamp({ color: 'red', spill: d.spill(m.x + m.w / 2, m.y + m.h / 2, 90 * u, 1.3, 12) }).bind(P.masterGlow, 1.5).bind(P.master.fn.on);
     d.lamps.splice(d.lamps.indexOf(P.master.fn.lamp), 1); P.master.fn.on.style.opacity = 0;
     P.master.fn.lamp = P.masterLamp; P.master.level = function () {};
     P.masterGlow.style.setProperty('--c', 'var(--l-red)'); P.master.fn.el.style.setProperty('--c', 'var(--l-red)');
     // the annunciator windows: what the layout's lamps and the game's readings can light
-    const w = eb.win, gap = drake ? 4 : 8, ww = (w.w - gap * (w.n - 1)) / w.n;
+    const w = eb.win, gap = look.gap, ww = (w.w - gap * (w.n - 1)) / w.n;
     P.ann = {};
     if (drake) F.add(rrect(w.x - 5, w.y - 5, w.w + 10, w.h + 10, 4), { h: -2, bevel: 1.5, mat: M.POCKET });
     for (let i = 0; i < w.n; i++) {
@@ -288,11 +307,13 @@
     P.full = new Key(d, layer, eb.full, { single: true, variant: 2, size: 17 }); P.full.set({ label: W.full });
     // the panel light dimmer
     const dm = eb.dim, ty = dm.y + dm.h * 0.66, x0 = dm.x + 14, len = dm.w - 28;
-    if (drake) { F.add(rrect(x0 - 8, ty - 5, len + 16, 10, 3), { h: -6, bevel: 1.5, mat: M.SLOT }); stencil(d, F.paint, W.pnl, dm.x + dm.w / 2, dm.y + 18, 12, 'center'); }
+    if (own) own.dimmer(d, dm, x0, ty, len);
+    else if (drake) { F.add(rrect(x0 - 8, ty - 5, len + 16, 10, 3), { h: -6, bevel: 1.5, mat: M.SLOT }); stencil(d, F.paint, W.pnl, dm.x + dm.w / 2, dm.y + 18, 12, 'center'); }
     else { const sh = rrect(x0 - 7, ty - 3.5, len + 14, 7, 3.5); F.add(grow(sh, 2), { h: 1.2, bevel: 1.1, profile: 'round', mat: M.BEZEL }); F.add(sh, { h: -4, bevel: 1, mat: M.SLOT });
       const g = F.paint; g.save(); g.font = '600 9.5px "Cinzel"'; try { g.letterSpacing = '2px'; } catch (e) { /* no letter spacing on this canvas */ } g.textAlign = 'center'; g.fillStyle = '#7d5f25'; g.fillText(W.pnl, dm.x + dm.w / 2 + 1, dm.y + 19); g.restore(); }
     const knob = d.sprite('dimknob', 20, 30, 6, (F2, x, y, kw, kh) => {
-      if (drake) F2.add(rrect(x, y, kw, kh, 3), { h: 9, bevel: 4, profile: 'round', mat: M.CAP2, solid: 1, mod: (px) => 0.7 * Math.cos((px - x) * 1.6) });
+      if (own) own.dimKnob(d, F2, x, y, kw, kh);
+      else if (drake) F2.add(rrect(x, y, kw, kh, 3), { h: 9, bevel: 4, profile: 'round', mat: M.CAP2, solid: 1, mod: (px) => 0.7 * Math.cos((px - x) * 1.6) });
       else F2.add(rrect(x, y, kw, kh, 10), { h: 9, bevel: 7, profile: 'round', mat: M.KNOB, solid: 1 });
     });
     P.dim = new Slider(d, layer, { x: x0, y: ty, len, n: 9, value: d.spec.dim, knob, sh: 5, onStep: (dir, v) => { d.act({ type: 'dim', v }); } });
@@ -301,9 +322,14 @@
 
   // ---------- lenses and their bezel keys ----------
   function lensHousing(d, r, kind) {
-    const F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.instruments;
-    let g, el;
-    if (drake) {
+    const F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.instruments, own = kit(d, 'lens');
+    // the glass (g), the element behind it, the size its faces are drawn at (vw, vh: the faces
+    // are drawn at the tablet's size and scaled to whatever glass they are behind), and how
+    // much of the lens's light reaches its frame
+    let g, el, vw, vh, gain = drake ? 0.5 : 0.16;
+    const T = layout(), tr = kind === 'center' ? T.lensC : T.lensL;
+    if (own) ({ g, el, vw, vh, gain } = own(d, r, kind, tr));
+    else if (drake) {
       const fw = 13 * u, c = 15 * u;
       F.add(minus(cutrect(r.x + 3, r.y + 3, r.w - 6, r.h - 6, c), cutrect(r.x + 3 + fw, r.y + 3 + fw, r.w - 6 - fw * 2, r.h - 6 - fw * 2, c * 0.6)), { h: 6, bevel: 3, mat: M.BEZEL });
       g = { x: r.x + 3 + fw, y: r.y + 3 + fw, w: r.w - 6 - fw * 2, h: r.h - 6 - fw * 2 };
@@ -312,7 +338,7 @@
       for (const bx of xs) { bolt(d, bx, r.y + bi); bolt(d, bx, r.y + r.h - bi); }
       el = box(E('div', 'lens rect', layer), g.x, g.y, g.w, g.h);
       const k = c * 0.6; el.style.clipPath = 'polygon(' + k + 'px 0,calc(100% - ' + k + 'px) 0,100% ' + k + 'px,100% calc(100% - ' + k + 'px),calc(100% - ' + k + 'px) 100%,' + k + 'px 100%,0 calc(100% - ' + k + 'px),0 ' + k + 'px)';
-      g.round = false;
+      g.round = false; vw = tr.w - 32; vh = tr.h - 32;
     } else {
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2, Ro = Math.min(r.w, r.h) / 2 - 3, bw = (kind === 'center' ? 15 : 12) * u;
       F.add(circle(cx, cy, Ro + 4), { h: -1.6, bevel: 5, profile: 'smooth' });
@@ -322,20 +348,20 @@
       const ri = Ro - bw - 1;
       g = { x: cx - ri, y: cy - ri, w: ri * 2, h: ri * 2, round: true };
       el = box(E('div', 'lens round', layer), g.x, g.y, g.w, g.h); el.style.borderRadius = '50%';
+      vw = vh = (Math.min(tr.w, tr.h) / 2 - 3 - (kind === 'center' ? 15 : 12) - 1) * 2;
     }
     el.style.background = 'var(--f-bg)';
-    // the faces are drawn at the tablet's size and scaled to whatever glass they are behind
-    const T = layout(), tr = kind === 'center' ? T.lensC : T.lensL;
-    let vw, vh; if (drake) { vw = tr.w - 32; vh = tr.h - 32; } else { vw = vh = (Math.min(tr.w, tr.h) / 2 - 3 - (kind === 'center' ? 15 : 12) - 1) * 2; }
     const svg = DFX.DECK.S('svg', { viewBox: '0 0 ' + vw.toFixed(1) + ' ' + vh.toFixed(1), preserveAspectRatio: 'xMidYMid meet' }, el);
     const glass = E('div', 'glass', el);
     // the lens throws a little of its own light on its bezel
-    const lamp = d.lamp({ color: 'white', spill: d.spill(g.x + g.w / 2, g.y + g.h / 2, g.w * 0.62, drake ? 0.5 : 0.16, 26) });
+    const lamp = d.lamp({ color: 'white', spill: d.spill(g.x + g.w / 2, g.y + g.h / 2, g.w * 0.62, gain, 26) });
     return { el, svg, glass, g, r, lamp, kind };
   }
   function bezelKeys(d, kr, lr, side) {
-    const F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.instruments, keys = [];
-    if (drake) {
+    const F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.instruments, keys = [], own = kit(d, 'bezelKeys');
+    // a kit says where its three keys go ([place, options] each); the keys are made here
+    if (own) for (const [r, o] of own(d, kr, lr, side)) keys.push(new Key(d, layer, r, o));
+    else if (drake) {
       const gap = 6, kh = (kr.h - 10 - gap * 2) / 3;
       for (let i = 0; i < 3; i++) {
         const r = { x: kr.x + 4, y: kr.y + 5 + i * (kh + gap), w: kr.w - 8, h: kh };
@@ -356,8 +382,9 @@
     return keys;
   }
   function instruments(d) {
-    const L = d.L, drake = d.mk.id === 'drake', P = {};
-    if (drake) {
+    const L = d.L, drake = d.mk.id === 'drake', P = {}, own = kit(d, 'instruments');
+    if (own) own(d);
+    else if (drake) {
       plate(d, { x: L.keysL.x - 6, y: L.lensL.y - 4, w: L.lensL.x + L.lensL.w - L.keysL.x + 9, h: L.lensL.h + 8 }, { bolts: false });
       plate(d, { x: L.lensC.x - 3, y: L.lensC.y - 4, w: L.lensC.w + 6, h: L.lensC.h + 8 }, { bolts: false });
       plate(d, { x: L.lensR.x - 3, y: L.lensR.y - 4, w: L.keysR.x + L.keysR.w - L.lensR.x + 9, h: L.lensR.h + 8 }, { bolts: false });
@@ -370,11 +397,14 @@
 
   // ---------- the gear lever ----------
   function gear(d) {
-    const r = d.L.gear, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = {}, W = d.words;
+    const r = d.L.gear, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = {}, W = d.words, own = kit(d, 'gear');
+    // the gear lamp's size and corner
+    const look = own || (drake ? { lw: 56, lh: 28, rad: '2px' } : { lw: 30, lh: 30, rad: '50%' });
     plate(d, r, { title: W.gearT });
     const cx = r.x + r.w / 2, y0 = r.y + 62 * u, len = r.h - 228 * u;
     let knob;
-    if (drake) {
+    if (own) knob = own.lever(d, cx, y0, len);
+    else if (drake) {
       const sw = 26 * u;
       hazard(F.paint, g => { g.rect(cx - sw / 2 - 11, y0 - 30 * u, sw + 22, len + 60 * u); g.rect(cx - sw / 2 - 2, y0 - 22 * u, sw + 4, len + 44 * u); }, 8);
       F.add(rrect(cx - sw / 2, y0 - 20 * u, sw, len + 40 * u, 4), { h: -10, bevel: 2, mat: M.SLOT });
@@ -402,13 +432,14 @@
     P.lever = new Slider(d, layer, { x: cx, y: y0, len, vert: true, n: 2, value: 0, knob, hitW: r.w - 10, sh: 9, held: true, onStep: dir => d.act({ type: 'gear', dir }) });
     // one lamp for the gear, because the game says one thing about it: dark is up, striped
     // is moving, lit is down, an outline is down by the deck's own count
-    const lw = (drake ? 56 : 30) * u, lh = (drake ? 28 : 30) * u, x = cx, y = r.y + r.h - 84 * u;
-    if (drake) window_(d, x - lw / 2, y - lh / 2, lw, lh, 2);
+    const lw = look.lw * u, lh = look.lh * u, x = cx, y = r.y + r.h - 84 * u;
+    if (own) own.lamp(d, x, y, lw, lh);
+    else if (drake) window_(d, x - lw / 2, y - lh / 2, lw, lh, 2);
     else { F.add(circle(x, y, lw / 2 + 3), { h: 1.6, bevel: 1.5, profile: 'round', mat: M.BEZEL }); F.add(circle(x, y, lw / 2), { h: -2, bevel: 1, mat: M.JEWEL }); F.add(circle(x, y, lw / 2), { h: 3, dome: lw / 2 }); }
-    const el = box(E('div', 'abs', layer), x - lw / 2, y - lh / 2, lw, lh); el.style.borderRadius = drake ? '2px' : '50%'; el.style.overflow = 'hidden';
+    const el = box(E('div', 'abs', layer), x - lw / 2, y - lh / 2, lw, lh); el.style.borderRadius = look.rad; el.style.overflow = 'hidden';
     const glow = box(E('div', 'glow df-gear-on', el), 0, 0, lw, lh);
     const tr = box(E('div', 'abs df-gear-moving', el), 0, 0, lw, lh); tr.style.opacity = 0;
-    const hol = box(E('div', 'abs df-gear-counted', el), 2, 2, lw - 4, lh - 4); hol.style.borderRadius = drake ? '2px' : '50%'; hol.style.opacity = 0;
+    const hol = box(E('div', 'abs df-gear-counted', el), 2, 2, lw - 4, lh - 4); hol.style.borderRadius = look.rad; hol.style.opacity = 0;
     P.lamp = { on: d.lamp({ color: 'green', spill: d.spill(x, y, 40 * u, 0.6, 6) }).bind(glow), tr: d.lamp({ color: 'amber', spill: d.spill(x, y, 34 * u, 0.3, 6) }).bind(tr), hol: d.lamp({}).bind(hol) };
     let ph = 0; d.tickers.push(dt => { if (d.calm || P.lamp.tr.level <= 0.01) return false; ph = (ph + dt * 0.02) % 14.14; tr.style.backgroundPosition = ph.toFixed(1) + 'px 0'; return true; });
     if (drake) window_(d, r.x + 14, r.y + r.h - 40 * u, r.w - 28, 26 * u, 2); else window_(d, r.x + 16, r.y + r.h - 40 * u, r.w - 32, 24 * u);
@@ -421,11 +452,14 @@
   // Three levers, each with a bar switch above it. d.spec.power says what each one is
   // ({ name, color, n }), or nothing where the layout has no such control: that lever stays dark.
   function power(d) {
-    const r = d.L.power, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = { lev: [], sw: [], lg: [] }, W = d.words;
+    const r = d.L.power, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = { lev: [], sw: [], lg: [] }, W = d.words, own = kit(d, 'power');
+    // where the lit index sits on a lever's knob, in parts of the knob: left, top, width, height
+    const look = own || { index: drake ? [0.24, 0.44, 0.52, 0.12] : [0.26, 0.455, 0.48, 0.09] };
     plate(d, r, { title: W.pwrT, mat: M.PLATE2 });
     const cw = (r.w - 16) / 3, y0 = r.y + 104 * u, len = r.h - 104 * u - 78 * u;
     const knob = (id, col) => d.sprite('pk' + id, Math.min(72 * u, cw - 10), 42 * u, 8, (F2, x, y, w, h) => {
-      if (drake) {
+      if (own) own.knob(d, F2, x, y, w, h, col);
+      else if (drake) {
         // a T bar, ribbed for a gloved thumb, with a slot of its subsystem's color
         F2.add(rrect(x, y, w, h, 5), { h: 13, bevel: 6, profile: 'round', mat: M.CAP2, solid: 1, mod: (px, py) => 0.9 * Math.cos((py - y) * 1.25 / u) });
         F2.add(rrect(x + w * 0.2, y + h * 0.36, w * 0.6, h * 0.28, 2), { h: -2, bevel: 1.2, mat: M.GLASS });
@@ -439,7 +473,8 @@
     for (let i = 0; i < 3; i++) {
       const sp = d.spec.power[i] || null, N = sp ? sp.n : 11, mid = (N - 1) / 2, cx = r.x + 8 + cw * (i + 0.5);
       // the travel: a slot with a notch at every detent
-      if (drake) {
+      if (own) own.travel(d, cx, y0, len, N, mid);
+      else if (drake) {
         const sw = 20 * u; F.add(rrect(cx - sw / 2, y0 - 22 * u, sw, len + 44 * u, 3), { h: -9, bevel: 2, mat: M.SLOT });
         for (let k = 0; k < N; k++) { const yy = y0 + len * k / (N - 1); F.paint.fillStyle = k === mid ? 'rgba(210,196,160,.9)' : 'rgba(190,178,150,.5)'; F.paint.fillRect(cx - sw / 2 - (k === mid ? 17 : 14) * u, yy - 1, (k === mid ? 12 : 9) * u, 2); F.paint.fillRect(cx + sw / 2 + 5 * u, yy - 1, (k === mid ? 12 : 9) * u, 2); }
       } else {
@@ -450,7 +485,7 @@
       const kn = knob(i, sp ? d.mk.lit[sp.color] : null);
       const sl = new Slider(d, layer, { x: cx, y: y0, len, vert: true, n: N, value: mid, knob: kn, hitW: cw - 4, sh: 8, held: true,
         onStep: dir => d.act({ type: 'power', i, dir: -dir }), onRelease: () => { d.act({ type: 'release', part: 'power', i }); } });
-      const ix = box(E('div', 'abs df-index', sl.knob), kn.w * (drake ? 0.24 : 0.26), kn.h * (drake ? 0.44 : 0.455), kn.w * (drake ? 0.52 : 0.48), kn.h * (drake ? 0.12 : 0.09));
+      const ix = box(E('div', 'abs df-index', sl.knob), kn.w * look.index[0], kn.h * look.index[1], kn.w * look.index[2], kn.h * look.index[3]);
       sl.ix = d.lamp({}).bind(ix); sl.N = N; sl.live = !!sp;
       P.lev.push(sl);
       // the name, in its own window
@@ -461,10 +496,12 @@
       // a bar switch above each lever: the subsystem's power, on or off
       const by = r.y + 30 * u, bw = Math.min(cw - 16, 62 * u), bh = 34 * u;
       const bk = d.sprite('bar', bw * 0.5, bh - 8, 5, (F2, x, y, w, h) => {
-        if (drake) F2.add(rrect(x, y, w, h, 2.5), { h: 8, bevel: 3, profile: 'round', mat: M.CAP, solid: 1, mod: (px) => 0.6 * Math.cos((px - x) * 1.7 / u) });
+        if (own) own.bar(d, F2, x, y, w, h);
+        else if (drake) F2.add(rrect(x, y, w, h, 2.5), { h: 8, bevel: 3, profile: 'round', mat: M.CAP, solid: 1, mod: (px) => 0.6 * Math.cos((px - x) * 1.7 / u) });
         else F2.add(rrect(x, y, w, h, h / 2), { h: 7, bevel: h * 0.4, profile: 'round', mat: M.ACCENT, solid: 1 });
       });
-      if (drake) F.add(rrect(cx - bw / 2, by, bw, bh, 3), { h: -6, bevel: 1.6, mat: M.SLOT });
+      if (own) own.barWell(d, cx, by, bw, bh);
+      else if (drake) F.add(rrect(cx - bw / 2, by, bw, bh, 3), { h: -6, bevel: 1.6, mat: M.SLOT });
       else { const sh = rrect(cx - bw / 2, by, bw, bh, bh / 2); F.add(grow(sh, 2.2), { h: 1.4, bevel: 1.2, profile: 'round', mat: M.BEZEL }); F.add(sh, { h: -5, bevel: 1.2, mat: M.GLASS }); }
       // the touch area is taller than the switch, down to the top of the lever's travel
       const sel = box(E('div', 'abs', layer), cx - cw / 2 + 2, by - 6, cw - 4, 46 * u);
@@ -483,6 +520,9 @@
   // A row of breakers, one per panel of the layout. One is up: that panel's buttons are on the
   // key bank. A layout with more panels than breakers gets a selector under the row that
   // puts the next row of panels on the same breakers.
+  // A kit brings its whole selector (rsi.js: a row of pushbuttons). Whatever it is, it reports a
+  // choice as d.act({ type: 'panel', slot }) and a turn of the bus as d.act({ type: 'bus', page }),
+  // and gives back what the breakers give: br, show(names, up), light, and page for more than one bus.
   // Origin's panel bus: a crown turned inside a smoked glass chapter ring. The panels of
   // the bus are engraved around the ring, the one that is up is lit from behind, and the
   // crown's cap steps to the next bus.
@@ -583,6 +623,8 @@
   function bus(d) {
     const r = d.L.mode, lr = d.L.limiter, F = d.F, u = d.u, layer = d.layers.pedestal, P = { br: [] }, W = d.words, pages = d.spec.busPages;
     plate(d, { x: r.x, y: r.y, w: r.w, h: lr.y + lr.h - r.y }, { title: W.busT });
+    const own = kit(d, 'bus');
+    if (own) return own(d, P);
     if (d.mk.id === 'origin') return crown(d, P);
     const per = d.spec.busPer, pitch = (r.w - 20) / per, top = r.y + 26 * u, lh = 38 * u, foot = pages > 1 ? 60 * u : 14 * u, rh = r.h - 26 * u - foot;
     const bw = Math.min(40 * u, pitch - 10), slotH = rh - lh - 8 * u, kn = d.sprite('brk', bw - 6, slotH * 0.5, 6, (F2, x, y, w, h) => {
@@ -634,10 +676,11 @@
   // ---------- the fader ----------
   // A horizontal lever for the layout's fader (the speed range): one press per detent.
   function limiter(d) {
-    const r = d.L.limiter, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = {}, sp = d.spec.fader;
+    const r = d.L.limiter, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = {}, sp = d.spec.fader, own = kit(d, 'limiter');
     const N = sp ? sp.n : 11, mid = (N - 1) / 2;
     const lw = 70 * u, vw = 60 * u, cy = r.y + r.h * 0.52, x0 = r.x + lw + 46 * u, len = r.w - lw - vw - 92 * u;
-    if (drake) {
+    if (own) own.travel(d, x0, cy, len, N, mid);
+    else if (drake) {
       F.add(rrect(x0 - 20 * u, cy - 9 * u, len + 40 * u, 18 * u, 3), { h: -9, bevel: 2, mat: M.SLOT });
       for (let k = 0; k < N; k++) { const xx = x0 + len * k / (N - 1), big = k === 0 || k === mid || k === N - 1; F.paint.fillStyle = big ? 'rgba(210,196,160,.9)' : 'rgba(190,178,150,.45)'; F.paint.fillRect(xx - 1, cy - 22 * u, 2, (big ? 9 : 6) * u); }
     } else {
@@ -645,7 +688,8 @@
       F.engrave(g => { for (let k = 0; k < N; k++) { const xx = x0 + len * k / (N - 1); g.fillRect(xx - 0.6, cy - 21 * u, 1.2, (k === 0 || k === mid || k === N - 1 ? 10 : 6) * u); } }, 0.5, M.INLAY);
     }
     const kn = d.sprite('limknob', 36 * u, 54 * u, 7, (F2, x, y, w, h) => {
-      if (drake) { F2.add(rrect(x, y, w, h, 4), { h: 11, bevel: 5, profile: 'round', mat: M.CAP2, solid: 1, mod: (px) => 0.8 * Math.cos((px - x) * 1.5 / u) }); F2.add(rrect(x + w * 0.42, y + 6, w * 0.16, h - 12, 1.5), { h: -1.4, bevel: 1, mat: M.GLASS }); }
+      if (own) own.knob(d, F2, x, y, w, h);
+      else if (drake) { F2.add(rrect(x, y, w, h, 4), { h: 11, bevel: 5, profile: 'round', mat: M.CAP2, solid: 1, mod: (px) => 0.8 * Math.cos((px - x) * 1.5 / u) }); F2.add(rrect(x + w * 0.42, y + 6, w * 0.16, h - 12, 1.5), { h: -1.4, bevel: 1, mat: M.GLASS }); }
       else { F2.add(rrect(x, y, w, h, w / 2), { h: 11, bevel: w * 0.42, profile: 'round', mat: M.KNOB, solid: 1 }); F2.add(rrect(x + w * 0.44, y + h * 0.2, w * 0.12, h * 0.6, 2), { h: -1.2, bevel: 0.8, mat: M.GLASS }); }
     });
     P.fader = new Slider(d, layer, { x: x0, y: cy, len, n: N, value: mid, knob: kn, hitW: r.h - 16, sh: 8, held: true,
@@ -680,14 +724,16 @@
 
   // ---------- the guarded handle and the transmit key ----------
   function guard(d) {
-    const r = d.L.guard, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = { open: false, pos: 0, pull: 0, fired: false }, W = d.words;
+    const r = d.L.guard, F = d.F, u = d.u, drake = d.mk.id === 'drake', layer = d.layers.pedestal, P = { open: false, pos: 0, pull: 0, fired: false }, W = d.words, own = kit(d, 'guard');
     plate(d, r, { title: W.emerT, tx: 18 });
     const xh = 96 * u, gy = r.y + 28 * u, gh = r.h - 28 * u - xh - 16 * u, gx = r.x + 9, gw = r.w - 18;
-    if (drake) { hazard(F.paint, g => { g.rect(gx - 5, gy - 5, gw + 10, gh + 10); g.rect(gx + 2, gy + 2, gw - 4, gh - 4); }, 8); F.add(rrect(gx, gy, gw, gh, 4), { h: -8, bevel: 2, mat: M.SLOT }); }
+    if (own) own.well(d, gx, gy, gw, gh);
+    else if (drake) { hazard(F.paint, g => { g.rect(gx - 5, gy - 5, gw + 10, gh + 10); g.rect(gx + 2, gy + 2, gw - 4, gh - 4); }, 8); F.add(rrect(gx, gy, gw, gh, 4), { h: -8, bevel: 2, mat: M.SLOT }); }
     else { const sh = rrect(gx, gy, gw, gh, gw / 2); F.add(grow(sh, 3), { h: 1.6, bevel: 1.5, profile: 'round', mat: M.BEZEL }); F.add(sh, { h: -6, bevel: 2, mat: M.SLOT }); }
     // the T: an emergency pull, in every maker
     const tw = gw - 14, th = Math.min(gh * 0.5, 92 * u), travel = gh - th - 26 * u;
     const tee = d.sprite('tee', tw, th, 7, (F2, x, y, w, h) => {
+      if (own) { own.tee(d, F2, x, y, w, h); return; }
       const bar = rrect(x, y + h - 26 * u, w, 26 * u, drake ? 6 : 13 * u), stem = rrect(x + w / 2 - 8 * u, y, 16 * u, h - 14 * u, 4);
       F2.add(stem, { h: 7, bevel: 5, profile: 'round', mat: M.STEEL, solid: 1 });
       F2.add(bar, { h: 13, bevel: 8 * u, profile: 'round', mat: drake ? M.ACCENT : M.RED, solid: 1 });
@@ -706,7 +752,8 @@
       up: () => { P.hand = false; d.wake(); } });
     // the cover: lift it, then pull. It falls back by itself.
     const cov = d.sprite('cover', gw + 8, gh + 8, 6, (F2, x, y, w, h) => {
-      if (drake) {
+      if (own) own.cover(d, F2, x, y, w, h);
+      else if (drake) {
         // a steel guard, striped only where a hand would take hold of it
         F2.add(rrect(x, y + 6, w, h - 6, 4), { h: 5, bevel: 2, mat: M.BEZEL, solid: 1 });
         F2.add(rrect(x + 7, y + 22, w - 14, h - 64, 3), { h: -1.6, bevel: 1.4, mat: M.PLATE2 });
@@ -721,10 +768,11 @@
       }
     });
     const cEl = box(E('div', 'abs', layer), gx - 4, gy - 4, gw + 8, gh + 8); cEl.style.transformOrigin = '50% 2px'; cEl.style.cursor = 'pointer';
-    const cs = d.spr(cEl, cov, 0, 0, 5); if (!drake) cs.style.opacity = 0.5;
+    const cs = d.spr(cEl, cov, 0, 0, 5); if (!drake && !own) cs.style.opacity = 0.5;
     // Origin's cover is crystal: a gold rim and one sheen, so it still reads as glass when it stands up
-    if (!drake) { const rimE = box(E('div', 'abs', cEl), 3, 3, gw + 2, gh + 2); rimE.style.cssText += ';border-radius:' + (gw / 2 + 1) + 'px;border:1.5px solid rgba(190,150,78,.85);background:linear-gradient(104deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.16) 44%,rgba(255,255,255,.03) 52%,rgba(255,255,255,0) 60%);pointer-events:none;filter:brightness(var(--keyb,1))'; }
-    P.lg = drake ? d.legend(cEl, 11, (gh + 8) * 0.3, gw + 8 - 22, 36 * u, W.eject, { size: Math.min(25 * u, gw * 0.3), fit: gw - 24, color: 'red' }) : d.legend(cEl, 0, 12 * u + th + 12 * u, gw + 8, 30, W.eject, { size: 18 * u, fit: gw - 14, color: 'red' });
+    if (!drake && !own) { const rimE = box(E('div', 'abs', cEl), 3, 3, gw + 2, gh + 2); rimE.style.cssText += ';border-radius:' + (gw / 2 + 1) + 'px;border:1.5px solid rgba(190,150,78,.85);background:linear-gradient(104deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.16) 44%,rgba(255,255,255,.03) 52%,rgba(255,255,255,0) 60%);pointer-events:none;filter:brightness(var(--keyb,1))'; }
+    // what is on the cover: its legend, and for a kit whatever else its cover carries
+    P.lg = own ? own.lid(d, cEl, gw, gh, th) : drake ? d.legend(cEl, 11, (gh + 8) * 0.3, gw + 8 - 22, 36 * u, W.eject, { size: Math.min(25 * u, gw * 0.3), fit: gw - 24, color: 'red' }) : d.legend(cEl, 0, 12 * u + th + 12 * u, gw + 8, 30, W.eject, { size: 18 * u, fit: gw - 14, color: 'red' });
     tap(d, cEl, () => d.act({ type: 'cover' }));
     let since = 0, shown = -1;
     d.tickers.push(dt => {

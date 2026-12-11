@@ -187,9 +187,10 @@ const framesIn = async (page, ms) => {
 };
 
 test("the panel draws the HUD, a key press is sent and logged, and a refused one says so", { skip }, async () => {
-  const page = await tablet();
+  const page = await tablet({ kept: { theme: "drake" } });
   await drawn(page);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.ui), "deadfront");
+  assert.equal(await page.evaluate(() => document.querySelector(".df-deck").dataset.maker), "drake");
   assert.equal(await page.locator(".df-deck").count(), 1);
   assert.equal(await page.locator("#canvas .hud-btn").count(), 0, "nothing of Classic is on the stage");
   // nine keys in the bank, less the switch on the deck itself; five bezel keys; three power switches
@@ -205,21 +206,26 @@ test("the panel draws the HUD, a key press is sent and logged, and a refused one
   await page.context().close();
 });
 
-test("with nothing to show, the panel asks for no frames", { skip }, async () => {
-  const page = await tablet();
-  await drawn(page);
-  await page.waitForTimeout(2500);
-  assert.equal(await framesIn(page, 1500), 0, "idle");
-  await tapKey(page, "op-guns");
-  assert.ok(await framesIn(page, 500) > 0, "a press wakes it");
-  await page.waitForTimeout(4000);
-  assert.equal(await framesIn(page, 1500), 0, "and it sleeps again");
-  await page.context().close();
+test("with nothing to show, no maker's panel asks for frames", { skip }, async () => {
+  for (const theme of ["rsi", "drake", "origin"]) {
+    const page = await tablet({ kept: { theme } });
+    await drawn(page);
+    assert.equal(await page.evaluate(() => document.querySelector(".df-deck").dataset.maker), theme);
+    await page.waitForTimeout(2500);
+    assert.equal(await framesIn(page, 1500), 0, `${theme}: idle`);
+    await tapKey(page, "op-guns");
+    assert.ok(await framesIn(page, 500) > 0, `${theme}: a press wakes it`);
+    await page.waitForTimeout(4000);
+    assert.equal(await framesIn(page, 1500), 0, `${theme}: and it sleeps again`);
+    await page.context().close();
+  }
 });
 
 test("another panel's keys come up when its breaker is thrown, and the choice is kept", { skip }, async () => {
-  const page = await tablet();
+  // breakers are Drake's panel bus
+  const page = await tablet({ kept: { theme: "drake" } });
   await drawn(page);
+  assert.equal(await page.evaluate(() => document.querySelector(".df-deck").dataset.maker), "drake");
   const before = await page.evaluate(() => [...document.querySelectorAll("[data-btn]")].map((el) => el.dataset.btn));
   const breaker = page.locator('.df-deck [aria-label="COMBAT"]');
   assert.equal(await breaker.count(), 1);
@@ -229,6 +235,52 @@ test("another panel's keys come up when its breaker is thrown, and the choice is
   const now = await page.evaluate(() => [...document.querySelectorAll("[data-btn]")].map((el) => el.dataset.btn));
   assert.notDeepEqual(now, before);
   assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("deadfront"))).panel, "combat-dash");
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("with no theme chosen the panel is RSI's: its bus selects a panel, and a press is logged", { skip }, async () => {
+  // a tablet that has kept no theme gets the deck's default one, which is RSI's
+  const page = await tablet();
+  await drawn(page);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "rsi");
+  assert.equal(await page.evaluate(() => document.querySelector(".df-deck").dataset.maker), "rsi");
+  // RSI's panel bus is six pushbuttons, one of them in; the panel that opens is the first
+  const bus = () => page.evaluate(() => [...document.querySelectorAll('.df-deck [role="button"][aria-pressed]')].map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-pressed")]));
+  const first = await bus();
+  assert.equal(first.length, 6);
+  assert.ok(first.every(([name]) => name), "every position of the first bus has a panel's name");
+  assert.deepEqual(first.filter(([, pressed]) => pressed === "true").map(([name]) => name), [first[0][0]]);
+  const keys = () => page.evaluate(() => [...document.querySelectorAll("[data-btn]")].map((el) => el.dataset.btn));
+  const before = await keys();
+  const button = page.locator('.df-deck [role="button"][aria-label="COMBAT"]');
+  assert.equal(await button.count(), 1);
+  assert.equal(await button.getAttribute("aria-pressed"), "false");
+  let box = await button.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  assert.deepEqual((await bus()).filter(([, pressed]) => pressed === "true").map(([name]) => name), ["COMBAT"], "one button stays in");
+  assert.notDeepEqual(await keys(), before);
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("deadfront"))).panel, "combat-dash");
+  // the next bus brings other panels to the same six buttons, and the one that is up is not among them
+  const next = page.locator('.df-deck [role="button"][aria-label="NEXT BUS"]');
+  assert.equal(await next.count(), 1);
+  box = await next.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(1200);
+  const second = await bus();
+  assert.notDeepEqual(second.map(([name]) => name), first.map(([name]) => name));
+  assert.ok(second.every(([, pressed]) => pressed === "false"));
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("deadfront"))).panel, "combat-dash", "paging the bus changes no panel");
+  // a key of the panel that came up is pressed, sent and logged like any maker's
+  assert.deepEqual(await logRows(page), []);
+  const id = (await keys()).find((k) => !before.includes(k));
+  await tapKey(page, id);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await logRows(page), ["SENT"]);
+  await page.evaluate((id) => document.querySelector(`[data-btn="${id}"]`)._deny(), id);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await logRows(page), ["NOT TAKEN"]);
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });
@@ -255,6 +307,11 @@ test("the panel is built by the theme's maker, and a change of theme rebuilds it
   await page.evaluate(() => document.querySelector('.card[data-theme="aegis"]').click());
   await page.waitForTimeout(800);
   assert.equal(await maker(), "drake");
+  // and RSI's theme gets RSI's, with the panel that was up still up
+  await page.evaluate(() => document.querySelector('.card[data-theme="rsi"]').click());
+  await page.waitForFunction(() => { const deck = document.querySelector(".df-deck"); return deck && deck.dataset.maker === "rsi" && document.getElementById("canvas").dataset.ready; }, null, { timeout: 30000 });
+  assert.equal(await page.locator(".df-deck").count(), 1);
+  assert.equal(await page.locator('.df-deck [role="button"][aria-label="COMBAT"]').getAttribute("aria-pressed"), "true");
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });
