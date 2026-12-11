@@ -971,8 +971,9 @@ Section 13.
 
 ## 12. Phases
 
-Each is a release of its own and leaves the deck working if the game's service is off,
-changes or goes away. As released: 2.3.0 shipped the 2.3 and 2.4 phases together.
+Each was planned as a release of its own and leaves the deck working if the game's service
+is off, changes or goes away. As built: 2.3.0, which isn't released yet, holds the 2.3 and
+2.4 phases together.
 
 ### 2.3 Live state
 
