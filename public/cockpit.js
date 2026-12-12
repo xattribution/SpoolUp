@@ -22,6 +22,10 @@
   // Which power switch belongs to which level: by what the level is called.
   const POWER = [[/weap|wep/i, 'weapons-power'], [/thrust|engine|thr|eng/i, 'thruster-power'], [/shield|shd|shld/i, 'shield-power']];
   // Readings from the game that are worth a warning when they run low.
+  // Clusters that are an instrument of their own, where the interface draws one.
+  const INSTRUMENTS = new Set(['shields', 'targeting', 'countermeasures', 'quantum', 'rotary', 'mining', 'salvage', 'hull']);
+  // The operator mode the game reports, and what a mode button of that mode is called.
+  const MODES = { quantum_navigation: /quantum/, flight: /flight/, combat: /gun|combat/, missile: /missile/, scanning: /scan/, mining: /mining/, salvage: /salvage/ };
   const LOW = [['h2', 'FUEL LOW', 'amber', v => v < 20], ['shield', 'SHIELD LOW', 'amber', v => v < 25], ['hull', 'HULL DAMAGE', 'red', v => v < 60]];
 
   // ---------- a layout, read ----------
@@ -76,8 +80,62 @@
       walk(panels[pid].elements, [], 0);
       return out;
     };
+    // The same panel as the pilot would name its parts: each instrument the layout holds
+    // (a shield cluster, a mode dial, the gear lever, the power levels) and each cluster of
+    // plain buttons, in the order they are written. An instrument keeps its own buttons, the
+    // power levels take the buttons that set them (max, min, reset, each level's switch),
+    // and a targeting cluster takes the Next twin of each of its Prev buttons.
+    const sectionsOf = pid => {
+      const out = [], seen = new Set(), cols0 = Number.isInteger(panels[pid].cols) ? panels[pid].cols : 6;
+      let loose = null, power = null;
+      const cluster = (o, cols) => ({ kind: 'keys', id: (o && o.id) || '', title: (o && (o.label || o.title)) || '', cols, style: (o && o.style) || '', when: [], items: [] });
+      const btnsIn = o => { const list = []; each(o, it => { if (isBtn(it) && !list.includes(it)) list.push(it); }); return list; };
+      const walk = (o, cond, sec, span, depth) => {
+        if (depth > 12) return;
+        if (Array.isArray(o)) { for (const x of o) walk(x, cond, sec, span, depth); return; }
+        if (!o || typeof o !== 'object' || o.only === 'small') return;
+        if (Array.isArray(o.when) && o.when.length === 2) cond = cond.concat([o.when]);
+        if (typeof o.ref === 'string') { if (byId[o.ref]) walk(byId[o.ref], cond, sec, span, depth + 1); return; }
+        const into = () => { if (sec) return sec; if (!loose) { loose = cluster(null, cols0); out.push(loose); } return loose; };
+        const part = (kind, more) => { loose = null; out.push(Object.assign({ kind, item: o, when: cond, home: sec ? sec.id : '' }, more)); };
+        if (o.type === 'switch' && switches[o.group] === o) { if (!seen.has('switch ' + o.group)) { seen.add('switch ' + o.group); into().items.push({ local: o, when: cond, span: o.span || span }); } return; }
+        if (o === mech.lever) { part('lever', { btns: [o.button] }); return; }
+        if (mech.levels.includes(o)) { if (!power) { part('power', { levels: [], btns: [] }); power = out[out.length - 1]; } if (!power.levels.includes(o)) power.levels.push(o); return; }
+        if (o === mech.fader) { part('fader', { btns: [o.up, o.down] }); return; }
+        if (o === mech.slider) { part('slide', { btns: [o] }); return; }
+        if (INSTRUMENTS.has(o.type)) { part(o.type, { btns: btnsIn(o) }); return; }
+        if (isBtn(o)) { if (!seen.has(o.id)) { seen.add(o.id); into().items.push({ btn: o, when: cond, span: o.span || span }); } return; }
+        // anything else that holds buttons is a cluster of its own, with the name the layout gives it
+        const kids = Array.isArray(o.elements) ? o.elements : Array.isArray(o.buttons) ? o.buttons : null, bank = kids && !o.elements ? kids.length : 0;
+        let to = sec;
+        if (!to) { to = cluster(o, kids && Number.isInteger(o.cols) ? o.cols : bank || cols0); loose = null; out.push(to); }
+        const share = bank ? [sec && Array.isArray(o.span) ? o.span[0] / bank : 1, 1] : null;   // a bank's buttons share its width
+        if (kids) walk(kids, cond, to, share, depth + 1); else for (const v of Object.values(o)) if (v && typeof v === 'object') walk(v, cond, to, null, depth + 1);
+      };
+      walk(panels[pid].elements, [], null, null, 0);
+      const gone = new Set(), keyBtns = () => out.filter(s => s.kind === 'keys').reduce((l, s) => l.concat(s.items.filter(i => i.btn).map(i => i.btn)), []);
+      for (const s of out) {
+        if (s.kind === 'power') {
+          s.cols = s.levels.map(lv => { const f = obj(lv.follows), b = k => (typeof f[k] === 'string' && isBtn(byId[f[k]]) ? byId[f[k]] : null); return { level: lv, index: mech.levels.indexOf(lv), max: b('max'), min: b('min'), toggle: mech.toggles[mech.levels.indexOf(lv)] || null, reset: b('center') }; });
+          s.reset = (s.cols.find(q => q.reset) || {}).reset || null;
+          for (const q of s.cols) s.btns.push(q.level.up, q.level.down, q.max, q.min, q.toggle);
+          s.btns.push(s.reset); s.btns = s.btns.filter(Boolean);
+          // another switch for the same power that presses the same keys, written elsewhere in
+          // the panel, is the same switch: the plate shows it once, at the foot of its level
+          const twins = s.cols.filter(q => q.toggle).map(q => q.toggle); s.folded = [];
+          for (const b of keyBtns()) if (b.state && typeof b.state.set !== 'boolean' && !s.btns.includes(b) && twins.some(t => t.state.group === b.state.group && t.keys === b.keys)) { gone.add(b.id); s.folded.push(b); }
+        } else if (s.kind === 'targeting') {
+          s.twins = {};
+          const others = keyBtns(), twin = b => others.find(q => !s.btns.includes(q) && String(q.label || '').toLowerCase() === String(b.label || '').toLowerCase().replace(/^prev/, 'next'));
+          for (const b of s.btns.slice()) if (/^prev/i.test(b.label || '')) { const q = twin(b); if (q) { s.twins[b.id] = q; s.btns.push(q); } }
+        }
+        if (s.kind !== 'keys') for (const b of s.btns) gone.add(b.id);
+      }
+      for (const s of out) if (s.kind === 'keys') { s.items = s.items.filter(i => !i.btn || !gone.has(i.btn.id)); s.btns = s.items.filter(i => i.btn).map(i => i.btn); }
+      return out.filter(s => s.kind !== 'keys' || s.items.length);
+    };
     const mechAt = pid => Object.keys(mech.at).some(k => mech.at[k] === pid);
-    const list = order.map(id => ({ id, title: panels[id].title || id, side: sideOf[id] || '', entries: entriesOf(id) })).filter(p => p.entries.length || mechAt(p.id));
+    const list = order.map(id => ({ id, title: panels[id].title || id, side: sideOf[id] || '', entries: entriesOf(id), sections: sectionsOf(id) })).filter(p => p.entries.length || mechAt(p.id));
     const groups = new Set();
     for (const b of all.concat(chrome)) if (b.state && typeof b.state.group === 'string') groups.add(b.state.group);
     const btnById = {}; for (const b of all.concat(chrome)) btnById[b.id] = b;
@@ -147,7 +205,12 @@
     // ---- a switch on the deck itself (Landing or Docking): which of a panel's buttons show
     const switchVal = g => { const sw = M.switches[g], v = switchVals[g]; return sw ? (sw.values.includes(v) ? v : sw.values[0]) : v; };
     const flip = sw => { const v = switchVal(sw.group); switchVals[sw.group] = sw.values[(sw.values.indexOf(v) + 1) % sw.values.length]; saveShared(); D.buzz(); emit('switch', sw.group); };
-    const visible = p => p.entries.filter(e => e.when.every(([g, v]) => switchVal(g) === v));
+    const shows = e => e.when.every(([g, v]) => switchVal(g) === v);
+    const visible = p => p.entries.filter(shows);
+    // a panel's sections as they stand now: without what a switch on the deck has put away
+    const sections = p => p.sections.filter(shows).map(s => (s.kind === 'keys' ? Object.assign({}, s, { items: s.items.filter(shows) }) : s)).filter(s => s.kind !== 'keys' || s.items.length);
+    // which mode button the game says is the mode now, among a dial's options
+    const modeNow = options => { const re = S.op && MODES[S.op]; return (re && options.find(b => re.test((b.id + ' ' + (b.label || '')).toLowerCase()))) || null; };
 
     // ---- the gear lever: one pull is one press, then it shows what the gear does
     const gearBtn = M.mech.lever ? M.mech.lever.button : null, gearGroup = gearBtn && gearBtn.state && typeof gearBtn.state.group === 'string' ? gearBtn.state.group : '';
@@ -202,6 +265,7 @@
     const readGame = () => {
       S.pc = Boolean(D.canPress()); S.link = T ? T.link() : ''; S.live = S.link === 'live';
       for (const [k, f] of [['spd', 'speed'], ['alt', 'alt'], ['g', 'g'], ['h2', 'h2'], ['hull', 'hull'], ['shield', 'shield']]) { const v = S.live ? T.get(f) : undefined; S[k] = typeof v === 'number' && isFinite(v) ? v : undefined; }
+      const op = S.live && T ? T.get('op') : undefined; S.op = typeof op === 'string' ? op : undefined;
       S.gmax = S.g === undefined ? (S.live ? S.gmax : undefined) : Math.max(S.gmax === undefined ? S.g : S.gmax, S.g);
       emit('game');
     };
@@ -216,7 +280,7 @@
     };
 
     const C = {
-      M, mem, save, how, keyState, bind, switchVal, flip, visible, gear, power, fader, eject, readings: S, alerts, clock,
+      M, mem, save, how, keyState, bind, switchVal, flip, visible, sections, modeNow, gear, power, fader, eject, readings: S, alerts, clock,
       log: () => log,
       on(fn) { hear.add(fn); return () => hear.delete(fn); },
       // the deck says a button's press went out (from any control, here or on a Stream Deck)

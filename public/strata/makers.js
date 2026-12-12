@@ -23,7 +23,9 @@
       notches: [{ side: 'br', w: 182, h: 80 }], pad: { w: 152, h: 84, gap: 14, L: 118, inset: 44 }, k: 1,
       // the middle of a plate, its name, how many pads a side holds, and the gear lever's pad
       mid: { x: 424, w: 492, y: 156, floor: 794 }, title: { x: 424, y: 132, room: 422, size: 36, rule: 144, page: { x: 916, y: 132, align: 'right' } },
-      caps: { l: 7, lever: 4, r: 6 }, lever: { up: 70, down: 58, label: 27, word: 12 } };
+      caps: { l: 7, lever: 4, r: 6 }, lever: { up: 70, down: 58, label: 27, word: 12 },
+      // where a plate's instruments and keys stand, and the line along its foot for the last press and the readings
+      well: { x: 214, y: 162, w: 912, h: 568 }, strip: { x: 214, y: 742, w: 736, h: 56 } };
   }
   // Origin: the plate takes the whole width, and the leaves that name the plates fan along the foot.
   function originLayout() {
@@ -33,7 +35,8 @@
       link: { x: 24, y: 8, w: 156, h: 40 }, alert: { x: 200, y: 4, w: 372, h: 40 }, top: { x: 580, y: 4, w: 600, h: 40 },
       notches: [], pad: { w: 150, h: 78, gap: 16, L: 108, inset: 30 }, k: 1,
       mid: { x: 348, w: 498, y: 124, floor: 708 }, title: { x: 86, y: 99, room: 400, size: 19, page: { x: 852, y: 99, align: 'left' } },
-      caps: { l: 6, lever: 3, r: 6 }, lever: { up: 92, down: 62, label: 46, room: 112, word: 14, wroom: 92 } };
+      caps: { l: 6, lever: 3, r: 6 }, lever: { up: 92, down: 62, label: 46, room: 112, word: 14, wroom: 92 },
+      well: { x: 64, y: 122, w: 1066, h: 524 }, strip: { x: 210, y: 658, w: 774, h: 56 } };
   }
   // RSI: the tabs that name the plates run along the top, each on its own plate's edge, and
   // the plate stands on a foot between the two corners that hold set up and talk.
@@ -44,7 +47,8 @@
       link: { x: 24, y: 8, w: 156, h: 40 }, alert: { x: 200, y: 4, w: 372, h: 40 }, top: { x: 580, y: 4, w: 600, h: 40 },
       notches: [{ side: 'br', w: nw, h: nh }, { side: 'bl', w: nw, h: nh }], pad: { w: 176, h: 78, gap: 12, L: 118, inset: 30 / 0.55 }, k: 1,
       mid: { x: 337, w: 520, y: 200, floor: 806 }, title: { x: 52, y: 168, room: 560, size: 22, page: { x: 1142, y: 168, align: 'right' } },
-      caps: { l: 6, lever: 3, r: 6 }, lever: { up: 70, down: 58, label: 27, word: 12 } };
+      caps: { l: 6, lever: 3, r: 6 }, lever: { up: 70, down: 58, label: 27, word: 12 },
+      well: { x: 48, y: 196, w: 1098, h: 536 }, strip: { x: 208, y: 746, w: 778, h: 58 } };
   }
   function drakeOutline(R, notches, k) {
     const { x, y, w, h } = R, pts = [[x, y], [x + w, y]], ch = [30 * k, 12 * k];
@@ -237,6 +241,7 @@
     // a key has no feed of its own: its pilot is a strip along its foot
     keyShape(r) { return cut(r, [8, 2, 2, 2]); },
     keyPilot(r) { return Path.rect(r.x + 9, r.y + r.h - 6, r.w - 18, 3); },
+    keyEdge(r) { return Path.line([r.x + 12, r.y + 1.5], [r.x + r.w - 6, r.y + 1.5]); },
     chip(r) { return cut(r, 3); },
     // a plate's edge in the rack; the mark down its side is lit by how far out its card is
     tabShape(t) { return cut(t, [12, 3, 3, 3]); },
@@ -279,6 +284,7 @@
     // a key's pilot is a lens at its crown
     keyShape(r) { return pill(r, Math.min(r.h / 2, 28)); },
     keyPilot(r) { return Path.arc(r.x + r.w / 2, r.y + 8, 3, 3, 0, TAU, 16); },
+    keyEdge(r) { return Path.line([r.x + r.w * 0.3, r.y + r.h - 1.5], [r.x + r.w * 0.7, r.y + r.h - 1.5]); },
     keyDrop: 3,
     chip(r) { return pill(r, r.h / 2); },
     // a leaf: the one in front is lifted, the next two a little, and the lens at its crown is lit to match
@@ -334,6 +340,7 @@
     // a key: one corner cut, and its pilot a bar down the side the light reaches first
     keyShape(r) { return cut(r, [2, 9, 2, 2]); },
     keyPilot(r) { return Path.rect(r.x + 6, r.y + 9, 3, r.h - 18); },
+    keyEdge(r) { return Path.line([r.x + 5, r.y + r.h - 1.5], [r.x + r.w - 5, r.y + r.h - 1.5]); },
     chip(r) { return cut(r, [1, 5, 1, 1]); },
     // an index tab: it stands on its own plate's top edge, so the one in front is lowest,
     // and the line along its foot is lit by how far forward its plate is

@@ -630,6 +630,18 @@
     "G": ["G", "G", "G"],
     "H2": ["H2", "H2", "H2"],
     "SHIELD": ["ESCUDO", "BOUCLIER", "SCHILD"],
+    // what an instrument is called where its buttons share one name
+    "Laser Power": ["Potencia del láser", "Puissance du laser", "Laserleistung"],
+    "Beam Spacing": ["Separación de haces", "Écart des faisceaux", "Strahlabstand"],
+    "Spacing": ["Separación", "Écart", "Abstand"],
+    "Modifier": ["Modificador", "Modificateur", "Modifikator"],
+    "Decoy Burst": ["Ráfaga de señuelos", "Rafale de leurres", "Täuschkörper-Salve"],
+    "Power Throttle": ["Regulador de potencia", "Régulateur de puissance", "Leistungsregler"],
+    "Hostile": ["Hostil", "Hostile", "Feindlich"],
+    "In View": ["A la vista", "En vue", "Im Blick"],
+    "Target": ["Objetivo", "Cible", "Ziel"],
+    "Eject": ["Eyectar", "Éjection", "Ausstieg"],
+    "Start-up": ["Arranque", "Démarrage", "Start"],
   };
 
   // The tablet's own language if there's a translation, else English; a choice in Deck

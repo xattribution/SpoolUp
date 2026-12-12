@@ -57,6 +57,35 @@ test("every button of every built-in layout has a place: on a panel or on a mech
   assert.ok(checked > 5);
 });
 
+test("a plate's instruments and key clusters hold every button its panel shows, each key in one cluster", () => {
+  const read = reader();
+  let instruments = 0;
+  for (const [file, layout] of layouts()) {
+    if (!layout.panels) continue;
+    for (const p of read(layout).panels) {
+      const held = new Set(), keyed = new Set();
+      for (const s of p.sections) {
+        assert.ok(Array.isArray(s.when) && Array.isArray(s.btns), `${file}: ${p.id} has a ${s.kind} section the plate can lay out`);
+        for (const b of s.btns) held.add(b.id);
+        // a second switch for the same power is shown once: only where it presses the same keys
+        for (const b of s.folded || []) { assert.ok(s.btns.some((t) => t.keys === b.keys && t.state.group === b.state.group), `${file}: ${b.id} is folded into a switch that presses the same keys`); held.add(b.id); }
+        if (s.kind !== "keys") { instruments++; continue; }
+        assert.ok(s.items.length > 0, `${file}: ${p.id} has no empty cluster`);
+        for (const it of s.items) if (it.btn) { assert.ok(!keyed.has(it.btn.id), `${file}: ${it.btn.id} is in two clusters of ${p.id}`); keyed.add(it.btn.id); }
+      }
+      assert.deepEqual(p.entries.filter((e) => e.btn && !held.has(e.btn.id)).map((e) => e.btn.id), [], `${file}: ${p.id} shows buttons its plate has no place for`);
+    }
+  }
+  assert.ok(instruments > 20, "the layouts' instruments were found");
+  // the HUD's Pilot panel: the dial, the power levels with what sets them, the drive, and the lever with its group
+  const pilot = read(JSON.parse(fs.readFileSync(path.join(ROOT, "layouts", "hud.json"), "utf8"))).panels.find((p) => p.id === "pilot");
+  assert.deepEqual(pilot.sections.map((s) => s.kind), ["keys", "lever", "rotary", "keys", "power", "quantum", "keys", "fader"]);
+  assert.equal(pilot.sections[1].home, pilot.sections[0].id, "the lever knows the cluster it was written in");
+  const power = pilot.sections.find((s) => s.kind === "power");
+  assert.deepEqual(power.cols.map((q) => [q.max && q.max.id, q.min && q.min.id, q.toggle && q.toggle.id]), [["pw-wep-max", "pw-wep-min", "qt-wep"], ["pw-thr-max", "pw-thr-min", "qt-thr"], ["pw-shd-max", "pw-shd-min", "sh-power"]]);
+  assert.equal(power.reset.id, "pw-reset");
+});
+
 test("the HUD's lever, levels, fader and slide are set aside, each with the panel it was written in", () => {
   const M = reader()(JSON.parse(fs.readFileSync(path.join(ROOT, "layouts", "hud.json"), "utf8")));
   assert.equal(M.mech.lever.button.id, "pl-gear");
@@ -114,12 +143,15 @@ test("what is engraved on the plates has Spanish, French and German rows", () =>
   const I = global.window.DeckI18n;
   const deck = fs.readFileSync(path.join(DIR, "deck.js"), "utf8"), cockpit = fs.readFileSync(path.join(ROOT, "public", "cockpit.js"), "utf8");
   const words = new Set([...deck.matchAll(/tr\('([^']+)'\)/g)].map((m) => m[1]));
+  // what an instrument is called where the layout gives it no name, and the names of its halves
+  const parts = fs.readFileSync(path.join(DIR, "parts.js"), "utf8");
+  for (const m of parts.matchAll(/tr\('([^']+)'\)|\|\| '([A-Z][A-Za-z -]+)'/g)) words.add(m[1] || m[2]);
   for (const m of deck.matchAll(/\[\['SPEED'[^\n]+|\[\['H2'[^\n]+/g)) for (const w of m[0].matchAll(/\['([A-Z0-9]+)'/g)) words.add(w[1]);
   for (const m of cockpit.matchAll(/text: '([^']+)'|\['[a-z0-9]+', '([A-Z ]+)', '(?:amber|red)'/g)) words.add(m[1] || m[2]);
   assert.ok(words.size > 20, "the words were found");
   for (const w of ["NOT TAKEN", "ASSUMED", "NOT KNOWN", "NO ALERTS", "FUEL LOW", "Not connected to the PC"]) assert.ok(words.has(w), w);
   // the same in all four languages
-  const same = new Set(["PC", "G", "H2"]);
+  const same = new Set(["PC", "G", "H2", "Quantum"]);
   for (const w of [...words, "Strata could not be drawn on this device"]) {
     if (same.has(w)) continue;
     assert.ok(["es", "fr", "de"].some((lang) => { I.set(lang); return I.t(w) !== w; }), `${w} has no row`);

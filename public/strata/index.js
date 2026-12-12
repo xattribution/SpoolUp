@@ -6,7 +6,7 @@
   'use strict';
   if (!window.DeckInterfaces) return;
   const base = (document.currentScript && document.currentScript.src.replace(/[^/]*$/, '')) || 'strata/';
-  const FILES = ['../cockpit.js', 'draw.js', 'makers.js', 'deck.js'];
+  const FILES = ['../cockpit.js', 'draw.js', 'icons.js', 'makers.js', 'parts.js', 'deck.js'];
   let loading = null;
   const load = () => loading || (loading = new Promise((resolve, reject) => {
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'strata.css'; document.head.appendChild(css);
