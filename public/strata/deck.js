@@ -63,11 +63,11 @@
 
     // ---------- lettering: nothing smaller than the floor, and a name too long for its
     // place is broken in two, then set smaller, then closer, then narrower
-    const B = { label: { font: f.label, weight: f.lw, track: f.lt, col: c.ink }, word: { font: f.word, weight: f.ww, track: f.wt, col: c.ink, italic: Boolean(f.wi), lower: Boolean(f.wl), scale: f.ws || 1 },
+    const B = { label: { font: f.label, weight: f.lw, track: f.lt, col: c.ink, scale: f.ls || 1 }, word: { font: f.word, weight: f.ww, track: f.wt, col: c.ink, italic: Boolean(f.wi), lower: Boolean(f.wl), scale: f.ws || 1 },
       value: { font: f.value, weight: f.vw, tab: f.tab, col: c.ink }, fig: { font: f.fig || f.value, weight: f.fw || 500, col: c.ink }, mark: { font: f.mark, weight: f.mw, track: f.mt, col: c.ink } };
     const say = (x, base, s, px, py, o) => {
       o = Object.assign({}, base, o); if (!(o.size >= FLOOR)) o.size = FLOOR;
-      if (o.lower) s = String(s).toLowerCase(); if (o.scale && !o.fitted) o.size *= o.scale;
+      if (o.lower) s = String(s).toLowerCase(); if (o.scale && !o.fitted && o.squeeze === undefined) o.size *= o.scale;
       if (o.squeeze && o.squeeze < 1) { x.save(); x.translate(px, py); x.scale(o.squeeze, 1); text(x, s, 0, 0, o); x.restore(); } else text(x, s, px, py, o);
     };
     const fits = new Map();
@@ -137,10 +137,11 @@
     const INS = PARTS.I, GUT = 18;
     // a key that presses nothing on the PC: set up, fullscreen, the voice list
     function plainKey(x, r, label, icon, o) {
-      o = o || {}; const sh = mk.keyShape(r), s = icon && ICON.has(icon) ? Math.min(20, r.h * 0.5) : 0;
+      o = o || {}; const sh = mk.keyShape(r), s = icon && ICON.has(icon) ? Math.min(17, r.h * 0.44) : 0;
       frost(x, sh, { col: c.etch, a: 0.1, dpr: x.canvas._dpr }); if (hc) stroke(x, sh, c.ink, 0.8, 1.2);
-      if (s) ICON.draw(x, icon, r.x + 11 + s / 2, r.y + r.h / 2, s, c.ink, 0.9);
-      sayFit(x, B.label, label, s ? r.x + s + 18 : r.x + r.w / 2, r.y + r.h / 2 + 4.5, r.w - (s ? s + 26 : 14), o.size || 12.5, { align: s ? 'left' : 'center', a: 0.9 });
+      if (s) ICON.draw(x, icon, r.x + 9 + s / 2, r.y + r.h / 2, s, c.ink, 0.9);
+      const fl = fitText(label, r.w - (s ? s + 22 : 12), o.size || 12.5, B.label, !s && r.h >= 44), lh = fl.size * 1.1, y0 = r.y + r.h / 2 + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2;
+      fl.lines.forEach((t, i) => say(x, B.label, t, s ? r.x + s + 15 : r.x + r.w / 2, y0 + i * lh, { size: fl.size, track: fl.track, squeeze: fl.squeeze, align: s ? 'left' : 'center', a: 0.9 }));
     }
 
     // ---------- a panel, laid out as a plate
@@ -312,8 +313,8 @@
       // the alert line: the most pressing thing first, and how many more
       const al = C.alerts(), A = L.alert, first = note ? { text: note, color: 'red' } : al[0];
       root.dataset.alert = note ? 'NOT TAKEN' : al.map(a => a.id).join(' ');
-      if (first) { const col = c[first.color] || c.amber, more = !note && al.length > 1 ? '  +' + (al.length - 1) : ''; fill(x, Path.rect(A.x, A.y + 10, 5, A.h - 16), col, 1); sayFit(x, B.label, (note ? up(tr('NOT TAKEN')) + '  ' + up(note) : up(tr(first.text)) + more), A.x + 16, A.y + 27, A.w - 20, 16, { col }); }
-      else { stroke(x, Path.rect(A.x, A.y + 10, 5, A.h - 16), c.etch, 0.45, 1); say(x, B.label, up(tr('NO ALERTS')), A.x + 16, A.y + 27, { size: 14, col: c.etch, a: 0.8 }); }
+      if (first) { const col = c[first.color] || c.amber, more = !note && al.length > 1 ? '  +' + (al.length - 1) : ''; lamp(A.x + 6, A.y + 21, col, 'on'); sayFit(x, B.label, (note ? up(tr('NOT TAKEN')) + '  ' + up(note) : up(tr(first.text)) + more), A.x + 16, A.y + 27, A.w - 20, 16, { col }); }
+      else { lamp(A.x + 6, A.y + 21, c.etch, 'off'); say(x, B.label, up(tr('NO ALERTS')), A.x + 16, A.y + 27, { size: 14, col: c.etch, a: 0.8 }); }
       for (const it of topItems) { if (it.z) it.z.draw(x, it.z, false); else plainKey(x, it.r, it.label, 'mic', { size: 12 }); }
       // the spine: a plate's edge each, with one line of what is lit on it
       for (let i = 0; i < L.tabs.length; i++) {
@@ -323,7 +324,7 @@
         const lift = mk.lift ? mk.lift[depth >= 0 ? depth : 3] || 0 : 0, mcx = t.x + t.w / 2, mcy = t.y + t.h / 2;
         x.save(); if (t.rot || lift) { x.translate(mcx, mcy); x.rotate(t.rot || 0); x.translate(-mcx, -mcy - lift); }
         if (sel) fill(x, sh, c.accent, 1); else { frost(x, sh, { col: c.etch, a: 0.1, dpr }); if (hc) stroke(x, sh, c.ink, 0.7, 1.2); }
-        if (!sel) { const mark = mk.tabMark(t); if (mark.closed) { if (depth > 0) fill(x, mark, c.accent, depth === 1 ? 0.9 : 0.45); else stroke(x, mark, c.etch, 0.5, 1); } else groove(x, mark, depth > 0 ? { col: c.accent, a: depth === 1 ? 0.8 : 0.4, lit: 1, w: 1.8, fade: 0 } : { etch: c.etch, ea: 0.4, w: 1.8 }); }
+        if (!sel && mk.tabLens) { const lens = mk.tabLens(t); if (depth > 0) fill(x, lens, c.accent, depth === 1 ? 0.9 : 0.45); else stroke(x, lens, c.etch, 0.5, 1); }
         // a plate's own picture, so it is found before its name is read
         const sign = more || cen ? '' : PARTS.signOf(M.panels[pi]); if (sign) ICON.draw(x, sign, t.x + t.w - 21, t.y + 20, 20, sel ? DARK : c.etch, sel ? 1 : 0.9);
         const fl = fitText(more ? up(tr('MORE')) : up(tr(M.panels[pi].title)), t.w - (cen ? 16 : sign ? 50 : 26), 15, B.label, true), line = more ? { word: (spine + 1) + '/' + spages, col: c.etch } : tabLine(pi);
@@ -569,14 +570,8 @@
     // The faces are waited for, so nothing is engraved in a stand-in; a deck that can't
     // be built (no memory for its glass, say) is handed back.
     const faces = document.fonts && document.fonts.load ? Promise.all(mk.faces.map(face => document.fonts.load(face).catch(() => null))) : Promise.resolve();
-    Promise.race([faces, new Promise(res => setTimeout(res, 2500))]).then(got => {
+    Promise.race([faces, new Promise(res => setTimeout(res, 2500))]).then(() => {
       if (dead) return;
-      // A face the page was to bring that didn't come in time: the maker's spare takes its
-      // place for as long as these plates stand, so a name fitted in one is never drawn in the other.
-      if (f.page && !(got && mk.faces.every((face, i) => !face.includes(f.page) || (got[i] && got[i].length)))) {
-        for (const b of Object.values(B)) if (b.font === f.page) b.font = f.spare;
-        root.style.setProperty('--st-font', f.spare + ', sans-serif'); root.dataset.face = 'spare';
-      }
       mk.backdrop(baseCv, L); mk.body(bodyCv, R, O, L);
       wire();
     }).catch(fail);

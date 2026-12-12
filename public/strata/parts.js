@@ -3,16 +3,18 @@
 // found by its picture, its color and its shape before its name:
 //   the picture      the deck's own icon for the button
 //   the color        the button's family (red weapons, blue travel, green ship, amber caution)
-//   the shape        a cut key is tapped, a key with a lamp slot keeps a state, a round-ended
-//                    key is held, a striped one is not to be touched by accident, a key in
-//                    two halves steps down and up
+//   the shape        a cut key is tapped, a key with a lamp in its corner keeps a state, a
+//                    round-ended key is held, one framed in hazard stripes is not to be
+//                    touched by accident, a key in two halves steps down and up
+// No key carries a line of color along an edge: the color is in the picture, and a state
+// is the whole key.
 //   the size         what the layout gives it room for
 // A part is { zones, paint }: a zone is one touchable shape with the button it presses, and
 // paint draws what is not a zone. deck.js places the parts and binds the zones.
 (function () {
   'use strict';
   const ST = window.Strata, { Path, rgba, groove, frost, fill, stroke, dot, clamp, TAU } = ST.DRAW, ICON = ST.ICON;
-  const HEAD = 24, GAP = 8, MINKEY = 76;
+  const HEAD = 24, GAP = 8, MINKEY = 76, GUARD = 7;
   const isB = o => Boolean(o) && typeof o === 'object' && typeof o.id === 'string' && typeof o.keys === 'string';
   const rect = (x, y, w, h) => ({ x, y, w, h });
   const box4 = r => Path.rect(r.x, r.y, r.w, r.h);
@@ -27,13 +29,12 @@
     const stateful = b => Boolean(b.state) && typeof b.state.group === 'string';
     const behave = (b, danger) => (danger || b.style === 'danger' ? 'danger' : stateful(b) && typeof b.state.set !== 'boolean' ? 'toggle' : b.mode === 'hold' ? 'hold' : 'tap');
     const nameOf = b => up(tr(b.label || b.id));
-    const head = (x, s, bx, by, w, dim, col) => {
-      const tx = bx + (col ? 11 : 0), r = sayFit(x, B.label, s, tx, by + 12, Math.max(40, w - 34), 11.5, { col: c.etch, a: dim ? 0.55 : 0.92 });
-      if (col) fill(x, Path.rect(bx, by + 3, 4, 10), col, 1);
-      if (tx + r.width + 12 < bx + w) groove(x, Path.line([tx + r.width + 10, by + 8], [bx + w, by + 8]), { etch: c.etch, ea: 0.26, w: 1 });
+    const head = (x, s, bx, by, w, dim) => {
+      const tx = bx, r = sayFit(x, B.label, s, tx, by + 13, Math.max(40, w - 34), 12.5, { col: c.etch, a: dim ? 0.55 : 0.95 });
+      if (tx + r.width + 12 < bx + w) groove(x, Path.line([tx + r.width + 10, by + 8], [bx + w, by + 8]), { etch: c.etch, ea: 0.22, w: 1 });
     };
-    function stripes(x, shape, r, col) {
-      x.save(); x.beginPath(); shape.trace(x); x.clip(); x.fillStyle = rgba(DARK, 0.9); x.fillRect(r.x, r.y, r.w, r.h);
+    function stripes(x, shape, r, col, inner) {
+      x.save(); x.beginPath(); shape.trace(x); if (inner) { inner.trace(x); x.clip('evenodd'); } else x.clip(); x.fillStyle = rgba(DARK, 0.9); x.fillRect(r.x, r.y, r.w, r.h);
       x.strokeStyle = rgba(col, 0.95); x.lineWidth = 4; x.lineCap = 'butt'; x.beginPath();
       for (let d = -r.h; d < r.w + r.h; d += 11) { x.moveTo(r.x + d, r.y + r.h); x.lineTo(r.x + d + r.h, r.y); } x.stroke(); x.restore();
     }
@@ -54,28 +55,30 @@
 
     // ---------- a key
     function drawKey(x, z, dim) {
-      const b = z.btn, r = z.r, sh = z.shape, look = z.look ? z.look() : lookOf(b), fam = famOf(b), off = look.kind === 'unbound';
+      const b = z.btn, sh = z.shape, look = z.look ? z.look() : lookOf(b), fam = famOf(b), off = look.kind === 'unbound', tog = z.be === 'toggle';
+      // what a guarded key says stands inside its frame
+      const r = z.be === 'danger' ? inset(z.r, GUARD - 2) : z.r;
       const lit = glass(x, sh, look, z.quiet), al = (off ? 0.42 : 1) * (dim ? 0.62 : 1), ink = lit ? DARK : c.ink, icol = lit ? DARK : fam || c.ink;
-      if (z.be === 'toggle' && !lit) { const lamp = mk.keyPilot(r); if (look.kind === 'assumed') stroke(x, lamp, look.col, 0.95, 1.2); else stroke(x, lamp, c.etch, 0.55, 1); }
+      if (tog && !lit) { const lamp = mk.keyPilot(r); if (look.kind === 'assumed') stroke(x, lamp, look.col, 0.95, 1.2); else stroke(x, lamp, c.etch, 0.55, 1); }
       if (z.be === 'hold' && !lit) stroke(x, pill(inset(r, 4)), fam || c.etch, fam ? 0.7 : 0.45, 1.2);
-      if (z.be === 'danger') stripes(x, sh, rect(r.x, r.y + r.h - 8, r.w, 8), c.amber);
-      // the family's color along one edge, so a red key is red before its picture is read
-      else if (fam && !lit && z.be !== 'hold' && !z.bare && mk.keyEdge) stroke(x, mk.keyEdge(r), fam, off ? 0.4 : 0.92, 2.4);
-      const cx = r.x + r.w / 2, name = z.icon, dn = z.be === 'danger' ? 4 : 0;
+      // a guarded key: hazard stripes all the way around it, as the frame of a switch guard
+      if (z.be === 'danger') stripes(x, sh, z.r, c.amber, z.bare ? pill(inset(z.r, GUARD)) : mk.keyShape(inset(z.r, GUARD)));
+      const cx = r.x + r.w / 2, name = z.icon, pl = tog && !mk.pilotRight ? 19 : 13, pr = tog && mk.pilotRight ? 18 : 10;
       const word = !dim && (look.kind === 'assumed' || look.kind === 'unknown' || off || look.refused) ? look.word : '';
       if (!z.label) { if (name) ICON.draw(x, name, cx, r.y + r.h / 2, clamp(Math.min(r.w, r.h) * 0.58, 18, z.max || 40), icol, al, 2.8); }
       else if (z.form === 'bar' || (z.form !== 'tile' && (r.w >= r.h * 1.9 || r.h < 58))) {
-        const s = name ? clamp(r.h * 0.52, 20, z.max || 36) : 0, lx = r.x + (z.be === 'toggle' ? 19 : 13) + (s ? s + 9 : 0), room = r.x + r.w - 10 - lx, cy = r.y + (r.h - dn) / 2;
-        if (name) ICON.draw(x, name, lx - 9 - s / 2, cy, s, icol, al);
-        const fl = fitText(z.label, room, z.size || 14, B.label, r.h >= 58 && !word), lh = fl.size * 1.14, y0 = cy + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2 - (word ? 7 : 0);
+        // a low key keeps its picture small and close, so its name has the width
+        const low = r.h < 46, gap = low ? 6 : 9, s = name ? (low ? 17 : clamp(r.h * 0.52, 20, z.max || 36)) : 0, lx = r.x + (low ? pl - 4 : pl) + (s ? s + gap : 0), room = r.x + r.w - (low ? pr - 3 : pr) - lx, cy = r.y + r.h / 2;
+        if (name) ICON.draw(x, name, lx - gap - s / 2, cy, s, icol, al);
+        const fl = fitText(z.label, room, z.size || clamp(r.h * 0.3, 13, 15), B.label, r.h >= 58 && !word), lh = fl.size * 1.14, y0 = cy + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2 - (word ? 7 : 0);
         fl.lines.forEach((t, i) => say(x, B.label, t, lx, y0 + i * lh, { size: fl.size, track: fl.track, squeeze: fl.squeeze, col: ink, a: al }));
-        if (word) sayFit(x, B.word, word, lx, y0 + 15, room, 11.5, { col: lit ? DARK : look.wcol });
+        if (word) sayFit(x, B.word, word, lx, y0 + (fl.lines.length - 1) * lh + fl.size * 0.95, room, 11.5, { col: lit ? DARK : look.wcol });
       } else {
         // the name stays; a state's word goes under it where the key is tall enough for both
         const under = word && name && r.h >= 96 ? 15 : 0, shown = word && !under && !name ? word : z.label;
-        const fl = fitText(shown, r.w - 10, z.size || (name ? (r.h > 120 ? 14.5 : 12) : 14.5), B.label, r.h >= 74 || !name), lh = fl.size * 1.14, th = fl.lines.length * lh + under, room = r.h - dn - th - 12;
+        const fl = fitText(shown, r.w - 10, z.size || (name ? clamp(r.h * 0.125, 12, 15) : 14.5), B.label, r.h >= 74 || !name), lh = fl.size * 1.14, th = fl.lines.length * lh + under, room = r.h - th - 12;
         if (name) ICON.draw(x, name, cx, r.y + 7 + room / 2, clamp(Math.min(room * 0.84, r.w * 0.56), 18, z.max || (r.h > 120 ? 68 : 46)), icol, al);
-        const y0 = name ? r.y + r.h - dn - (z.bare ? r.h * 0.15 : z.be === 'hold' ? 14 : 8) - under - (fl.lines.length - 1) * lh : r.y + (r.h - dn) / 2 + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2;
+        const y0 = name ? r.y + r.h - (z.bare ? r.h * 0.15 : z.be === 'hold' ? Math.max(14, r.h * 0.13) : 8) - under - (fl.lines.length - 1) * lh : r.y + r.h / 2 + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2;
         fl.lines.forEach((t, i) => say(x, B.label, t, cx, y0 + i * lh, { size: fl.size, track: fl.track, squeeze: fl.squeeze, col: shown === word && !lit ? look.wcol : ink, a: al * (name ? 0.9 : 1), align: 'center' }));
         if (under) sayFit(x, B.word, word, cx, y0 + (fl.lines.length - 1) * lh + 14, r.w - 12, 11.5, { align: 'center', col: lit ? DARK : look.wcol });
       }
@@ -104,7 +107,6 @@
       return { zones: [half(pair.lo, 0), half(pair.hi, 1)], paint(x, dim) {
         frost(x, whole, { col: c.etch, a: 0.15, dpr: x.canvas._dpr }); if (K.hc()) stroke(x, whole, c.ink, 0.8, 1.3);
         const cx = r.x + r.w / 2, room = r.w - 104, a = dim ? 0.62 : 1, fam = famOf(pair.hi);
-        groove(x, Path.line([cx, r.y + r.h - 9], [cx, r.y + r.h - 3]), { etch: c.etch, ea: 0.5, w: 1.2 });
         if (!plain && r.h >= 54) { ICON.draw(x, icon, cx, r.y + r.h * 0.36, Math.min(26, r.h * 0.4), fam || c.ink, a); sayFit(x, B.label, label, cx, r.y + r.h - 9, room, 11.5, { align: 'center', a: a * 0.9 }); }
         else { const fl = fitText(label, room, 13, B.label, r.h >= 50), lh = fl.size * 1.14, y0 = r.y + r.h / 2 + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2; fl.lines.forEach((t, i) => say(x, B.label, t, cx, y0 + i * lh, { size: fl.size, track: fl.track, squeeze: fl.squeeze, align: 'center', a: a * 0.92 })); }
       } };
@@ -161,7 +163,7 @@
     }
     function keys(sec, b, cell, per, mid, full) {
       const f = flowOf(sec, b.w, per), zones = [], subs = [], danger = sec.style === 'danger';
-      const unit = Math.min((b.w + GAP) / f.cols, full ? 4000 : (cell * 1.75 + GAP) / f.least), fams = new Set(sec.btns.map(q => q.color || '')), tick = fams.size === 1 ? c[sec.btns[0] && sec.btns[0].color] || null : null;
+      const unit = Math.min((b.w + GAP) / f.cols, full ? 4000 : (cell * 1.75 + GAP) / f.least);
       const used = unit * f.wide * f.least - GAP, bx = b.x + (mid ? Math.max(0, (b.w - used) / 2) : 0);
       let y = b.y + headOf(sec);
       const one = (it, r) => { if (it.pair) { const p = rocker(it.pair, r); subs.push(p); zones.push.apply(zones, p.zones); } else if (it.local) zones.push(segments(it.local, r)); else zones.push(key(it.btn, r, { danger })); };
@@ -173,7 +175,7 @@
         }
         y += h + GAP;
       }
-      return { zones, paint(x, dim) { if (sec.title) head(x, up(tr(sec.title)), bx, b.y, used, dim, tick); for (const p of subs) p.paint(x, dim); } };
+      return { zones, paint(x, dim) { if (sec.title) head(x, up(tr(sec.title)), bx, b.y, used, dim); for (const p of subs) p.paint(x, dim); } };
     }
 
     // ---------- the instruments
@@ -188,7 +190,6 @@
         return { btn: o, shape, r: shape.bounds(), draw(x, z, dim) {
           const look = lookOf(o), fam = famOf(o), now = C.modeNow(opts) === o, lit = now && glass(x, shape, { kind: 'on', col: fam || c.accent }), mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm, s = clamp((R - r0) * 0.44, 20, 40), a = (look.kind === 'unbound' ? 0.42 : 1) * (dim ? 0.62 : 1);
           if (!now) glass(x, shape, look);
-          if (!lit) stroke(x, Path.arc(cx, cy, R - 1, R - 1, am - half + gap, am + half - gap), fam || c.etch, fam ? 0.85 : 0.4, 2.2);
           ICON.draw(x, ICON.of(o), mx, my - 7, s, lit ? DARK : fam || c.ink, a);
           sayFit(x, B.label, nameOf(o), mx, my + s / 2 + 6, 2 * rm * Math.sin(half) - 16, 11.5, { align: 'center', col: lit ? DARK : c.ink, a: a * 0.92 });
           rim(x, shape, look, fam, lit); if (!dim) K.tell(z.el, now ? { kind: 'on', word: up(tr('ON')) } : look);
@@ -209,7 +210,7 @@
         zones.push({ btn, shape, r: shape.bounds(), draw(x, z, dim) {
           const look = lookOf(btn), a = dim ? 0.62 : 1, hot = look.kind === 'asked';
           if (hot) fill(x, shape, fam, 1); else frost(x, shape, { col: c.etch, a: 0.17, dpr: x.canvas._dpr });
-          stroke(x, Path.arc(cx, cy, R * ro - 1.5, R * ro - 1.5, am - span / 2, am + span / 2), fam, hot ? 1 : 0.9, 3);
+          if (!hot) stroke(x, shape, fam, 0.8, 1.4);
           sayFit(x, B.label, nameOf(btn), cx + Math.cos(am) * R * lr, cy + Math.sin(am) * R * lr + 4.5, R * 0.42, 12, { align: 'center', col: hot && lr > ri && lr < ro ? DARK : c.ink, a: a * 0.9 });
           rim(x, shape, Object.assign({}, look, { kind: hot ? 'off' : look.kind }), fam, false); if (!dim) K.tell(z.el, look);
         } }); };
@@ -222,7 +223,7 @@
       } }); }
       if (foot) zones.push(key(it.power, rect(cx - Math.min(110, b.w / 2), b.y + b.h - 48, Math.min(220, b.w), 48), { form: 'bar' }));
       return { zones, paint(x, dim) {
-        head(x, up(tr(it.label || 'Shields')), b.x, b.y, b.w, dim, c.green);
+        head(x, up(tr(it.label || 'Shields')), b.x, b.y, b.w, dim);
         if (!dim && S.live && S.shield !== undefined) { const low = S.shield < 25; say(x, B.value, K.num(S.shield), b.x + b.w, b.y + HEAD + 30, { size: 30, align: 'right', col: low ? c.amber : c.ink }); }
       } };
     } };
@@ -250,7 +251,7 @@
       const lead = isB(it.next) ? it.next : it.prev;
       return { zones, paint(x, dim) {
         const a = dim ? 0.62 : 1, ring = disc(cx, cy, R);
-        head(x, up(tr(it.label || 'Targeting')), b.x, b.y, b.w, dim, red);
+        head(x, up(tr(it.label || 'Targeting')), b.x, b.y, b.w, dim);
         frost(x, ring, { col: c.etch, a: 0.12, dpr: x.canvas._dpr }); stroke(x, ring, red, 0.85, 2);
         for (let i = 0; i < 4; i++) { const am = i * Math.PI / 2; groove(x, Path.line([cx + Math.cos(am) * R * 0.86, cy + Math.sin(am) * R * 0.86], [cx + Math.cos(am) * (R + 5), cy + Math.sin(am) * (R + 5)]), { etch: red, ea: 0.9, w: 2 }); }
         if (lead) { ICON.draw(x, 'target', cx, cy - 8, clamp(R * 0.62, 30, 76), red, a); sayFit(x, B.label, up(tr(String(lead.label || '').replace(/^(prev(ious)?|next)\s+/i, '') || 'Target')), cx, cy + R * 0.52, R * 0.9, 12.5, { align: 'center', a }); }
@@ -287,7 +288,7 @@
           if (look.refused) stroke(x, shape, c.red, 1, 2.2); if (!dim) K.tell(z.el, look);
         } }); }
       return { zones, paint(x, dim) {
-        head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim, fam);
+        head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim);
         const hot = down || (btn && lookOf(btn).kind === 'asked');
         if (hot) groove(x, coil, { col: fam, a: 0.95, lit: 1, w: 2.4, fade: 0.2 }); else groove(x, coil, { etch: fam, ea: dim ? 0.3 : 0.5, w: 1.8 });
       } };
@@ -297,7 +298,7 @@
     I.quantum.mini = function (sec, b) {
       const it = sec.item, btn = isB(it.engage) ? it.engage : sec.btns[0], fam = (btn && famOf(btn)) || c.blue, r = rect(b.x, b.y + HEAD, b.w, b.h - HEAD);
       const z = key(btn, r, { be: 'hold', form: 'bar', more: { max: 40 } });
-      return { zones: [z], paint(x, dim) { head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim, fam); stroke(x, pill(r), fam, dim ? 0.5 : 0.95, 2); } };
+      return { zones: [z], paint(x, dim) { head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim); stroke(x, pill(r), fam, dim ? 0.5 : 0.95, 2); } };
     };
 
     // Lights and doors, on a plan of the ship that shows what they are doing.
@@ -337,7 +338,7 @@
       side.forEach((q, i) => put(q, rect(b.x + b.w - sw, y0 + i * (sh + GAP), sw, sh)));
       mods.forEach((q, i) => put(q, rect(b.x + i * (b.w + GAP) / mods.length, b.y + b.h - 54, (b.w + GAP) / mods.length - GAP, 54), { form: 'bar' }));
       return { zones, paint(x, dim) {
-        head(x, up(tr(it.label || 'Mining')), b.x, b.y, b.w, dim, c.amber);
+        head(x, up(tr(it.label || 'Mining')), b.x, b.y, b.w, dim);
         sayFit(x, B.label, up(tr('Laser Power')), col.x + cw / 2, y0 + 10, cw + 10, 11.5, { align: 'center', col: c.etch, a: dim ? 0.5 : 0.9 });
         x.save(); x.beginPath(); whole.trace(x); x.clip(); x.clearRect(col.x, col.y + col.h / 2 - 2, cw, 4); x.restore(); stroke(x, whole, c.etch, 0.5, 1.2);
         if (fire) stroke(x, disc(mid.x + mid.w / 2, mid.y + mid.h / 2, R + 3), famOf(fire) || c.red, 0.85, 2);
@@ -354,7 +355,7 @@
       add(sp, rect(b.x, art.y + art.h + GAP, b.w, rh)); add(md, rect(b.x, art.y + art.h + GAP + (sp ? rh + GAP : 0), b.w, rh));
       const loose = sec.btns.filter(q => !zones.some(z => z.btn === q)); loose.slice(0, 4).forEach((q, i) => zones.push(key(q, rect(b.x + i * (b.w + GAP) / Math.min(4, loose.length), art.y, (b.w + GAP) / Math.min(4, loose.length) - GAP, Math.min(art.h, 60)))));
       return { zones, paint(x, dim) {
-        head(x, up(tr(it.label || 'Salvage')), b.x, b.y, b.w, dim, c.amber);
+        head(x, up(tr(it.label || 'Salvage')), b.x, b.y, b.w, dim);
         if (!loose.length && art.h > 50) { const cx = art.x + art.w / 2, top = art.y + 8, bot = art.y + art.h - 6, g = Math.min(54, art.w * 0.14);
           for (const sx of [-1, 1]) { groove(x, Path.line([cx + sx * g, top + 12], [cx + sx * g, bot - 8]), { col: c.amber, a: dim ? 0.5 : 0.9, lit: 1, w: 2.2, fade: 0.35 }); fill(x, Path.cham([[cx + sx * g - 11, top], [cx + sx * g + 11, top], [cx + sx * g + 7, top + 12], [cx + sx * g - 7, top + 12]], 2), c.etch, 0.7); }
           groove(x, Path.line([cx - g * 2.4, bot - 6], [cx + g * 2.4, bot - 6]), { etch: c.etch, ea: 0.7, w: 2.4 });
@@ -371,7 +372,7 @@
       const under = tall >= 40 ? keys(ks, kb, tall, 1, false, true) : null;
       return { zones: under ? under.zones : [], lever: { g, r: rect(b.x, b.y + HEAD, 104, b.h - HEAD), name: up(tr(it.label || 'Landing Gear')) }, paint(x, dim) {
         const look = K.gearLook(), o = { w: 1.9, fade: 0 };
-        head(x, up(tr(it.label || 'Landing Gear')), b.x, b.y, b.w, dim, look.kind === 'off' ? null : look.col);
+        head(x, up(tr(it.label || 'Landing Gear')), b.x, b.y, b.w, dim);
         groove(x, Path.line([g.cx, g.yU - 24], [g.cx, g.yD + 24]), { etch: c.etch, ea: 0.5, w: 5 });
         for (const y of [g.yU - 24, g.yD + 24]) groove(x, Path.line([g.cx - 18, y], [g.cx + 18, y]), { etch: c.etch, ea: 0.55, w: 1.6 });
         ICON.draw(x, 'chev-up', g.cx, g.yU - 36, 14, c.etch, 0.8, 3.4); ICON.draw(x, 'chev-down', g.cx, g.yD + 36, 14, c.etch, 0.8, 3.4);
@@ -418,7 +419,7 @@
       const m = C.fader, x0 = b.x + 26, x1 = b.x + b.w - 26, g = { m, x0, x1, cy: b.y + HEAD + Math.max(34, (b.h - HEAD) / 2), cx: (x0 + x1) / 2, step: (x1 - x0) / (2 * m.steps), col: c[m.color] || c.accent, r: rect(x0 - 24, b.y + HEAD + Math.max(34, (b.h - HEAD) / 2) - 30, x1 - x0 + 48, 60), name: tr(m.item.label || m.item.id) };
       return { zones: [], fader: g, paint(x, dim) {
         const v = m.get();
-        head(x, up(g.name), b.x, b.y, b.w - 74, dim, g.col); if (!dim) say(x, B.fig, K.signed(v), b.x + b.w - 22, b.y + 16, { size: 20, align: 'right', col: v ? g.col : c.etch, a: v ? 1 : 0.85 });
+        head(x, up(g.name), b.x, b.y, b.w - 74, dim); if (!dim) say(x, B.fig, K.signed(v), b.x + b.w - 22, b.y + 16, { size: 20, align: 'right', col: v ? g.col : c.etch, a: v ? 1 : 0.85 });
         groove(x, Path.line([x0, g.cy], [x1, g.cy]), { etch: c.etch, ea: 0.36, w: 2.2 });
         for (let s = -m.steps; s <= m.steps; s++) { const px = g.cx + s * g.step, h = s === 0 ? 14 : 7, on = v && s * v > 0 && Math.abs(s) <= Math.abs(v); groove(x, Path.line([px, g.cy - h], [px, g.cy + h]), on ? { col: g.col, a: 0.95, lit: 1, w: 1.6, fade: 0 } : { etch: c.etch, ea: s === 0 ? 0.7 : 0.4, w: 1.4 }); }
         if (v) groove(x, Path.line([g.cx, g.cy], [g.cx + v * g.step, g.cy]), { col: g.col, a: 0.95, lit: 1, w: 3.4, fade: 0 });
@@ -429,7 +430,7 @@
       const g = { x0: b.x + 30, x1: b.x + b.w - 30, cy: b.y + HEAD + 48, guard: rect(b.x, b.y + HEAD + 18, Math.min(170, b.w * 0.5), 60), armed: false }, flap = mk.keyShape(g.guard), run = Path.line([g.x0, g.cy], [g.x1, g.cy]);
       return { zones: [], slide: g, paint(x, dim) {
         const on = g.armed && !dim;
-        head(x, up(tr(C.eject.btn.label || 'Eject')), b.x, b.y, b.w, dim, c.red);
+        head(x, up(tr(C.eject.btn.label || 'Eject')), b.x, b.y, b.w, dim);
         if (on) { groove(x, run, { col: c.red, a: 0.9, lit: 1, dash: [6, 7], w: 2.4, fade: 0 }); } else groove(x, run, { etch: c.etch, ea: 0.4, w: 2.4 });
         stroke(x, disc(g.x1, g.cy, 16), on ? c.red : c.etch, on ? 0.95 : 0.5, 1.8); ICON.draw(x, 'eject', g.x1, g.cy, 18, on ? c.red : c.etch, on ? 1 : 0.6);
         if (on) { x.save(); x.setLineDash([4, 5]); stroke(x, flap, c.amber, 0.7, 1.2); x.restore(); return; }

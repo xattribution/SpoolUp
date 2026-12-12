@@ -237,10 +237,10 @@ test("the plates draw the HUD; a press is sent, shown and recorded, and a refuse
   await drawn(page);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.ui), "strata");
   assert.equal(await page.locator(".st-deck").count(), 1);
-  // with no theme chosen the deck's is RSI, and so is the glass. Its lettering is the face the
-  // page fetches; this browser has no way out, so the face the plates ship stands in for it
+  // with no theme chosen the deck's is RSI, and so is the glass. Its lettering ships with the
+  // plates, so it is there in a browser with no way out
   assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.maker), "rsi");
-  assert.equal(await page.evaluate(() => document.querySelector(".st-deck").dataset.face), "spare");
+  assert.equal(await page.evaluate(() => document.fonts.check('600 16px "Barlow Condensed"')), true);
   const index = await center(page, tab("Pilot")), glass = await page.locator('.st-plate[data-depth="0"]').boundingBox();
   assert.ok(index.y < glass.y + 40 && index.box.height >= 44, "the index tabs are along the top");
   assert.equal(await page.locator("#canvas .hud-btn").count(), 0, "nothing of Classic is on the stage");

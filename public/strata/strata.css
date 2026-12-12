@@ -4,6 +4,9 @@
 @font-face { font-family: "Dosis"; font-weight: 400; src: url(fonts/dosis-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Dosis"; font-weight: 500; src: url(fonts/dosis-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: "Dosis"; font-weight: 600; src: url(fonts/dosis-latin-600-normal.woff2) format("woff2"); }
+/* RSI's glass: Barlow Condensed, cut heavy */
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(../deadfront/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(../deadfront/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
 @font-face { font-family: "Big Shoulders Stencil"; font-weight: 700; src: url(../deadfront/fonts/big-shoulders-stencil-display-latin-700-normal.woff2) format("woff2"); }
 /* Origin's glass: Jost for names, Poiret One for numbers, Cormorant Garamond's italic for what a control says of itself */
 @font-face { font-family: "Jost"; font-weight: 400; src: url(fonts/jost-latin-400-normal.woff2) format("woff2"); }

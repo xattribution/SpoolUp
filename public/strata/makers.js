@@ -238,14 +238,12 @@
     // back plates sit up and to the right, rigid, as cards deeper in the cage
     stack(d, L) { return { tx: 18 * L.k * d, ty: -12 * L.k * d, s: 1 - 0.012 * d }; },
     front: { tx: -24, ty: 16, s: 1.02 },
-    // a key has no feed of its own: its pilot is a strip along its foot
+    // a key has no feed of its own: its pilot is a square lamp in the corner that isn't cut
     keyShape(r) { return cut(r, [8, 2, 2, 2]); },
-    keyPilot(r) { return Path.rect(r.x + 9, r.y + r.h - 6, r.w - 18, 3); },
-    keyEdge(r) { return Path.line([r.x + 12, r.y + 1.5], [r.x + r.w - 6, r.y + 1.5]); },
+    keyPilot(r) { return Path.rect(r.x + r.w - 15, r.y + 8, 7, 7); }, pilotRight: true,
     chip(r) { return cut(r, 3); },
-    // a plate's edge in the rack; the mark down its side is lit by how far out its card is
+    // a plate's edge in the rack
     tabShape(t) { return cut(t, [12, 3, 3, 3]); },
-    tabMark(t) { return Path.line([t.x + t.w - 1, t.y + 5], [t.x + t.w - 1, t.y + t.h - 3]); },
     // the keys in the middle share one feed: a trunk from the top edge and a branch under each row
     bus(b) { const y = r => r.foot - 4.5, last = b.rows[b.rows.length - 1]; return [Path.line([b.x, b.R.y], [b.x, y(last)])].concat(b.rows.map(r => Path.line([b.x, y(r)], [r.x1 - 9, y(r)]))); },
     // the gear lever's grip: knurled steel with a hazard band, the one solid thing on the glass
@@ -284,12 +282,11 @@
     // a key's pilot is a lens at its crown
     keyShape(r) { return pill(r, Math.min(r.h / 2, 28)); },
     keyPilot(r) { return Path.arc(r.x + r.w / 2, r.y + 8, 3, 3, 0, TAU, 16); },
-    keyEdge(r) { return Path.line([r.x + r.w * 0.3, r.y + r.h - 1.5], [r.x + r.w * 0.7, r.y + r.h - 1.5]); },
     keyDrop: 3,
     chip(r) { return pill(r, r.h / 2); },
     // a leaf: the one in front is lifted, the next two a little, and the lens at its crown is lit to match
     tabShape(t) { return Path.round([[t.x, t.y], [t.x + t.w, t.y], [t.x + t.w, t.y + t.h], [t.x, t.y + t.h]], [16, 16, 3, 3], true); },
-    tabMark(t) { return Path.arc(t.x + t.w / 2, t.y + 9, 3, 3, 0, TAU, 16); },
+    tabLens(t) { return Path.arc(t.x + t.w / 2, t.y + 9, 3, 3, 0, TAU, 16); },
     lift: [8, 4, 2],
     // the keys in the middle are fed from the rim below: one rib, and a turn off it over each row
     bus(b) {
@@ -321,12 +318,11 @@
   const RSI = {
     id: 'rsi', name: 'RSI', arc: 0,
     col: { etch: [150, 186, 222], ink: [230, 241, 252], accent: [79, 179, 255], green: [70, 215, 154], amber: [255, 178, 62], red: [255, 92, 86], blue: [124, 164, 255] },
-    // Exo 2 is the deck's own face and the page brings it, so no copy is shipped. Where the
-    // page could not fetch it (a tablet with no way out of the house), Dosis stands in for
-    // as long as these plates stand.
-    font: { label: '"Exo 2"', lw: 600, lt: 0.07, value: '"Exo 2"', vw: 400, vs: 0.9, tab: 0.6, word: '"Exo 2"', ww: 500, wt: 0.07, mark: '"Exo 2"', mw: 700, mt: 0.16, fig: '"Exo 2"', fw: 500, css: '"Exo 2", sans-serif',
-      page: '"Exo 2"', spare: 'Dosis' },
-    faces: ['600 16px "Exo 2"', '500 16px "Exo 2"', '400 40px "Exo 2"', '700 20px "Exo 2"', '600 16px Dosis', '500 16px Dosis', '400 40px Dosis'],
+    // Barlow Condensed, the face of road signs and number plates: a legend is cut heavy and
+    // narrow, as on a panel placard, so it can stand large in the width a key has. It ships
+    // with the deck (ls sets it up for the room its narrowness leaves).
+    font: { label: '"Barlow Condensed"', lw: 600, lt: 0.045, ls: 1.26, value: '"Barlow Condensed"', vw: 600, vs: 1.06, tab: 0.5, word: '"Barlow Condensed"', ww: 600, wt: 0.05, ws: 1.16, mark: '"Barlow Condensed"', mw: 700, mt: 0.12, fig: '"Barlow Condensed"', fw: 600, css: '"Barlow Condensed", sans-serif' },
+    faces: ['600 16px "Barlow Condensed"', '700 20px "Barlow Condensed"'],
     under: [5, 8, 13],
     layout: rsiLayout, outline: rsiOutline, body: rsiBody, backdrop: rsiBase, feeds: rsiFeeds,
     // straight columns, standing on the shoulders beside the foot
@@ -337,15 +333,12 @@
     // back plates stand straight behind, each a little smaller and its top edge one step higher
     stack(d, L) { return { tx: 0, ty: -14.1 * L.k * d, s: 1 - 0.018 * d }; },
     front: { tx: 0, ty: 14, s: 1.02 },
-    // a key: one corner cut, and its pilot a bar down the side the light reaches first
+    // a key: one corner cut, and its pilot a square lamp in the corner across from it
     keyShape(r) { return cut(r, [2, 9, 2, 2]); },
-    keyPilot(r) { return Path.rect(r.x + 6, r.y + 9, 3, r.h - 18); },
-    keyEdge(r) { return Path.line([r.x + 5, r.y + r.h - 1.5], [r.x + r.w - 5, r.y + r.h - 1.5]); },
+    keyPilot(r) { return Path.rect(r.x + 8, r.y + 8, 7, 7); },
     chip(r) { return cut(r, [1, 5, 1, 1]); },
-    // an index tab: it stands on its own plate's top edge, so the one in front is lowest,
-    // and the line along its foot is lit by how far forward its plate is
+    // an index tab: it stands on its own plate's top edge, so the one in front is lowest
     tabShape(t) { return cut(t, [3, 12, 0, 0]); },
-    tabMark(t) { return Path.line([t.x + 3, t.y + t.h - 1.5], [t.x + t.w - 3, t.y + t.h - 1.5]); },
     lift: [0, 8, 16, 16],
     // the keys in the middle stand in a ladder: two rails up from the bar under the foot,
     // and a rung between the rows

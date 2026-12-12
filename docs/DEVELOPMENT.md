@@ -597,88 +597,20 @@ three. RSI, the deck's default theme, files instrument glass upright between
 two light bars: the spine is a row of index tabs along the top, each standing
 on its own plate's edge, so the tab of the plate in front is the lowest; the
 plates behind stand straight behind it, each a step higher; a key is a cut
-tile with its lamp slot down the left and its family's color along the foot;
-and set up, fullscreen and TALK are in the two corners beside the plate's
-foot. Drake racks wired safety glass in a card cage: the spine is a rack down
-the left, the keys are cut-corner stencils with the lamp as a strip along the
-foot and the color along the top, and the plates behind sit up and to the
-right. Origin fans cut crystal about a hinge far below the screen: the plate
+tile with a square lamp in the corner across from the cut; and set up,
+fullscreen and TALK are in the two corners beside the plate's foot. Drake
+racks wired safety glass in a card cage: the spine is a rack down the left,
+the keys are cut-corner stencils with a square lamp, and the plates behind sit
+up and to the right. Origin fans cut crystal about a hinge far below the screen: the plate
 takes the whole width, the spine is a hand of leaves along the foot, the keys
 are pills with a lens for a lamp, what a control says of itself is in
 lower-case italics, and the gear lever is a pearl knob. A theme with no glass of its own
-yet gets Drake's. RSI's lettering is Exo 2, which the deck's page fetches, so
-no file is added for it; a maker names such a face in `font.page`, and where
-it hasn't come by the time the plates are built (2.5 seconds at most, or no
-internet) the maker's `font.spare`, a face Strata ships, takes its place for
-as long as those plates stand. Changing the theme cuts the plates again with the same one
-in front, and `?maker=<id>` shows one maker's glass under any theme.
-
-| file | what it does |
-|---|---|
-| `index.js` | registers the interface and loads the rest the first time it is shown, so Classic carries none of it; hands the stage to Classic if the panel can't be loaded or built |
-| `../cockpit.js` | the part Deadfront and Strata share, with no drawing in it: the layout read into panels, each panel's instruments and key clusters (`sections`) and its mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
-| `ship.js` | gives what `cockpit.js` holds a place on the panel: the panel bus and the key bank (panels that have buttons; `readLayout`), the bezel keys, the eyebrow's windows, the levers and the guarded handle, and paints them when `cockpit.js` says something changed |
-| `panel.js` | the panel itself: bakes the metal, runs the lamps and the frame loop, fits legends |
-| `parts.js` | the controls: keys, levers and faders, the eyebrow's windows, the panel bus, the key bank, the guarded handle |
-| `rsi.js` | RSI's kit: its own drawing of the plates, keys, panel bus, instrument bezels, levers and the guarded handle's cover |
-| `lenses.js` | the three instruments |
-| `relief.js`, `makers.js` | the height field the metal is lit from, and each maker's materials, colors and fonts |
-| `deadfront.css`, `fonts/` | the moving parts' styles and the lettering (fonts under the SIL Open Font License, `fonts/OFL.txt`) |
-
-Any layout with panels works. Its panels become the positions of the panel bus
-(six breakers to a bus page on Drake's panel, four names around Origin's
-crown, six pushbuttons on RSI's), the buttons of the panel that is up fill the key bank
-(nine to a page), and the first lever, the first three levels with their power
-switches, the first fader and the first slide-to-confirm in the layout go to
-the panel's own gear lever, power levers, fader and guarded handle; those
-buttons are then left out of the key bank. The top bar's buttons are the bezel
-keys. Nothing is added to a layout file for it.
-
-What a lamp shows follows where the state comes from: a lit word or window
-when the game reports it, an outline when it is only the deck's own count of
-presses, a quiet "?" while the game isn't saying, and nothing with **Button
-lights** off. A press the PC didn't take dims its key twice and is listed as
-NOT TAKEN in the key log. The instruments go dark with a NO GAME DATA flag
-when the game connection isn't live.
-
-The metal is drawn once, on the CPU, when the panel is built; WebGL only adds
-the light that lamps throw on it and is optional (`?nogl` tries the panel
-without it). The frame loop stops a moment after the last change and starts
-again on the next one, so an idle panel asks for no frames.
-`tools/test-deadfront.js` checks that for each maker, and what the panel
-makes of every built-in layout. Its browser tests name the maker they mean
-(`kept: { theme: "drake" }`); the one with no theme kept draws RSI's.
-
-#### Strata
-
-Strata (`public/strata/`) is the third interface: every panel of the layout is
-a plate of edge-lit glass. The plate in front is sharp, the next two stand
-dimmer behind it, and a spine names them all, each with one line of what is
-lit on it. It is registered hidden while it is being finished (`?ui=strata`,
-or `?demo&ui=strata` on the "Try it" page), is cut for a tablet held
-sideways, and hands a phone to Classic.
-
-The glass is a maker's, and the maker follows the deck's theme. There are
-three. RSI, the deck's default theme, files instrument glass upright between
-two light bars: the spine is a row of index tabs along the top, each standing
-on its own plate's edge, so the tab of the plate in front is the lowest; the
-plates behind stand straight behind it, each a step higher; the pads are
-pointers whose point toward the light bar holds a chevron for a pilot, fed
-straight in from the bar; the keys in the middle stand in a ladder up from the
-bar under the plate's foot; and set up, fullscreen and TALK are in the two
-corners beside that foot. Drake racks wired safety glass in a card cage: the spine is a rack down
-the left, the pads are cut-corner stencils with the pilot as a strip beside
-them, the feeds are traces in lanes, and the plates behind sit up and to the
-right. Origin fans cut crystal about a hinge far below the screen: the plate
-takes the whole width, the spine is a hand of leaves along the foot, the pads
-are pills with a lens for a pilot and their names in the middle, the feeds are
-ribs sweeping down to the rim, what a control says of itself is in lower-case
-italics, and the gear lever is a pearl knob. A theme with no glass of its own
-yet gets Drake's. RSI's lettering is Exo 2, which the deck's page fetches, so
-no file is added for it; a maker names such a face in `font.page`, and where
-it hasn't come by the time the plates are built (2.5 seconds at most, or no
-internet) the maker's `font.spare`, a face Strata ships, takes its place for
-as long as those plates stand. Changing the theme cuts the plates again with the same one
+yet gets Drake's. RSI's lettering is Barlow Condensed in its semibold and bold
+weights, cut narrow so a legend can stand large in the width a key has; it
+ships with the deck, like every face the plates use, and a maker's `font.ls`
+sets its legends up for the room a narrow face leaves. Nothing on a plate is
+marked with a line of color along one edge: a key's color is in its picture,
+and a state is the whole key. Changing the theme cuts the plates again with the same one
 in front, and `?maker=<id>` shows one maker's glass under any theme.
 
 | file | what it does |
@@ -689,8 +621,8 @@ in front, and `?maker=<id>` shows one maker's glass under any theme.
 | `parts.js` | what stands on a plate: the key (its picture, color, shape and size), the key in two halves, the switch in segments, the flow of a cluster, and one builder per instrument (`I.rotary`, `I.shields`, `I.targeting`, `I.countermeasures`, `I.quantum`, `I.hull`, `I.mining`, `I.salvage`, `I.lever`, `I.power`, `I.fader`, `I.slide`). A part is `{ zones, paint }`: a zone is one touchable shape and the button it presses |
 | `icons.js` | draws the deck's own icons (`../icons.js`) on a canvas, and finds a button's icon where the layout names none |
 | `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
-| `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the `well` its instruments and keys stand in, the `strip` along its foot), the cut of the glass, the shape of a key and of a place in the spine, where a key's lamp and its color edge are, how the plates stack and what the gear lever's grip is. `deck.js` and `parts.js` ask the maker for all of these |
-| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Dosis for Drake and as RSI's spare; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Drake's stencil face and Jost's medium weight are Deadfront's files) |
+| `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the `well` its instruments and keys stand in, the `strip` along its foot), the cut of the glass, the shape of a key and of a place in the spine, where a key's lamp is, how the plates stack and what the gear lever's grip is. `deck.js` and `parts.js` ask the maker for all of these |
+| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Barlow Condensed for RSI; Dosis for Drake; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Barlow Condensed, Drake's stencil face and Jost's medium weight are Deadfront's files) |
 
 A plate is read at a glance, so a control is found by what it looks like
 before its name. `cockpit.js` reads a panel into sections (`panel.sections`):
@@ -710,9 +642,9 @@ after four seconds.
 
 A key says four things without its name. Its picture is the deck's own icon
 for the button. Its color is the button's family (red, blue, green, amber),
-on the icon and along one edge. Its shape is how it is used: a cut tile is
-tapped, a tile with a lamp slot keeps a state, a round-ended key is held, a
-striped one is guarded against a slip, two buttons that step one thing down
+on the icon. Its shape is how it is used: a cut tile is
+tapped, a tile with a lamp in its corner keeps a state, a round-ended key is held, one
+framed in hazard stripes is guarded against a slip, two buttons that step one thing down
 and up are one key in two halves, and a switch on the deck itself is a key in
 segments with the value in force solid. Its size is the layout's span, and the
 room the plate has: `layPage` puts up to four instruments side by side as
