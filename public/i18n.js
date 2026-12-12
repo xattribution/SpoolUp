@@ -616,6 +616,13 @@
     // ---------- Strata: what is engraved on the plates ----------
     "Strata could not be drawn on this device": ["Strata no se pudo dibujar en este dispositivo", "Strata n'a pas pu être dessiné sur cet appareil", "Strata konnte auf diesem Gerät nicht gezeichnet werden"],
     "ASSUMED": ["SUPUESTO", "SUPPOSÉ", "ANGENOMMEN"],
+    "NEEDS NAV": ["REQUIERE NAV", "NAV REQUIS", "NUR IN NAV"],
+    "NEEDS SCM": ["REQUIERE SCM", "SCM REQUIS", "NUR IN SCM"],
+    "NEEDS MISSILE MODE": ["REQUIERE MODO MISILES", "MODE MISSILES REQUIS", "NUR IM RAKETENMODUS"],
+    "NEEDS MINING MODE": ["REQUIERE MODO MINERÍA", "MODE MINAGE REQUIS", "NUR IM BERGBAUMODUS"],
+    "NEEDS SALVAGE MODE": ["REQUIERE MODO RESCATE", "MODE RÉCUPÉRATION REQUIS", "NUR IM BERGUNGSMODUS"],
+    "NEEDS QUANTUM MODE": ["REQUIERE MODO CUÁNTICO", "MODE QUANTIQUE REQUIS", "NUR IM QUANTENMODUS"],
+    "WEAPONS OFF": ["ARMAS APAGADAS", "ARMES COUPÉES", "WAFFEN AUS"],
     "NOT KNOWN": ["SIN DATO", "INCONNU", "UNBEKANNT"],
     "NO ALERTS": ["SIN ALERTAS", "AUCUNE ALERTE", "KEINE WARNUNG"],
     "MORE": ["MÁS", "PLUS", "MEHR"],

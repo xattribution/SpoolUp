@@ -616,7 +616,7 @@ in front, and `?maker=<id>` shows one maker's glass under any theme.
 | file | what it does |
 |---|---|
 | `index.js` | registers the interface and loads the rest the first time it is shown; hands the stage to Classic if the plates can't be loaded or built |
-| `../cockpit.js` | the part Strata and Deadfront share: what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels, each panel's instruments and key clusters (`sections`) and its mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `../cockpit.js` | the part Strata and Deadfront share: what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels, each panel's instruments and key clusters (`sections`) and its mechanisms, each control's state and how sure it is, the master and operator modes and what each action needs of them (`dial`, `blocked`), the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
 | `deck.js` | the plates: packs a panel's instruments and key clusters onto its plate (`layPage`), draws them, puts a clear element over each touchable shape and binds it, moves the parts under a finger |
 | `parts.js` | what stands on a plate: the key (its picture, color, shape and size), the key in two halves, the switch in segments, the flow of a cluster, and one builder per instrument (`I.rotary`, `I.shields`, `I.targeting`, `I.countermeasures`, `I.quantum`, `I.hull`, `I.mining`, `I.salvage`, `I.lever`, `I.power`, `I.fader`, `I.slide`). A part is `{ zones, paint }`: a zone is one touchable shape and the button it presses |
 | `icons.js` | draws the deck's own icons (`../icons.js`) on a canvas, and finds a button's icon where the layout names none |
@@ -633,12 +633,36 @@ cluster of plain buttons, in the layout's order. An instrument keeps its own
 buttons: the power levels take what sets them (max, min, reset, each level's
 switch), a targeting cluster takes the Next twin of each Prev, and the lever
 takes the cluster of the group it was written in. On the plate an instrument
-is drawn as the thing it is: the mode dial is a ring of segments with the mode
-the game reports solid, the shields are arcs about the ship, the targets are a
+is drawn as the thing it is: the mode dial is three rings (below), the shields are arcs about the ship, the targets are a
 reticle with a half for back and a half for on, the levels are beams with a
 bead to drag, the lever is a grip beside the ship seen from the front, and the
 slide is a bead behind a guard that is tapped away first and closes again
 after four seconds.
+
+The mode dial follows the game's two master modes. In its middle is the key
+that swaps them, around it SCM and NAV with the one in force solid, and
+outside the operator modes that master mode has: Guns, Missiles, Scanning,
+Mining and Salvage in SCM; Quantum, Flight and Scanning in NAV, which starts
+in Quantum. A mode of the other master mode is taken off the dial, and all are
+on it while the master mode isn't known. `cockpit.js` holds this
+(`MASTERS`, `dial()`), and a table of what an action needs before the game
+acts on it (`NEEDS`, `blocked()`): the drive's key needs NAV and Quantum, the
+weapons, countermeasures and shields need SCM, launching a missile needs
+Missile mode and the mining and salvage keys theirs, and Guns, Missiles and a
+missile launch need the weapons powered. A control whose need isn't met is dim
+and says what it needs (NEEDS NAV, WEAPONS OFF); its press still goes out, so
+a rule that is wrong for some ship locks nobody out. Where the modes come
+from decides how sure the dial is: the game's report (`mm`, `op`) is solid;
+without it the deck counts its own presses of Master: SCM, Master: NAV and the
+mode keys, shown hatched as ASSUMED and forgotten after four hours, and a
+press of the swap key counts only once the mode it swaps from is known. A
+master mode counts for dimming when it is reported or counted; an operator
+mode and a system's power only when the game reports them. The lists are from
+Cloud Imperium's Master Modes guide ("In NAV, your shields, weapons, and
+countermeasures are deactivated"; "The default Operator Mode in NAV is Quantum
+Operator Mode") and the Alpha 3.23 notes, and nobody has checked them against
+the game from here; a mode in neither list (a turret's, refueling) stays on
+the dial in both.
 
 A key says four things without its name. Its picture is the deck's own icon
 for the button. Its color is the button's family (red, blue, green, amber),

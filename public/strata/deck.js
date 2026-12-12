@@ -104,6 +104,9 @@
       else if (ks.kind === 'unknown') word = tr('NOT KNOWN');
       else if (ks.stateful && btn.state.set !== false) word = tr('OFF');
       else if (btn.mode === 'hold') word = tr('HOLD');
+      // a key the game wouldn't act on now says what it needs, unless it has more pressing news
+      const why = ks.kind === 'off' && !refused[btn.id] ? C.blocked(btn) : '';
+      if (why) return { kind: 'off', blocked: true, col: c.etch, word: up(tr(why)), wcol: c.etch, tint: null, refused: false };
       return { kind: ks.kind, col, word: up(word), wcol, tint: c[ks.color] || null, refused: Boolean(refused[btn.id]) };
     }
     function gearLook() {
@@ -115,7 +118,7 @@
       return { kind: 'off', col: c.ink, word: up(tr('UP')), wcol: c.etch, down: false };
     }
     // What a control shows is also on its element, for whoever can't see the glass.
-    const tell = (el, look) => { if (el) { el.dataset.state = look.kind; el.dataset.word = look.word || ''; } };
+    const tell = (el, look) => { if (el) { el.dataset.state = look.blocked ? 'blocked' : look.kind; el.dataset.word = look.word || ''; } };
     const PLAIN = { kind: 'off', col: c.ink, word: '', wcol: c.etch, tint: null };
 
     // ---------- the parts every plate is built from (parts.js draws them)
@@ -510,7 +513,8 @@
         const set = on => () => { if (talking !== on) { talking = on; dirty.always = true; want(); } };
         h.addEventListener('pointerdown', set(true)); h.addEventListener('pointerup', set(false)); h.addEventListener('pointercancel', set(false)); }
 
-      let gameSig = '';
+      let gameSig = '', masterWas = C.master().val;
+      const recut = () => { if (held || F.hits.querySelector('.pressed')) { C.clock(120, recut); return; } models = {}; wireFocal(); dirty.plate.fill(true); want(); };
       const touching = (d, id) => W[d].pi >= 0 && info[W[d].pi].ids.has(id);
       C.on((what, arg) => {
         if (what === 'group') { for (let d = 0; d < 3; d++) if (W[d].pi >= 0 && info[W[d].pi].groups.has(arg)) dirty.plate[d] = true; dirty.always = true; settle(); }
@@ -524,6 +528,8 @@
         }
         else if (what === 'log') { root.dataset.record = C.log().map(e => e.id + (e.taken ? ':SENT' : ':NOT TAKEN')).join(' '); dirty.plate[0] = true; }
         else if (what === 'switch') { models = {}; wireFocal(); dirty.plate.fill(true); }
+        // another master mode has other operator modes: the plates are laid again, once no key is down
+        else if (what === 'modes') { const mm = C.master().val; if (mm !== masterWas) { masterWas = mm; recut(); } dirty.plate.fill(true); }
         else if (what === 'gear' || what === 'level') { for (let d = 0; d < 3; d++) if (W[d].pi >= 0 && model(W[d].pi).mech) dirty.plate[d] = true; settle(); }
         else if (what === 'game') { if (sigOfRead() !== readSig) dirty.read = true; if (sigOfAlerts() !== alertSig) dirty.always = true; const g = (S.op || '') + '|' + (S.live && S.shield !== undefined ? Math.round(S.shield) : ''); if (g !== gameSig) { gameSig = g; dirty.plate.fill(true); } }
         want();

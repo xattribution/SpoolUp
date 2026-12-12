@@ -148,6 +148,10 @@ test("what is engraved on the plates has Spanish, French and German rows", () =>
   for (const m of parts.matchAll(/tr\('([^']+)'\)|\|\| '([A-Z][A-Za-z -]+)'/g)) words.add(m[1] || m[2]);
   for (const m of deck.matchAll(/\[\['SPEED'[^\n]+|\[\['H2'[^\n]+/g)) for (const w of m[0].matchAll(/\['([A-Z0-9]+)'/g)) words.add(w[1]);
   for (const m of cockpit.matchAll(/text: '([^']+)'|\['[a-z0-9]+', '([A-Z ]+)', '(?:amber|red)'/g)) words.add(m[1] || m[2]);
+  // what a control says while the game wouldn't act on it
+  const needs = /const NEED_WORD = \{([^}]+)\}/.exec(cockpit);
+  for (const m of needs[1].matchAll(/: '([A-Z ]+)'/g)) words.add(m[1]);
+  assert.ok(words.has("NEEDS NAV") && words.has("WEAPONS OFF"));
   assert.ok(words.size > 20, "the words were found");
   for (const w of ["NOT TAKEN", "ASSUMED", "NOT KNOWN", "NO ALERTS", "FUEL LOW", "Not connected to the PC"]) assert.ok(words.has(w), w);
   // the same in all four languages
@@ -255,19 +259,25 @@ test("the plates draw the HUD; a press is sent, shown and recorded, and a refuse
   await page.waitForTimeout(700);
   assert.deepEqual(await shows(page, "pl-vtol"), ["assumed", "ASSUMED"]);
   assert.equal(await deck(page, "record"), "pl-vtol:SENT");
-  // a press with no state of its own says it went, then says nothing
+  // a mode is the deck's own count once its key is pressed; a press the PC didn't take
+  // counted for nothing, and says so
   await tapAt(page, pad("op-guns"));
-  await page.waitForTimeout(150);
-  assert.deepEqual(await shows(page, "op-guns"), ["asked", "SENT"]);
   await page.waitForTimeout(700);
-  assert.deepEqual(await shows(page, "op-guns"), ["off", ""]);
+  assert.deepEqual(await shows(page, "op-guns"), ["assumed", "ASSUMED"]);
   await page.evaluate((sel) => document.querySelector(sel)._deny(), pad("op-guns"));
   await page.waitForTimeout(300);
   assert.equal((await shows(page, "op-guns"))[1], "NOT TAKEN");
   assert.equal(await deck(page, "alert"), "NOT TAKEN");
   assert.equal(await deck(page, "record"), "op-guns:NOT TAKEN pl-vtol:SENT");
   await page.waitForTimeout(2200);
-  assert.equal((await shows(page, "op-guns"))[1], "");
+  assert.deepEqual(await shows(page, "op-guns"), ["off", ""]);
+  assert.equal(await deck(page, "alert"), "");
+  // a press with no state of its own says it went, then says nothing
+  await tapAt(page, pad("pl-autoland"));
+  await page.waitForTimeout(150);
+  assert.deepEqual(await shows(page, "pl-autoland"), ["asked", "SENT"]);
+  await page.waitForTimeout(1100);
+  assert.deepEqual(await shows(page, "pl-autoland"), ["off", ""]);
   assert.equal(await deck(page, "alert"), "");
   assert.deepEqual(page.problems, []);
   await page.context().close();
@@ -383,6 +393,61 @@ test("the levels step by presses, the lever pulls the gear once, and the slide i
   await dragTo(page, ends[0], ends[1]);
   await page.waitForTimeout(200);
   assert.match(await deck(page, "record"), /^qt-eject:SENT/);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+test("the mode dial offers the operator modes of the master mode in force, and a key the game wouldn't take says why", { skip }, async () => {
+  const page = await tablet();
+  await drawn(page);
+  const gone = async (id) => (await page.locator(pad(id)).count()) === 0;
+  // nothing has said which master mode the ship is in: both are marked so, and every mode is offered
+  assert.deepEqual(await shows(page, "fa-scm"), ["unknown", "NOT KNOWN"]);
+  assert.deepEqual(await shows(page, "fa-nav"), ["unknown", "NOT KNOWN"]);
+  for (const id of ["op-flight", "op-guns", "op-missile", "op-quantum", "op-scan", "op-mining", "op-salvage"]) assert.equal(await gone(id), false, id);
+  // the key that swaps the two says nothing about where it swapped from
+  await tapAt(page, pad("qt-scm-nav"));
+  await page.waitForTimeout(900);
+  assert.deepEqual(await shows(page, "fa-nav"), ["unknown", "NOT KNOWN"]);
+  // NAV by the deck's own press: Quantum, Flight and Scanning are left, and NAV starts in Quantum
+  await tapAt(page, pad("fa-nav"));
+  await page.waitForTimeout(900);
+  assert.deepEqual(await shows(page, "fa-nav"), ["assumed", "ASSUMED"]);
+  assert.deepEqual(await shows(page, "fa-scm"), ["off", ""]);
+  for (const id of ["op-guns", "op-missile", "op-mining", "op-salvage"]) assert.equal(await gone(id), true, id);
+  assert.deepEqual(await shows(page, "op-quantum"), ["assumed", "ASSUMED"]);
+  assert.deepEqual(await shows(page, "qt-engage"), ["off", "HOLD"]);
+  await tapAt(page, pad("op-scan"));
+  await page.waitForTimeout(900);
+  assert.deepEqual(await shows(page, "op-scan"), ["assumed", "ASSUMED"]);
+  assert.deepEqual(await shows(page, "op-quantum"), ["off", ""]);
+  // SCM: the weapons and the working modes, no Quantum, and the drive's key says what it needs
+  await tapAt(page, pad("fa-scm"));
+  await page.waitForTimeout(900);
+  for (const id of ["op-quantum", "op-flight"]) assert.equal(await gone(id), true, id);
+  for (const id of ["op-guns", "op-missile", "op-scan", "op-mining", "op-salvage"]) assert.equal(await gone(id), false, id);
+  assert.deepEqual(await shows(page, "qt-engage"), ["blocked", "NEEDS NAV"]);
+  // now the swap is counted
+  await tapAt(page, pad("qt-scm-nav"));
+  await page.waitForTimeout(1400);
+  assert.deepEqual(await shows(page, "fa-nav"), ["assumed", "ASSUMED"]);
+  // what the game reports stands over the deck's count
+  await page.evaluate(() => window.DeckTele.feed({ v: { link: "live", mm: "scm", op: "missile" } }));
+  await page.waitForTimeout(900);
+  assert.deepEqual(await shows(page, "fa-scm"), ["on", "ON"]);
+  assert.deepEqual(await shows(page, "op-missile"), ["on", "ON"]);
+  assert.equal(await gone("op-quantum"), true);
+  // the game says the weapons have no power: guns and missiles say so, scanning doesn't
+  await page.evaluate(() => { for (const el of document.querySelectorAll('i[data-state-group="weapons-power"]')) if (el._rawState) { el.dataset.stateSrc = "game"; el._showState(false, false, true); } });
+  await page.waitForTimeout(600);
+  assert.deepEqual(await shows(page, "op-guns"), ["blocked", "WEAPONS OFF"]);
+  assert.deepEqual(await shows(page, "op-scan"), ["off", ""]);
+  // in NAV the weapons, countermeasures and shields are off, so the Combat plate's say what they need
+  await page.evaluate(() => window.DeckTele.feed({ v: { link: "live", mm: "nav" } }));
+  await tapAt(page, tab("Combat"));
+  await page.waitForTimeout(900);
+  assert.deepEqual(await shows(page, "cb-decoy"), ["blocked", "NEEDS SCM"]);
+  assert.deepEqual(await shows(page, "sh-front"), ["blocked", "NEEDS SCM"]);
   assert.deepEqual(page.problems, []);
   await page.context().close();
 });

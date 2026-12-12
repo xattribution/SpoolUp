@@ -21,6 +21,7 @@
   const pill = r => Path.round([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], Math.min(r.w, r.h) / 2, true);
   const inset = (r, d) => rect(r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d);
   const sector = (cx, cy, r0, r1, a0, a1) => new Path(Path.arc(cx, cy, r1, r1, a0, a1).p.concat(r0 > 0.5 ? Path.arc(cx, cy, r0, r0, a1, a0).p : [[cx, cy]]), true);
+  const ring = (cx, cy, r0, r1) => new Path(Path.arc(cx, cy, r1, r1, 0, TAU, 48).p.concat(Path.arc(cx, cy, r0, r0, TAU, 0, 48).p), true);
   const disc = (cx, cy, r) => new Path(Path.arc(cx, cy, r, r, 0, TAU, 40).p.slice(0, 40), true);
 
   ST.parts = function (K) {
@@ -55,7 +56,7 @@
 
     // ---------- a key
     function drawKey(x, z, dim) {
-      const b = z.btn, sh = z.shape, look = z.look ? z.look() : lookOf(b), fam = famOf(b), off = look.kind === 'unbound', tog = z.be === 'toggle';
+      const b = z.btn, sh = z.shape, look = z.look ? z.look() : lookOf(b), fam = look.blocked ? null : famOf(b), off = look.kind === 'unbound' || Boolean(look.blocked), tog = z.be === 'toggle';
       // what a guarded key says stands inside its frame
       const r = z.be === 'danger' ? inset(z.r, GUARD - 2) : z.r;
       const lit = glass(x, sh, look, z.quiet), al = (off ? 0.42 : 1) * (dim ? 0.62 : 1), ink = lit ? DARK : c.ink, icol = lit ? DARK : fam || c.ink;
@@ -94,7 +95,7 @@
       return null;
     }
     function drawHalf(x, z, dim) {
-      const look = lookOf(z.btn), fam = famOf(z.btn), col = fam || c.ink, mx = z.r.x + z.r.w / 2 + z.lean, my = z.r.y + z.r.h / 2, a = (look.kind === 'unbound' ? 0.42 : 1) * (dim ? 0.62 : 1);
+      const look = lookOf(z.btn), fam = famOf(z.btn), col = look.blocked ? c.etch : fam || c.ink, mx = z.r.x + z.r.w / 2 + z.lean, my = z.r.y + z.r.h / 2, a = (look.kind === 'unbound' || look.blocked ? 0.42 : 1) * (dim ? 0.62 : 1);
       if (!ICON.draw(x, z.mark, mx, my, clamp(z.r.h * 0.5, 20, 30), col, a, 3.2)) say(x, B.fig, z.mark, mx, my + 10, { size: 30, align: 'center', col, a });
       if (look.kind === 'asked') { x.save(); x.beginPath(); z.whole.trace(x); x.clip(); fill(x, z.shape, col, 0.32); x.restore(); stroke(x, z.whole, col, 0.9, 1.6); }
       if (look.refused) stroke(x, z.whole, c.red, 1, 2);
@@ -106,7 +107,7 @@
       const label = up(tr(o.label || pair.stem)), icon = o.icon === undefined ? ICON.of(pair.hi) : o.icon, plain = /^chev-|^$/.test(icon || '');
       return { zones: [half(pair.lo, 0), half(pair.hi, 1)], paint(x, dim) {
         frost(x, whole, { col: c.etch, a: 0.15, dpr: x.canvas._dpr }); if (K.hc()) stroke(x, whole, c.ink, 0.8, 1.3);
-        const cx = r.x + r.w / 2, room = r.w - 104, a = dim ? 0.62 : 1, fam = famOf(pair.hi);
+        const lock = Boolean(lookOf(pair.hi).blocked && lookOf(pair.lo).blocked), cx = r.x + r.w / 2, room = r.w - 104, a = (lock ? 0.42 : 1) * (dim ? 0.62 : 1), fam = lock ? c.etch : famOf(pair.hi);
         if (!plain && r.h >= 54) { ICON.draw(x, icon, cx, r.y + r.h * 0.36, Math.min(26, r.h * 0.4), fam || c.ink, a); sayFit(x, B.label, label, cx, r.y + r.h - 9, room, 11.5, { align: 'center', a: a * 0.9 }); }
         else { const fl = fitText(label, room, 13, B.label, r.h >= 50), lh = fl.size * 1.14, y0 = r.y + r.h / 2 + fl.size * 0.36 - (fl.lines.length - 1) * lh / 2; fl.lines.forEach((t, i) => say(x, B.label, t, cx, y0 + i * lh, { size: fl.size, track: fl.track, squeeze: fl.squeeze, align: 'center', a: a * 0.92 })); }
       } };
@@ -182,24 +183,40 @@
     const centered = (b, top, foot) => { const hh = b.h - top - (foot || 0), R = Math.min(b.w, hh) / 2 - 2; return { cx: b.x + b.w / 2, cy: b.y + top + hh / 2, R }; };
     const I = {};
 
-    // The mode dial: every mode a segment of the ring, its own button; the one the game
-    // says is in force is solid. The hub is its own button.
+    // The mode dial, in three rings. In the middle the key that swaps the master mode; around
+    // it the two master modes, the one in force solid; outside, the operator modes that
+    // master mode has, each its own button, the one in force solid. A mode the game
+    // wouldn't take now (weapons without power) is dim and says why.
     I.rotary = { minW: 262, minH: 294, aspect: 0.95, maxW: 500, build(sec, b) {
-      const it = sec.item, opts = (it.options || []).filter(isB), hub = isB(it.hub) ? it.hub : null, n = opts.length || 1, { cx, cy, R } = centered(b, HEAD), r0 = R * 0.47, half = TAU / n / 2, gap = 0.02;
-      const zones = opts.map((o, i) => { const am = -Math.PI / 2 + i * TAU / n, shape = sector(cx, cy, r0 + 5, R, am - half + gap, am + half - gap), rm = (r0 + 5 + R) / 2;
-        return { btn: o, shape, r: shape.bounds(), draw(x, z, dim) {
-          const look = lookOf(o), fam = famOf(o), now = C.modeNow(opts) === o, lit = now && glass(x, shape, { kind: 'on', col: fam || c.accent }), mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm, s = clamp((R - r0) * 0.44, 20, 40), a = (look.kind === 'unbound' ? 0.42 : 1) * (dim ? 0.62 : 1);
-          if (!now) glass(x, shape, look);
-          ICON.draw(x, ICON.of(o), mx, my - 7, s, lit ? DARK : fam || c.ink, a);
-          sayFit(x, B.label, nameOf(o), mx, my + s / 2 + 6, 2 * rm * Math.sin(half) - 16, 11.5, { align: 'center', col: lit ? DARK : c.ink, a: a * 0.92 });
-          rim(x, shape, look, fam, lit); if (!dim) K.tell(z.el, now ? { kind: 'on', word: up(tr('ON')) } : look);
-        } }; });
-      if (hub) { const shape = disc(cx, cy, r0 - 4); zones.push({ btn: hub, shape, r: shape.bounds(), draw(x, z, dim) {
+      const it = sec.item, hub = isB(it.hub) ? it.hub : null, D = C.dial(it), opts = D.options, n = opts.length || 1, { cx, cy, R } = centered(b, HEAD);
+      const rc = hub ? Math.max(22, R * 0.18) : 0, r0 = R * 0.54, half = TAU / n / 2, gap = n > 1 ? 0.02 : 0, rm = (r0 + 5 + R) / 2, zones = [], shown = [];
+      const stand = (m, here) => (here ? { kind: m.how === 'on' ? 'on' : 'assumed', col: c.accent, word: up(tr(m.how === 'on' ? 'ON' : 'ASSUMED')) } : m.how === 'unknown' ? { kind: 'unknown', col: c.etch, word: up(tr('NOT KNOWN')) } : null);
+      opts.forEach((o, i) => { const am = -Math.PI / 2 + i * TAU / n, shape = n > 1 ? sector(cx, cy, r0 + 5, R, am - half + gap, am + half - gap) : ring(cx, cy, r0 + 5, R), btn = o.btn;
+        zones.push({ btn, shape, r: shape.bounds(), draw(x, z, dim) {
+          const st = C.dial(it).options.find(q => q.btn === btn) || o, look = lookOf(btn), fam = famOf(btn), col = fam || c.accent;
+          const mine = st.now ? { kind: st.how === 'on' ? 'on' : 'assumed', col, word: up(tr(st.how === 'on' ? 'ON' : 'ASSUMED')) } : look, lit = glass(x, shape, mine);
+          const mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm, s = clamp((R - r0) * 0.44, 20, 40), a = (!lit && (look.kind === 'unbound' || look.blocked) ? 0.42 : 1) * (dim ? 0.62 : 1);
+          const room = Math.min(R - r0 - 4, 2 * rm * Math.sin(Math.min(half, 1.2))) - 14, why = look.blocked && !dim && R - r0 >= 64 ? look.word : '', up2 = why ? 6 : 0;
+          ICON.draw(x, ICON.of(btn), mx, my - 7 - up2, s, lit ? DARK : look.blocked ? c.etch : fam || c.ink, a);
+          sayFit(x, B.label, nameOf(btn), mx, my + s / 2 + 6 - up2, room, 11.5, { align: 'center', col: lit ? DARK : c.ink, a: a * 0.92 });
+          if (why) sayFit(x, B.word, why, mx, my + s / 2 + 19 - up2, room, 10.5, { align: 'center', col: lit ? DARK : c.etch });
+          rim(x, shape, look, fam, lit); if (!dim) K.tell(z.el, st.now ? mine : look);
+        } }); });
+      // a master mode: its own button where the layout has one, else only shown
+      const master = (which, a0, a1, ty) => { const shape = sector(cx, cy, rc + (rc ? 4 : 0), r0 - 3, a0 + 0.035, a1 - 0.035), btn = D.set[which];
+        const draw = (x, z, dim) => {
+          const m = C.dial(it).master, look = btn ? lookOf(btn) : { kind: 'off', col: c.ink, word: '' }, mine = stand(m, m.val === which) || look, lit = glass(x, shape, mine), size = clamp((r0 - rc) * 0.4, 13, 22);
+          say(x, B.mark, which.toUpperCase(), cx, cy + ty * (rc + r0) / 2 + size * 0.36, { size, align: 'center', col: lit ? DARK : c.ink, a: (mine.kind === 'unknown' ? 0.7 : 1) * (dim ? 0.62 : 1) });
+          rim(x, shape, look, null, lit); if (!dim && z) K.tell(z.el, mine);
+        };
+        if (btn) zones.push({ btn, shape, r: shape.bounds(), draw }); else shown.push(draw); };
+      master('scm', Math.PI, TAU, -1); master('nav', 0, Math.PI, 1);
+      if (hub) { const shape = disc(cx, cy, rc); zones.push({ btn: hub, shape, r: shape.bounds(), draw(x, z, dim) {
         const look = lookOf(hub), a = dim ? 0.62 : 1; glass(x, shape, look); stroke(x, shape, c.etch, 0.5, 1.2);
-        ICON.draw(x, ICON.of(hub), cx, cy - 8, clamp(r0 * 0.62, 22, 44), c.ink, a); sayFit(x, B.label, nameOf(hub), cx, cy + r0 * 0.5, r0 * 1.3, 12, { align: 'center', a });
+        ICON.draw(x, ICON.of(hub), cx, cy, clamp(rc * 1.05, 20, 36), c.ink, a);
         rim(x, shape, look, null, false); if (!dim) K.tell(z.el, look);
       } }); }
-      return { zones, paint(x, dim) { head(x, up(tr(it.label || 'Operator mode')), b.x, b.y, b.w, dim); } };
+      return { zones, paint(x, dim) { head(x, up(tr(it.label || 'Operator mode')), b.x, b.y, b.w, dim); for (const d of shown) d(x, null, dim); } };
     } };
 
     // The shield ring: four arcs about the ship and two inside them; a tap on a face sends
@@ -208,9 +225,9 @@
       const it = sec.item, faces = it.faces && typeof it.faces === 'object' ? it.faces : {}, foot = isB(it.power) ? 56 : 0, { cx, cy, R } = centered(b, HEAD, foot), zones = [];
       const face = (btn, am, span, ri, ro, lr) => { if (!isB(btn)) return; const shape = sector(cx, cy, R * ri, R * ro, am - span / 2, am + span / 2), fam = famOf(btn) || c.green;
         zones.push({ btn, shape, r: shape.bounds(), draw(x, z, dim) {
-          const look = lookOf(btn), a = dim ? 0.62 : 1, hot = look.kind === 'asked';
-          if (hot) fill(x, shape, fam, 1); else frost(x, shape, { col: c.etch, a: 0.17, dpr: x.canvas._dpr });
-          if (!hot) stroke(x, shape, fam, 0.8, 1.4);
+          const look = lookOf(btn), a = (look.blocked ? 0.42 : 1) * (dim ? 0.62 : 1), hot = look.kind === 'asked';
+          if (hot) fill(x, shape, fam, 1); else frost(x, shape, { col: c.etch, a: look.blocked ? 0.08 : 0.17, dpr: x.canvas._dpr });
+          if (!hot) stroke(x, shape, look.blocked ? c.etch : fam, look.blocked ? 0.4 : 0.8, 1.4);
           sayFit(x, B.label, nameOf(btn), cx + Math.cos(am) * R * lr, cy + Math.sin(am) * R * lr + 4.5, R * 0.42, 12, { align: 'center', col: hot && lr > ri && lr < ro ? DARK : c.ink, a: a * 0.9 });
           rim(x, shape, Object.assign({}, look, { kind: hot ? 'off' : look.kind }), fam, false); if (!dim) K.tell(z.el, look);
         } }); };
@@ -280,10 +297,11 @@
       let down = false;
       if (btn) { const shape = disc(cx, cy, R * 0.44); zones.push({ btn, shape, r: shape.bounds(), wire(el, W) { const set = on => () => { if (down !== on) { down = on; W.redraw(); } }; el.addEventListener('pointerdown', set(true)); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(e, set(false)); },
         draw(x, z, dim) {
-          const look = lookOf(btn), a = (look.kind === 'unbound' ? 0.42 : 1) * (dim ? 0.62 : 1), hot = down || look.kind === 'asked';
-          if (hot) fill(x, shape, fam, 1); else { frost(x, shape, { col: c.etch, a: 0.16, dpr: x.canvas._dpr }); stroke(x, disc(cx, cy, R * 0.44 - 5), fam, 0.75, 1.3); }
-          stroke(x, shape, fam, 0.95, 2.2);
-          ICON.draw(x, ICON.of(btn), cx, cy - R * 0.1, clamp(R * 0.36, 24, 54), hot ? DARK : fam, a);
+          const look = lookOf(btn), lock = Boolean(look.blocked), fc = lock ? c.etch : fam, a = (look.kind === 'unbound' || lock ? 0.42 : 1) * (dim ? 0.62 : 1), hot = down || look.kind === 'asked';
+          if (hot) fill(x, shape, fam, 1); else { frost(x, shape, { col: c.etch, a: 0.16, dpr: x.canvas._dpr }); stroke(x, disc(cx, cy, R * 0.44 - 5), fc, lock ? 0.4 : 0.75, 1.3); }
+          stroke(x, shape, fc, lock ? 0.5 : 0.95, 2.2);
+          ICON.draw(x, ICON.of(btn), cx, cy - R * 0.1, clamp(R * 0.36, 24, 54), hot ? DARK : fc, a);
+          if (lock && !dim && !hot) sayFit(x, B.word, look.word, cx, cy + R * 0.36, R * 0.7, 11.5, { align: 'center', col: c.etch });
           const fl = fitText(nameOf(btn), R * 0.66, 12, B.label, true); fl.lines.forEach((t, i) => say(x, B.label, t, cx, cy + R * 0.2 + i * fl.size * 1.14, { size: fl.size, track: fl.track, squeeze: fl.squeeze, align: 'center', col: hot ? DARK : c.ink, a }));
           if (look.refused) stroke(x, shape, c.red, 1, 2.2); if (!dim) K.tell(z.el, look);
         } }); }
@@ -298,7 +316,7 @@
     I.quantum.mini = function (sec, b) {
       const it = sec.item, btn = isB(it.engage) ? it.engage : sec.btns[0], fam = (btn && famOf(btn)) || c.blue, r = rect(b.x, b.y + HEAD, b.w, b.h - HEAD);
       const z = key(btn, r, { be: 'hold', form: 'bar', more: { max: 40 } });
-      return { zones: [z], paint(x, dim) { head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim); stroke(x, pill(r), fam, dim ? 0.5 : 0.95, 2); } };
+      return { zones: [z], paint(x, dim) { head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim); const lock = btn && lookOf(btn).blocked; stroke(x, pill(r), lock ? c.etch : fam, lock || dim ? 0.5 : 0.95, 2); } };
     };
 
     // Lights and doors, on a plan of the ship that shows what they are doing.

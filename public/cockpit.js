@@ -26,6 +26,27 @@
   const INSTRUMENTS = new Set(['shields', 'targeting', 'countermeasures', 'quantum', 'rotary', 'mining', 'salvage', 'hull']);
   // The operator mode the game reports, and what a mode button of that mode is called.
   const MODES = { quantum_navigation: /quantum/, flight: /flight/, combat: /gun|combat/, missile: /missile/, scanning: /scan/, mining: /mining/, salvage: /salvage/ };
+  const MODE_ACTION = { v_set_flight_mode: 'flight', v_set_guns_mode: 'combat', v_set_missile_mode: 'missile', v_set_quantum_mode: 'quantum_navigation', v_set_scan_mode: 'scanning', v_set_mining_mode: 'mining', v_set_salvage_mode: 'salvage' };
+  // What interlocks with what, from Star Citizen's Master Modes guide and the 3.23 notes
+  // (docs/DEVELOPMENT.md has the sources). A ship is in one of two master modes, and each
+  // has its own operator modes; NAV starts in Quantum. A mode named in neither list (a
+  // turret's, refueling, a button this can't place) is taken as there in both.
+  const MASTERS = { scm: ['combat', 'missile', 'scanning', 'mining', 'salvage'], nav: ['quantum_navigation', 'flight', 'scanning'] };
+  const MASTER_FIRST = { nav: 'quantum_navigation' };
+  // What a button's action needs before the game acts on it: a master mode, an operator
+  // mode, a system with power. The word is what the control says while that isn't so.
+  const NEEDS = [
+    [/^v_toggle_qdrive_engagement$/, { master: 'nav', op: 'quantum_navigation' }],
+    [/^v_set_(guns|missile)_mode$/, { power: 'weapons-power' }],
+    [/^v_weapon_launch_missile$/, { master: 'scm', op: 'missile', power: 'weapons-power' }],
+    [/^v_weapon_(increase|decrease|reset)_max_missiles$/, { master: 'scm', op: 'missile' }],
+    [/^v_weapon_/, { master: 'scm' }],   // guns, missiles and countermeasures are off in NAV
+    [/^v_shield_(raise|reset)_level/, { master: 'scm' }],   // and so are the shields
+    [/^v_toggle_mining_laser_fire$|^v_(in|de)crease_mining_throttle$|^v_mining_use_consumable/, { master: 'scm', op: 'mining' }],
+    [/^v_salvage_/, { master: 'scm', op: 'salvage' }],
+  ];
+  const NEED_WORD = { nav: 'NEEDS NAV', scm: 'NEEDS SCM', missile: 'NEEDS MISSILE MODE', mining: 'NEEDS MINING MODE', salvage: 'NEEDS SALVAGE MODE', quantum_navigation: 'NEEDS QUANTUM MODE', 'weapons-power': 'WEAPONS OFF' };
+  const MODES_KEPT_MS = 4 * 3600 * 1000;   // a mode the deck only counted is forgotten after this long
   const LOW = [['h2', 'FUEL LOW', 'amber', v => v < 20], ['shield', 'SHIELD LOW', 'amber', v => v < 25], ['hull', 'HULL DAMAGE', 'red', v => v < 60]];
 
   // ---------- a layout, read ----------
@@ -168,7 +189,7 @@
     for (const g of M.groups) {
       G[g] = { on: false, lit: true, src: '' };
       const el = document.createElement('i'); marks.appendChild(el);
-      D.bindControl(el, { group: g, show(on, animate, lit) { G[g] = { on: Boolean(on), lit: lit !== false, src: el.dataset.stateSrc || '' }; if (wired) emit('group', g); } });
+      D.bindControl(el, { group: g, show(on, animate, lit) { G[g] = { on: Boolean(on), lit: lit !== false, src: el.dataset.stateSrc || '' }; if (wired) { emit('group', g); if (g === 'weapons-power') emit('modes'); } } });
     }
     const how = g => { const s = G[g]; if (!s || !s.lit) return 'off'; if (s.src === 'unknown') return 'unknown'; if (!s.on) return 'off'; return s.src === 'game' ? 'on' : 'assumed'; };
 
@@ -176,7 +197,7 @@
     const logRows = o.logRows || 6;
     let log = [];
     const logSent = id => { const b = M.btnById[id]; if (!b) return; log = [{ id, btn: b, taken: true }].concat(log).slice(0, logRows); emit('log'); };
-    const logRefused = id => { const i = log.findIndex(e => e.id === id && e.taken); if (i >= 0) { log = log.map((e, k) => (k === i ? Object.assign({}, e, { taken: false }) : e)); } emit('refused', id); emit('log'); };
+    const logRefused = id => { const i = log.findIndex(e => e.id === id && e.taken); if (i >= 0) { log = log.map((e, k) => (k === i ? Object.assign({}, e, { taken: false }) : e)); } modeRefused(id); emit('refused', id); emit('log'); };
 
     // ---- a button on an element, the deck's way
     const asked = {}, refusals = {};
@@ -209,6 +230,56 @@
     const visible = p => p.entries.filter(shows);
     // a panel's sections as they stand now: without what a switch on the deck has put away
     const sections = p => p.sections.filter(shows).map(s => (s.kind === 'keys' ? Object.assign({}, s, { items: s.items.filter(shows) }) : s)).filter(s => s.kind !== 'keys' || s.items.length);
+    // ---- the master mode and the operator mode: what the game reports, else what the deck's
+    // own presses add up to (set SCM, set NAV, a mode button), else not known. A press of the
+    // key that swaps the two says nothing where the mode it swaps from isn't known.
+    const modeOf = b => MODE_ACTION[b.scAction] || Object.keys(MODES).find(k => MODES[k].test((b.id + ' ' + (b.label || '')).toLowerCase())) || '';
+    const masterOf = b => { const a = b.scAction || '', t = b.label || '';
+      return a === 'v_master_mode_set_scm' ? 'scm' : a === 'v_master_mode_set_nav' ? 'nav' : /^v_master_mode_cycle/.test(a) ? 'swap'
+        : a ? '' : /scm\s*\/\s*nav/i.test(t) ? 'swap' : /master\W+scm$/i.test(t) ? 'scm' : /master\W+nav$/i.test(t) ? 'nav' : ''; };
+    const masterBtn = { scm: null, nav: null, swap: null };
+    for (const b of Object.values(M.btnById)) { const m = masterOf(b); if (m && !masterBtn[m]) masterBtn[m] = b; }
+    const kept = () => { const m = obj(mem.modes); return Date.now() - (Number(m.at) || 0) < MODES_KEPT_MS ? m : {}; };
+    const keep = (mm, op) => { mem.modes = { mm, op, at: Date.now() }; save(); emit('modes'); };
+    // { val: 'scm' | 'nav' | '', how: 'on' | 'assumed' | 'unknown' }
+    const masterNow = () => (S.mm ? { val: MASTERS[S.mm] ? S.mm : '', how: 'on' } : MASTERS[kept().mm] ? { val: kept().mm, how: 'assumed' } : { val: '', how: 'unknown' });
+    const opNow = () => { if (S.op) return { val: S.op, how: 'on' }; const k = kept(), list = MASTERS[masterNow().val]; return k.op && (!list || list.includes(k.op)) ? { val: k.op, how: 'assumed' } : { val: '', how: 'unknown' }; };
+    let modeUndo = null;
+    const modePress = b => {
+      const was = kept(), m = masterOf(b), now = masterNow().val; let to = null;
+      if (m === 'swap') { if (now) to = [now === 'scm' ? 'nav' : 'scm', '']; }
+      else if (m) to = [m, m === now ? was.op || '' : ''];
+      else { const op = modeOf(b), list = MASTERS[now]; if (op && (!list || list.includes(op))) to = [was.mm || '', op]; }
+      if (!to) return;
+      if (to[0] !== (was.mm || '') && !to[1]) to[1] = MASTER_FIRST[to[0]] || '';
+      modeUndo = { id: b.id, mm: was.mm || '', op: was.op || '' }; keep(to[0], to[1]);
+    };
+    // a press the PC didn't take changed nothing in the game
+    const modeRefused = id => { if (modeUndo && modeUndo.id === id) { const u = modeUndo; modeUndo = null; keep(u.mm, u.op); } };
+    // Why the game wouldn't act on this button now, as the word its control says, or ''.
+    // A master mode counts when it is reported or the deck's own count; an operator mode
+    // and a system's power only when the game reports them.
+    const powerOff = g => { const st = G[g]; return Boolean(st && st.lit && st.src === 'game' && !st.on); };
+    const blocked = b => {
+      const a = b.scAction || '', rule = a && NEEDS.find(([re]) => re.test(a)), mm = masterNow().val, sets = MODE_ACTION[a];
+      // a button that sets an operator mode needs the master mode that has it
+      if (sets && MASTERS[mm] && !MASTERS[mm].includes(sets)) return NEED_WORD[mm === 'scm' ? 'nav' : 'scm'];
+      if (!rule) return '';
+      const need = rule[1];
+      if (need.master && mm && mm !== need.master) return NEED_WORD[need.master];
+      if (need.power && powerOff(need.power)) return NEED_WORD[need.power];
+      if (need.op && S.op && S.op !== need.op) return NEED_WORD[need.op];
+      return '';
+    };
+    // A mode dial as it stands: the master mode, the buttons that set it, and the operator
+    // modes this master mode has (all of them while it isn't known), each with whether it is
+    // the mode in force and why it wouldn't take.
+    const dial = item => {
+      const mm = masterNow(), list = MASTERS[mm.val], op = opNow(), every = [].concat(MASTERS.scm, MASTERS.nav);
+      const options = (item.options || []).filter(isBtn).map(b => ({ btn: b, mode: modeOf(b) })).filter(o => !list || !every.includes(o.mode) || list.includes(o.mode))
+        .map(o => Object.assign(o, { now: Boolean(op.val) && o.mode === op.val, how: op.how, blocked: blocked(o.btn) }));
+      return { master: mm, set: { scm: masterBtn.scm, nav: masterBtn.nav }, options, sig: mm.val + '|' + options.map(o => o.btn.id).join(',') };
+    };
     // which mode button the game says is the mode now, among a dial's options
     const modeNow = options => { const re = S.op && MODES[S.op]; return (re && options.find(b => re.test((b.id + ' ' + (b.label || '')).toLowerCase()))) || null; };
 
@@ -265,7 +336,10 @@
     const readGame = () => {
       S.pc = Boolean(D.canPress()); S.link = T ? T.link() : ''; S.live = S.link === 'live';
       for (const [k, f] of [['spd', 'speed'], ['alt', 'alt'], ['g', 'g'], ['h2', 'h2'], ['hull', 'hull'], ['shield', 'shield']]) { const v = S.live ? T.get(f) : undefined; S[k] = typeof v === 'number' && isFinite(v) ? v : undefined; }
-      const op = S.live && T ? T.get('op') : undefined; S.op = typeof op === 'string' ? op : undefined;
+      const op = S.live && T ? T.get('op') : undefined, mm = S.live && T ? T.get('mm') : undefined, had = (S.mm || '') + '|' + (S.op || '');
+      S.op = typeof op === 'string' && op !== 'inactive' ? op : undefined; S.mm = typeof mm === 'string' ? mm : undefined;
+      // what the game says is kept, so the dial stands as it was if the connection drops
+      if ((S.mm || '') + '|' + (S.op || '') !== had) { const k = kept(), m2 = MASTERS[S.mm] ? S.mm : k.mm || ''; keep(m2, S.op || (m2 === (k.mm || '') ? k.op || '' : MASTER_FIRST[m2] || '')); }
       S.gmax = S.g === undefined ? (S.live ? S.gmax : undefined) : Math.max(S.gmax === undefined ? S.g : S.gmax, S.g);
       emit('game');
     };
@@ -280,12 +354,13 @@
     };
 
     const C = {
-      M, mem, save, how, keyState, bind, switchVal, flip, visible, sections, modeNow, gear, power, fader, eject, readings: S, alerts, clock,
+      M, mem, save, how, keyState, bind, switchVal, flip, visible, sections, modeNow, dial, blocked, master: masterNow, gear, power, fader, eject, readings: S, alerts, clock,
       log: () => log,
       on(fn) { hear.add(fn); return () => hear.delete(fn); },
       // the deck says a button's press went out (from any control, here or on a Stream Deck)
       pressed(id) {
         logSent(id);
+        if (M.btnById[id]) modePress(M.btnById[id]);
         for (const fn of followers[id] || []) fn();
         asked[id] = true; clock(450, () => { delete asked[id]; emit('asked', id); });
         emit('asked', id);
