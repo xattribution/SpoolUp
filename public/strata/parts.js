@@ -9,12 +9,15 @@
 // No key carries a line of color along an edge: the color is in the picture, and a state
 // is the whole key.
 //   the size         what the layout gives it room for
+// Where the maker has one, a thing with a face or a track (a dial, a ring, a lever, a
+// beam) stands in a mount of the maker's metal, and its face, its slots and its keys are
+// wells cut into that mount; clusters of keys stand on the glass itself.
 // A part is { zones, paint }: a zone is one touchable shape with the button it presses, and
 // paint draws what is not a zone. deck.js places the parts and binds the zones.
 (function () {
   'use strict';
   const ST = window.Strata, { Path, rgba, groove, frost, fill, stroke, dot, clamp, TAU } = ST.DRAW, ICON = ST.ICON;
-  const HEAD = 24, GAP = 8, MINKEY = 76, GUARD = 7;
+  const HEAD = 24, GAP = 8, MINKEY = 76, GUARD = 7, MOUNT = 7;
   const isB = o => Boolean(o) && typeof o === 'object' && typeof o.id === 'string' && typeof o.keys === 'string';
   const rect = (x, y, w, h) => ({ x, y, w, h });
   const box4 = r => Path.rect(r.x, r.y, r.w, r.h);
@@ -23,6 +26,7 @@
   const sector = (cx, cy, r0, r1, a0, a1) => new Path(Path.arc(cx, cy, r1, r1, a0, a1).p.concat(r0 > 0.5 ? Path.arc(cx, cy, r0, r0, a1, a0).p : [[cx, cy]]), true);
   const ring = (cx, cy, r0, r1) => new Path(Path.arc(cx, cy, r1, r1, 0, TAU, 48).p.concat(Path.arc(cx, cy, r0, r0, TAU, 0, 48).p), true);
   const disc = (cx, cy, r) => new Path(Path.arc(cx, cy, r, r, 0, TAU, 40).p.slice(0, 40), true);
+  const round = (cx, cy, r) => new Path(Path.arc(cx, cy, r, r, 0, TAU, 128).p.slice(0, 128), true);   // a large circle, round to the eye
 
   ST.parts = function (K) {
     const { mk, c, B, DARK, C, S, tr, up, say, sayFit, fitText, hatch, lookOf } = K;
@@ -34,6 +38,12 @@
       const tx = bx, r = sayFit(x, B.label, s, tx, by + 13, Math.max(40, w - 34), 12.5, { col: c.etch, a: dim ? 0.55 : 0.95 });
       if (tx + r.width + 12 < bx + w) groove(x, Path.line([tx + r.width + 10, by + 8], [bx + w, by + 8]), { etch: c.etch, ea: 0.22, w: 1 });
     };
+    // the mount an instrument stands in, and the wells cut into it
+    const MT = typeof mk.mount === 'function' && typeof mk.well === 'function';
+    const bed = (x, b, dim) => { if (MT) mk.mount(x, rect(b.x - MOUNT, b.y - MOUNT, b.w + 2 * MOUNT, b.h + 2 * MOUNT), dim ? 0.5 : 1); };
+    const well = (x, sh, dim) => { if (MT) mk.well(x, sh, dim ? 0.55 : 1); };
+    const slot = (x, r, dim) => well(x, pill(r), dim);
+    const seat = (zones, subs) => { if (MT) { for (const z of zones) if (z.draw === drawKey || z.local) z.sock = true; for (const p of subs || []) p.sock = true; } return zones; };
     function stripes(x, shape, r, col, inner) {
       x.save(); x.beginPath(); shape.trace(x); if (inner) { inner.trace(x); x.clip('evenodd'); } else x.clip(); x.fillStyle = rgba(DARK, 0.9); x.fillRect(r.x, r.y, r.w, r.h);
       x.strokeStyle = rgba(col, 0.95); x.lineWidth = 4; x.lineCap = 'butt'; x.beginPath();
@@ -59,6 +69,7 @@
       const b = z.btn, sh = z.shape, look = z.look ? z.look() : lookOf(b), fam = look.blocked ? null : famOf(b), off = look.kind === 'unbound' || Boolean(look.blocked), tog = z.be === 'toggle';
       // what a guarded key says stands inside its frame
       const r = z.be === 'danger' ? inset(z.r, GUARD - 2) : z.r;
+      if (z.sock && look.kind !== 'on') well(x, sh, dim);
       const lit = glass(x, sh, look, z.quiet), al = (off ? 0.42 : 1) * (dim ? 0.62 : 1), ink = lit ? DARK : c.ink, icol = lit ? DARK : fam || c.ink;
       if (tog && !lit) { const lamp = mk.keyPilot(r); if (look.kind === 'assumed') stroke(x, lamp, look.col, 0.95, 1.2); else stroke(x, lamp, c.etch, 0.55, 1); }
       if (z.be === 'hold' && !lit) stroke(x, pill(inset(r, 4)), fam || c.etch, fam ? 0.7 : 0.45, 1.2);
@@ -106,6 +117,7 @@
       const half = (btn, i) => ({ btn, r: rect(r.x + i * h2, r.y, h2, r.h), shape: box4(rect(r.x + i * h2, r.y, h2, r.h)), whole, mark: pair.marks[i], lean: i ? -lean : lean, draw: drawHalf });
       const label = up(tr(o.label || pair.stem)), icon = o.icon === undefined ? ICON.of(pair.hi) : o.icon, plain = /^chev-|^$/.test(icon || '');
       return { zones: [half(pair.lo, 0), half(pair.hi, 1)], paint(x, dim) {
+        if (this.sock) well(x, whole, dim);
         frost(x, whole, { col: c.etch, a: 0.15, dpr: x.canvas._dpr }); if (K.hc()) stroke(x, whole, c.ink, 0.8, 1.3);
         const lock = Boolean(lookOf(pair.hi).blocked && lookOf(pair.lo).blocked), cx = r.x + r.w / 2, room = r.w - 104, a = (lock ? 0.42 : 1) * (dim ? 0.62 : 1), fam = lock ? c.etch : famOf(pair.hi);
         if (!plain && r.h >= 54) { ICON.draw(x, icon, cx, r.y + r.h * 0.36, Math.min(26, r.h * 0.4), fam || c.ink, a); sayFit(x, B.label, label, cx, r.y + r.h - 9, room, 11.5, { align: 'center', a: a * 0.9 }); }
@@ -114,8 +126,9 @@
     }
     // a switch on the deck itself: every value is written, the one in force is solid
     function segments(sw, r) {
-      const whole = mk.keyShape(r), z = { r, shape: whole, name: tr(sw.label || sw.group), tap: () => C.flip(sw), draw(x, zz, dim) {
+      const whole = mk.keyShape(r), z = { r, shape: whole, local: true, name: tr(sw.label || sw.group), tap: () => C.flip(sw), draw(x, zz, dim) {
         const n = sw.values.length, w = r.w / n, now = C.switchVal(sw.group);
+        if (z.sock) well(x, whole, dim);
         frost(x, whole, { col: c.etch, a: 0.15, dpr: x.canvas._dpr });
         sw.values.forEach((v, i) => { const on = v === now, sr = rect(r.x + i * w, r.y, w, r.h);
           if (on) { x.save(); x.beginPath(); whole.trace(x); x.clip(); fill(x, box4(sr), c.accent, 1); x.restore(); }
@@ -176,11 +189,11 @@
         }
         y += h + GAP;
       }
-      return { zones, paint(x, dim) { if (sec.title) head(x, up(tr(sec.title)), bx, b.y, used, dim); for (const p of subs) p.paint(x, dim); } };
+      return { zones, subs, paint(x, dim) { if (sec.title) head(x, up(tr(sec.title)), bx, b.y, used, dim); for (const p of subs) p.paint(x, dim); } };
     }
 
     // ---------- the instruments
-    const centered = (b, top, foot) => { const hh = b.h - top - (foot || 0), R = Math.min(b.w, hh) / 2 - 2; return { cx: b.x + b.w / 2, cy: b.y + top + hh / 2, R }; };
+    const centered = (b, top, foot) => { const hh = b.h - top - (foot || 0), R = Math.min(b.w, hh) / 2 - (MT ? 7 : 2); return { cx: b.x + b.w / 2, cy: b.y + top + hh / 2, R }; };
     const I = {};
 
     // The mode dial, in three rings. In the middle the key that swaps the master mode; around
@@ -216,7 +229,7 @@
         ICON.draw(x, ICON.of(hub), cx, cy, clamp(rc * 1.05, 20, 36), c.ink, a);
         rim(x, shape, look, null, false); if (!dim) K.tell(z.el, look);
       } }); }
-      return { zones, paint(x, dim) { head(x, up(tr(it.label || 'Operator mode')), b.x, b.y, b.w, dim); for (const d of shown) d(x, null, dim); } };
+      return { zones, paint(x, dim) { bed(x, b, dim); well(x, round(cx, cy, R + 4), dim); head(x, up(tr(it.label || 'Operator mode')), b.x, b.y, b.w, dim); for (const d of shown) d(x, null, dim); } };
     } };
 
     // The shield ring: four arcs about the ship and two inside them; a tap on a face sends
@@ -238,8 +251,9 @@
         ICON.draw(x, 'ship', cx, cy - R * 0.06, R * 0.42, c.ink, a * 0.95); sayFit(x, B.label, nameOf(it.reset), cx, cy + R * 0.3, R * 0.6, 11.5, { align: 'center', col: c.etch, a });
         rim(x, shape, look, null, false); if (!dim) K.tell(z.el, look);
       } }); }
-      if (foot) zones.push(key(it.power, rect(cx - Math.min(110, b.w / 2), b.y + b.h - 48, Math.min(220, b.w), 48), { form: 'bar' }));
+      if (foot) seat([zones[zones.push(key(it.power, rect(cx - Math.min(110, b.w / 2), b.y + b.h - 48, Math.min(220, b.w), 48), { form: 'bar' })) - 1]]);
       return { zones, paint(x, dim) {
+        bed(x, b, dim); well(x, round(cx, cy, R + 4), dim);
         head(x, up(tr(it.label || 'Shields')), b.x, b.y, b.w, dim);
         if (!dim && S.live && S.shield !== undefined) { const low = S.shield < 25; say(x, B.value, K.num(S.shield), b.x + b.w, b.y + HEAD + 30, { size: 30, align: 'right', col: low ? c.amber : c.ink }); }
       } };
@@ -251,7 +265,7 @@
       const it = sec.item, corners = it.corners && typeof it.corners === 'object' ? Object.values(it.corners).filter(isB) : [], others = corners.concat(isB(it.sub) ? [it.sub] : []), n = others.length;
       const side = b.w >= (b.h - HEAD) * 1.3, rows = side ? n : Math.ceil(n / 2), rh = n ? clamp(side ? (b.h - HEAD + GAP) / n - GAP : 50, 44, 58) : 0;
       const area = side ? rect(b.x, b.y + HEAD, Math.min(b.h - HEAD, b.w * 0.5), b.h - HEAD) : rect(b.x, b.y + HEAD, b.w, b.h - HEAD - rows * (rh + GAP));
-      const cx = area.x + area.w / 2, cy = area.y + area.h / 2, R = Math.min(area.w, area.h) / 2 - 6, zones = [], subs = [], red = c.red;
+      const cx = area.x + area.w / 2, cy = area.y + area.h / 2, R = Math.min(area.w, area.h) / 2 - (MT ? 9 : 6), zones = [], subs = [], red = c.red;
       const halfZone = (btn, dir) => { if (!isB(btn)) return; const whole = !isB(dir > 0 ? it.prev : it.next), shape = whole ? disc(cx, cy, R) : sector(cx, cy, 0, R, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5);
         zones.push({ btn, shape, r: shape.bounds(), draw(x, z, dim) {
           const look = lookOf(btn), a = dim ? 0.62 : 1;
@@ -265,9 +279,10 @@
         const twin = sec.twins && sec.twins[p.id], label = String(p.label || p.id).replace(/^(prev(ious)?|next)\s+/i, '');
         if (twin) { const q = rocker({ lo: p, hi: twin, stem: label, marks: ['chev-left', 'chev-right'] }, r); subs.push(q); zones.push.apply(zones, q.zones); } else zones.push(key(p, r, { form: 'bar', label: up(tr(label)) }));
       });
-      const lead = isB(it.next) ? it.next : it.prev;
+      const lead = isB(it.next) ? it.next : it.prev; seat(zones, subs);
       return { zones, paint(x, dim) {
         const a = dim ? 0.62 : 1, ring = disc(cx, cy, R);
+        bed(x, b, dim); well(x, round(cx, cy, R + 7), dim);
         head(x, up(tr(it.label || 'Targeting')), b.x, b.y, b.w, dim);
         frost(x, ring, { col: c.etch, a: 0.12, dpr: x.canvas._dpr }); stroke(x, ring, red, 0.85, 2);
         for (let i = 0; i < 4; i++) { const am = i * Math.PI / 2; groove(x, Path.line([cx + Math.cos(am) * R * 0.86, cy + Math.sin(am) * R * 0.86], [cx + Math.cos(am) * (R + 5), cy + Math.sin(am) * (R + 5)]), { etch: red, ea: 0.9, w: 2 }); }
@@ -306,6 +321,7 @@
           if (look.refused) stroke(x, shape, c.red, 1, 2.2); if (!dim) K.tell(z.el, look);
         } }); }
       return { zones, paint(x, dim) {
+        bed(x, b, dim); well(x, round(cx, cy, R + 4), dim);
         head(x, up(tr(it.label || 'Quantum')), b.x, b.y, b.w, dim);
         const hot = down || (btn && lookOf(btn).kind === 'asked');
         if (hot) groove(x, coil, { col: fam, a: 0.95, lit: 1, w: 2.4, fade: 0.2 }); else groove(x, coil, { etch: fam, ea: dim ? 0.3 : 0.5, w: 1.8 });
@@ -387,9 +403,10 @@
       const it = sec.item, g = { cx: b.x + 52, yU: b.y + HEAD + 44, yD: b.y + b.h - 40 }, sx = b.x + 104 + (b.w - 104) / 2, s = clamp((b.w - 112) * 0.3, 26, 56), sy = b.y + HEAD + 26 + s * 0.6;
       // the keys of the group it was written in stand under the ship, beside the lever
       const kb = sec.keys ? rect(b.x + 112, sy + s * 0.78 + 56, b.w - 112, b.y + b.h - (sy + s * 0.78 + 56)) : null, ks = sec.keys ? Object.assign({}, sec.keys, { title: '' }) : null, rows = ks ? flowOf(ks, kb.w, 1).units : 0, tall = rows ? Math.min(84, (kb.h + GAP) / rows - GAP) : 0;
-      const under = tall >= 40 ? keys(ks, kb, tall, 1, false, true) : null;
+      const under = tall >= 40 ? keys(ks, kb, tall, 1, false, true) : null; if (under) seat(under.zones, under.subs);
       return { zones: under ? under.zones : [], lever: { g, r: rect(b.x, b.y + HEAD, 104, b.h - HEAD), name: up(tr(it.label || 'Landing Gear')) }, paint(x, dim) {
         const look = K.gearLook(), o = { w: 1.9, fade: 0 };
+        bed(x, b, dim); slot(x, rect(g.cx - 13, g.yU - 28, 26, g.yD - g.yU + 56), dim);
         head(x, up(tr(it.label || 'Landing Gear')), b.x, b.y, b.w, dim);
         groove(x, Path.line([g.cx, g.yU - 24], [g.cx, g.yD + 24]), { etch: c.etch, ea: 0.5, w: 5 });
         for (const y of [g.yU - 24, g.yD + 24]) groove(x, Path.line([g.cx - 18, y], [g.cx + 18, y]), { etch: c.etch, ea: 0.55, w: 1.6 });
@@ -418,7 +435,9 @@
         yt += 16; yb -= 16;
         beams.push({ m, q, cx, yt, yb, cy: (yt + yb) / 2, step: (yb - yt) / (2 * m.steps), col: c[m.color] || c.accent, r: rect(cx - Math.min(cw / 2, 52), yt - 14, Math.min(cw, 104), yb - yt + 28), name: tr(q.level.label || q.level.id) });
       });
+      seat(zones);
       return { zones, beams, paint(x, dim) {
+        bed(x, b, dim); for (const g of beams) slot(x, rect(g.cx - 21, g.yt - 12, 42, g.yb - g.yt + 24), dim);
         head(x, up(tr('Power')), b.x, b.y + 10, b.w - (sec.reset ? Math.min(132, b.w * 0.42) + 10 : 0), dim);
         for (const g of beams) {
           const v = g.m.get(), icon = ICON.has(g.q.level.icon) ? g.q.level.icon : '';
@@ -434,9 +453,11 @@
 
     // ---------- the two that lie flat: a fader and the slide that ejects
     I.fader = { strip: 92, minW: 280, build(sec, b) {
+      if (b.h > 104) b = rect(b.x, b.y + (b.h - 104) / 2, b.w, 104);   // in a taller box it keeps its own height, so its name stays above its track
       const m = C.fader, x0 = b.x + 26, x1 = b.x + b.w - 26, g = { m, x0, x1, cy: b.y + HEAD + Math.max(34, (b.h - HEAD) / 2), cx: (x0 + x1) / 2, step: (x1 - x0) / (2 * m.steps), col: c[m.color] || c.accent, r: rect(x0 - 24, b.y + HEAD + Math.max(34, (b.h - HEAD) / 2) - 30, x1 - x0 + 48, 60), name: tr(m.item.label || m.item.id) };
       return { zones: [], fader: g, paint(x, dim) {
         const v = m.get();
+        bed(x, b, dim); slot(x, rect(x0 - 18, g.cy - 21, x1 - x0 + 36, 42), dim);
         head(x, up(g.name), b.x, b.y, b.w - 74, dim); if (!dim) say(x, B.fig, K.signed(v), b.x + b.w - 22, b.y + 16, { size: 20, align: 'right', col: v ? g.col : c.etch, a: v ? 1 : 0.85 });
         groove(x, Path.line([x0, g.cy], [x1, g.cy]), { etch: c.etch, ea: 0.36, w: 2.2 });
         for (let s = -m.steps; s <= m.steps; s++) { const px = g.cx + s * g.step, h = s === 0 ? 14 : 7, on = v && s * v > 0 && Math.abs(s) <= Math.abs(v); groove(x, Path.line([px, g.cy - h], [px, g.cy + h]), on ? { col: g.col, a: 0.95, lit: 1, w: 1.6, fade: 0 } : { etch: c.etch, ea: s === 0 ? 0.7 : 0.4, w: 1.4 }); }

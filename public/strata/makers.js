@@ -9,7 +9,7 @@
 //           other, the pads are pointers that end where the light comes in
 (function () {
   'use strict';
-  const ST = window.Strata, { Path, rgba, dot, fill, stroke, makeCanvas, TAU, rad } = ST.DRAW;
+  const ST = window.Strata, { Path, rgba, dot, fill, stroke, frost, makeCanvas, TAU, rad } = ST.DRAW;
   const cut = (r, ch) => Path.cham([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], ch);
   const pill = (r, rr) => Path.round([[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]], rr, true);
   const W = 1194, H = 834, SLOTS = 8;
@@ -345,6 +345,26 @@
     bus(b) {
       const by = b.R.y + b.R.h, x1 = b.rows[0].x1 + 12, top = b.rows[0].top - 6;
       return [Path.line([b.x, by], [b.x, top]), Path.line([x1, by], [x1, top]), Path.line([b.x, top], [x1, top])].concat(b.rows.map(r => Path.line([b.x, r.foot + 5], [x1, r.foot + 5])));
+    },
+    // a mount: the faceplate a dial or a slider stands in. Bead-blasted gunmetal with one
+    // corner cut, its upper edge catching the light and its lower edge in shade.
+    mount(x, r, a) {
+      const sh = cut(r, [3, 16, 3, 3]), g = x.createLinearGradient(0, r.y, 0, r.y + r.h); g.addColorStop(0, 'rgb(64,71,82)'); g.addColorStop(1, 'rgb(43,49,58)');
+      x.save(); x.globalAlpha = a; x.beginPath(); sh.trace(x); x.fillStyle = g; x.fill();
+      frost(x, sh, { col: [206, 216, 228], a: 0.07 * a, dpr: x.canvas._dpr });
+      x.beginPath(); sh.trace(x); x.clip(); x.lineWidth = 1.6;
+      x.save(); x.translate(0, 1.4); x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(190,204,220,.42)'; x.stroke(); x.restore();
+      x.save(); x.translate(0, -1.4); x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(0,0,0,.5)'; x.stroke(); x.restore();
+      x.restore();
+      x.save(); x.globalAlpha = a; x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(2,4,7,.85)'; x.lineWidth = 1; x.stroke(); x.restore();
+    },
+    // a well: what is cut into a mount for a face, a slot or a key. Black glass set below
+    // the steel, so its upper edge is in shade and its lower lip catches the light.
+    well(x, sh, a) {
+      x.save(); x.globalAlpha = a; x.beginPath(); sh.trace(x); x.fillStyle = 'rgb(6,9,14)'; x.fill(); x.clip(); x.lineWidth = 2.4;
+      x.save(); x.translate(0, 1.6); x.beginPath(); sh.trace(x); x.strokeStyle = 'rgba(0,0,0,.75)'; x.stroke(); x.restore();
+      x.save(); x.translate(0, -1.2); x.beginPath(); sh.trace(x); x.lineWidth = 1.4; x.strokeStyle = 'rgba(176,192,210,.3)'; x.stroke(); x.restore();
+      x.restore();
     },
     // the gear lever's grip: a bar of satin aluminum with two knurled bands and a lit index
     gripBox: { w: 104, h: 52 },

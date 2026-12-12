@@ -639,6 +639,15 @@ bead to drag, the lever is a grip beside the ship seen from the front, and the
 slide is a bead behind a guard that is tapped away first and closes again
 after four seconds.
 
+A thing with a face or a track (the mode dial, the shield ring, the reticle,
+the spool, the gear lever, the power beams, the fader) stands in a mount where
+the maker has one: a plate of the maker's metal behind the whole instrument,
+with the face, the slot a bead or a grip runs in and the instrument's own keys
+cut into it as wells of black glass. Clusters of keys stand on the glass
+itself, so a plate reads as its instruments first. RSI's mount is bead-blasted
+gunmetal with one corner cut (`mount` and `well` in `makers.js`; `bed`,
+`well`, `slot` and `seat` in `parts.js`); Drake and Origin have none yet.
+
 The mode dial follows the game's two master modes. In its middle is the key
 that swaps them, around it SCM and NAV with the one in force solid, and
 outside the operator modes that master mode has: Guns, Missiles, Scanning,
