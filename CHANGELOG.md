@@ -5,6 +5,67 @@ section becomes the notes of its
 [GitHub release](https://github.com/xattribution/SpoolUp/releases), so add one
 before tagging a release.
 
+## 2.3.0 (not released yet)
+
+The game connection: SpoolUp can now read what Star Citizen itself reports about your
+ship, on your own PC, and show it on the deck. The README's
+[Game connection](README.md#game-connection) has all of it, and what each build of the game
+offers today.
+
+- **Live state from the game.** Star Citizen can tell programs on your PC what
+  your ship is doing. When that is turned on, the deck's lit buttons follow the
+  game instead of your taps: on today's
+  LIVE build the landing gear, VTOL and the four power switches, and other
+  lit buttons once the game has shown both of their values. While the game
+  doesn't say (on foot, in a menu), such a button is unlit with a "?" instead
+  of OFF.
+  Without it, or on a build that offers no live state, everything works as
+  before.
+- **Readouts.** The deck's top bar shows speed, fuel, altitude and G from the
+  game (hull and shields when a build sends them), and Decoy and Noise show how
+  many are left. A phone held upright has no room for the strip. **Readouts**
+  in Deck settings turns the strip off on a device, and the new **Game
+  connection** line there says how the connection stands. **Reset button lights** now leaves a
+  button the game reports as the game says.
+- **Set up Star Citizen...** The app window has a new **GAME CONNECTION** panel
+  that says how the connection stands: not set up, connecting, waiting for you
+  to spawn, or following the game. Its **Set up Star Citizen...** (also in Settings) turns live state on
+  for the copies of the game you tick: it adds SpoolUp's own lines to
+  `user.cfg`, after keeping a copy of a file that is already there as
+  `user.cfg.spoolup-backup`, and sets `GRPC_CLIENT_SERVER_ENABLED` for your
+  Windows account. **Undo** removes SpoolUp's lines and that variable again, if
+  SpoolUp made it, and uninstalling SpoolUp asks whether to do the same. The
+  service stays on this PC: **Turn on** stops when Windows has the game's
+  network variable set, and skips a `user.cfg` that opens the service to your
+  network.
+- **Game actions, off unless you choose them.** A build of Star Citizen that
+  lists actions can take some buttons as actions instead of key presses.
+  **Buttons use** in Set up Star Citizen... picks **Keys only** (the default),
+  **Game actions, keys as a backup** or **Game actions only**. A press is still
+  one press: an action is sent once, keys follow only when the game says it did
+  nothing, and when the game doesn't answer the deck says "No answer from the
+  game" and presses nothing. Eject, self-destruct, engage quantum and emergency
+  exit always press keys. No build lists actions as of 6 Dec 2026, so today
+  every button presses keys whichever you choose.
+- Live state changes what the deck shows; keys are pressed when you tap.
+  SpoolUp connects to the game on this PC (`127.0.0.1`), and your aUEC balance,
+  player name and the ids of your ship stay on the PC. The switch **Light the
+  deck from the game's live state** in Set up Star Citizen... turns it off
+  (`liveState` in `config.json`).
+- **Labels stay inside their buttons.** On a phone, and more so in Spanish,
+  French and German, some labels reached past their button ("Flugbereit",
+  "Modus wechseln", "Changer de mode") or lost a line. A label that is too
+  long now wraps between words, then breaks with a hyphen, then gets smaller
+  type, as far as it takes and no further. On a phone a cell's icon sits
+  beside its label, and the hull panel's top row uses smaller icons on a phone
+  held sideways.
+- The app window's **LINK** panel, with the address and pairing code, is now
+  **TABLET LINK**, and **TELEMETRY** is now **ACTIVITY**: three panels with
+  three different names, and "telemetry" is left to the game's own setting.
+- Star Citizen's service is undocumented and can change with any patch. This
+  was built from what community projects found and checked against recordings
+  of real sessions; it hasn't been run against the game itself yet.
+
 ## 2.2.1 (2026-11-08)
 
 - **Star Citizen folder in Settings.** The app window's Settings shows the copy

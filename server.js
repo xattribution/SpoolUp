@@ -16,6 +16,13 @@ const { spawn, spawnSync, execFile, execFileSync } = require("child_process");
 const qr = require("./qr");
 const gameLog = require("./gamelog");
 const discovery = require("./discovery");
+// The game link's parts (gamelink.js says how they fit). The installer build inlines each
+// one here, so they can't require each other: gamelink.create() is handed the other four.
+const grpcwire = require("./grpcwire");
+const scschema = require("./scschema");
+const sclocal = require("./sclocal");
+const gamestate = require("./gamestate");
+const gamelink = require("./gamelink");
 
 // node:sea is missing before Node 20; that's never the installed app.
 const sea = (() => { try { return require("node:sea"); } catch { return null; } })();
@@ -33,24 +40,48 @@ const UI = process.argv.includes("--ui");
 const portArg = process.argv.indexOf("--port");
 const PORT_OVERRIDE = portArg > -1 ? Number(process.argv[portArg + 1]) : null;
 const CONFIG_PATH = path.join(DATA_DIR, "config.json");
+// --game-link-port <n> --game-exe <file>: point the game link at a made-up game and its
+// made-up exe, for tests. Only together and only with --dry-run, which presses nothing.
+// A dry run counts as focused and sends a made-up game its actions, so the exe must not
+// be the game's own: that would be a dry run that acts in Star Citizen.
+const FAKE_GAME = (() => {
+  const port = process.argv.indexOf("--game-link-port");
+  const exe = process.argv.indexOf("--game-exe");
+  if (!DRY_RUN || port < 0 || exe < 0) return null;
+  const file = path.resolve(String(process.argv[exe + 1] || ""));
+  if (path.basename(file).toLowerCase() === "starcitizen.exe") {
+    console.error("--game-exe is for a made-up game (tools/fake-sc.js), not for StarCitizen.exe. A dry run finds the real game by itself and sends it nothing.");
+    process.exit(1);
+  }
+  return { port: Number(process.argv[port + 1]), exe: file };
+})();
 
 // The installed app has its own console window, which closes as soon as the process
 // ends. Like start.bat's "pause", keep it open after a fatal error so it can be read.
 function fatal(message) {
   console.error(message);
   ui({ t: "fatal", text: message });
-  if (INSTALLED && process.stdin.isTTY) spawnSync("cmd.exe", ["/c", "pause"], { stdio: "inherit" });
-  process.exit(1);
+  // Every key that is down comes up first: the key sender leaves a key down when its
+  // input closes. The key-ups get a moment to be written, as in shutdown().
+  let down = 0;
+  try {
+    for (const k of [...keyHolds.keys()]) { sendKey("u", k.split(":").map(Number)); down++; }
+    keyHolds.clear();
+  } catch { /* an error at the start, before the key code is there: no key is down */ }
+  const end = () => {
+    if (INSTALLED && process.stdin.isTTY) spawnSync("cmd.exe", ["/c", "pause"], { stdio: "inherit" });
+    process.exit(1);
+  };
+  if (down) setTimeout(end, 100); else end();
 }
 
 // A status line for the app window; nothing without --ui.
 function ui(event) {
   if (UI) console.log(`@ui ${JSON.stringify(event)}`);
 }
-if (INSTALLED) {
-  process.title = "SpoolUp";
-  process.on("uncaughtException", (err) => fatal(err.stack || String(err)));
-}
+if (INSTALLED) process.title = "SpoolUp";
+// An error nobody caught ends the server, from source too: through fatal(), for its key-ups.
+process.on("uncaughtException", (err) => fatal(err.stack || String(err)));
 
 // ---------- files ----------
 
@@ -224,6 +255,12 @@ const SETTINGS = {
   shortEmotes: onOff,
   // The SpoolUp apps find this PC on the local network (discovery.js); on unless false.
   discovery: onOff,
+  // Light the deck from what Star Citizen reports (the game link); on unless false.
+  liveState: onOff,
+  // Which buttons go to Star Citizen as game actions instead of keys (route()): "keys",
+  // none; "auto", those the game lists, with keys when it says it did nothing; "api", the
+  // same buttons, and a refusal is shown with no key. "keys" unless set.
+  gameActions: (v) => (["keys", "auto", "api"].includes(v) ? v : undefined),
   token: (v) => (/^[a-z0-9]{1,32}$/i.test(v) ? v.toLowerCase() : undefined),
   port: wholeNumber(1024, 65535),
   tapMs: wholeNumber(20, 200),
@@ -512,6 +549,303 @@ if (mergeArg > -1) {
   process.exit(0);
 }
 
+// ---------- game link setup (--game-link-setup) ----------
+
+// --game-link-setup status | apply | undo [--channel <name> | --copy <id>]... [--actions
+// on|off]: turn Star Citizen's live state on or off in a copy of the game, and exit
+// without starting.
+// The app window's "Set up Star Citizen..." runs this; it is the only thing in SpoolUp
+// that writes user.cfg. It prints one line of JSON and exits 0 when done, 1 for bad
+// arguments, 2 when no copy of the game is found and 4 when a file couldn't be written.
+// With --dry-run it says what it would write and writes nothing. Copies of the game come
+// from findInstalls() and are named by channel, or by the id `status` prints for each
+// (two copies can share a channel name, and such a name alone changes neither): no path is
+// taken from the command line. `undo --all` is every copy found; the uninstaller runs it.
+//
+// `apply` puts one marked block at the end of <channel>\user.cfg:
+//
+//   ; >>> SpoolUp game connection. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.
+//   server.game.telemetry.enabled = 1
+//   server.game.telemetry.trigger.actions.enabled = 0
+//   ; <<< SpoolUp game connection
+//
+// The game takes the last line for a setting, so a block at the end wins without touching
+// the player's own lines, and taking it out puts theirs back in charge. The actions line
+// follows --actions (left out: "gameActions" in config.json; on for auto and api). With
+// actions off, a file whose own lines already decide that setting gets no actions line:
+// another program of the player's may rely on it. Those two settings are all it can write
+// (GAME_LINK_LINES). The service's address, port and its switch for other computers on the
+// network are never written, and a file that opens the service to the network is left
+// alone and reported. The file is copied to user.cfg.spoolup-backup before its first
+// change (kept, never written again), keeps its line ends and byte-order mark, and is
+// replaced whole, by a temporary file beside it; a user.cfg that is a link, or has a
+// second name, is left alone and reported (`linked`). `undo` takes the block out and
+// nothing else, and never copies the backup back. What was done is noted in the settings
+// folder's gamelink/setup.json, so undo can also take back a line end it added and a file
+// it created.
+const GAME_LINK_BEGIN = "; >>> SpoolUp game connection";
+const GAME_LINK_END = "; <<< SpoolUp game connection";
+// While 2.3 was being built the markers said "game link". A block marked that way is
+// SpoolUp's too: it is found, replaced and removed like one with today's markers.
+const GAME_LINK_BEGINS = [GAME_LINK_BEGIN, "; >>> SpoolUp game link"];
+const GAME_LINK_ENDS = [GAME_LINK_END, "; <<< SpoolUp game link"];
+const GAME_LINK_TELEMETRY = "server.game.telemetry.enabled";
+const GAME_LINK_ACTIONS = "server.game.telemetry.trigger.actions.enabled";
+const GAME_LINK_EXTERNAL = "grpc.client.server.external";
+// LIVE 4.10 switches the service on from this variable of the player's Windows account.
+// The app window sets it (a server has no business in the registry); see launcher.cs.
+const GAME_LINK_VARIABLE = "GRPC_CLIENT_SERVER_ENABLED";
+// Everything the block can hold.
+const GAME_LINK_LINES = (actions) => [
+  `${GAME_LINK_BEGIN}. "Set up Star Citizen..." > Undo in SpoolUp removes these lines.`,
+  `${GAME_LINK_TELEMETRY} = 1`,
+  ...(actions === null ? [] : [`${GAME_LINK_ACTIONS} = ${actions ? 1 : 0}`]),
+  GAME_LINK_END,
+];
+const GAME_LINK_OURS = /^server\.game\.telemetry(?:\.trigger\.actions)?\.enabled\s*=\s*[01]$/i;
+
+// A user.cfg line as [name, value], or null for a comment or anything else. Names match in
+// any case; ; # and -- start a comment, as the game reads it.
+function cfgLine(line) {
+  const m = /^\s*([A-Za-z_][\w.]*)\s*=\s*([^\s;#]*)/.exec(line.split("--")[0]);
+  return m ? [m[1].toLowerCase(), m[2]] : null;
+}
+const cfgFlag = (v) => (v === undefined ? null : /^(1|true)$/i.test(v) ? true : /^(0|false)$/i.test(v) ? false : null);
+// The text as lines, each with its own line end, so writing them back changes nothing.
+const cfgSplit = (text) => text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) || [];
+// SpoolUp's block: which lines are its own (their indexes, the first one the opening
+// marker), or null. Only the two marker lines and the two settings between them count, so
+// a line the player put inside the block stays theirs. Without a closing marker, the block
+// is the opening one and the settings right after it.
+function cfgBlock(lines) {
+  const body = (l) => l.replace(/[\r\n]+$/, "").trim();
+  const first = lines.findIndex((l) => GAME_LINK_BEGINS.some((m) => body(l).startsWith(m)));
+  if (first < 0) return null;
+  const end = lines.findIndex((l, i) => i > first && GAME_LINK_ENDS.some((m) => body(l).startsWith(m)));
+  const own = [first];
+  for (let i = first + 1; i < (end < 0 ? lines.length : end); i++) {
+    if (GAME_LINK_OURS.test(body(lines[i]))) own.push(i); else if (end < 0) break;
+  }
+  if (end >= 0) own.push(end);
+  return own;
+}
+// The lines without the block's own, and those lines themselves.
+function cfgCut(lines, own) {
+  const mine = new Set(own || []);
+  return { rest: lines.filter((l, i) => !mine.has(i)), block: lines.filter((l, i) => mine.has(i)) };
+}
+// { name: value } of the lines, the last line for a name winning.
+function cfgValues(lines) {
+  const out = {};
+  for (const l of lines) { const kv = cfgLine(l); if (kv) out[kv[0]] = kv[1]; }
+  return out;
+}
+// What a user.cfg says: SpoolUp's block (null when absent), and what the game ends up with.
+function cfgRead(text) {
+  const lines = cfgSplit(text.replace(/^\xef\xbb\xbf/, ""));
+  const own = cfgBlock(lines);
+  const cut = cfgCut(lines, own);
+  const mine = own ? cfgValues(cut.block) : null;
+  // The player's lines are the ones outside every block: with the block in the file twice
+  // (two files pasted together), the second one's settings are SpoolUp's too.
+  let rest = cut.rest;
+  for (let more = own && cfgBlock(rest); more; more = cfgBlock(rest)) rest = cfgCut(rest, more).rest;
+  const theirs = cfgValues(rest);
+  const all = cfgValues(lines);
+  const external = (v) => v !== undefined && !/^(0|false)$/i.test(v);
+  return {
+    theirs,
+    ours: mine ? { telemetry: cfgFlag(mine[GAME_LINK_TELEMETRY]) === true, actions: cfgFlag(mine[GAME_LINK_ACTIONS]) } : null,
+    effective: { telemetry: cfgFlag(all[GAME_LINK_TELEMETRY]), actions: cfgFlag(all[GAME_LINK_ACTIONS]), external: external(all[GAME_LINK_EXTERNAL]),
+      port: /^\d{4,5}$/.test(all["grpc.client.server.port"] || "") ? Number(all["grpc.client.server.port"]) : 0 },
+    externalTheirs: external(theirs[GAME_LINK_EXTERNAL]),
+  };
+}
+// The file's text with the block put in, or replaced where it stands. actions: true or
+// false. Returns { text, addedBreak, fresh (it wasn't there before), note }, or { error }
+// when the file is left alone.
+function cfgApply(text, actions) {
+  const read = cfgRead(text);
+  if (read.externalTheirs) return { error: "external" };
+  // With actions off, the player's own line decides when there is one.
+  const leave = !actions && read.theirs[GAME_LINK_ACTIONS] !== undefined;
+  const eol = text.includes("\r\n") ? "\r\n" : text.includes("\n") ? "\n" : "\r\n";
+  const bom = text.startsWith("\xef\xbb\xbf") ? "\xef\xbb\xbf" : "";
+  const lines = cfgSplit(text.slice(bom.length));
+  const ours = GAME_LINK_LINES(leave ? null : actions).map((l) => l + eol);
+  const own = cfgBlock(lines);
+  let addedBreak = false;
+  if (own) {
+    // In place: where the opening marker stands. A line of the player's that was inside
+    // the block comes after it.
+    let rest = cfgCut(lines, own).rest;
+    // A second block (two files pasted together) would go on deciding: one block stays.
+    for (let more = cfgBlock(rest); more; more = cfgBlock(rest)) rest = cfgCut(rest, more).rest;
+    rest.splice(own[0], 0, ...ours);
+    return { text: bom + rest.join(""), addedBreak, fresh: false, note: leave ? "actions-left" : "" };
+  }
+  if (lines.length && !/[\r\n]$/.test(lines[lines.length - 1])) { lines[lines.length - 1] += eol; addedBreak = true; }
+  lines.push(...ours);
+  return { text: bom + lines.join(""), addedBreak, fresh: true, note: leave ? "actions-left" : "" };
+}
+// The file's text without the block. `rec` is what setup.json noted when it went in.
+function cfgUndo(text, rec = {}) {
+  const bom = text.startsWith("\xef\xbb\xbf") ? "\xef\xbb\xbf" : "";
+  let kept = cfgSplit(text.slice(bom.length));
+  let own = cfgBlock(kept);
+  if (!own) return { text };
+  // There is one block, unless two files were pasted together: then every one goes.
+  let atEnd = false;
+  for (; own; own = cfgBlock(kept)) {
+    // Still the last thing in the file, with nothing of the player's inside or after it.
+    atEnd = own.length === kept.length - own[0];
+    kept = cfgCut(kept, own).rest;
+  }
+  // The line end SpoolUp added in front of its block goes too, while the block was still last.
+  if (rec.addedBreak && atEnd && kept.length) kept[kept.length - 1] = kept[kept.length - 1].replace(/\r\n$|\r$|\n$/, "");
+  const rest = kept.join("");
+  return { text: bom + rest, remove: Boolean(rec.created) && rest.trim() === "" };
+}
+
+// What the newest Game.log in a channel's folder says about the service, for the dialog's
+// list: { service: "running" | "none" | "unknown", build }. Its first part is enough.
+function gameLinkLog(dir) {
+  let head = "";
+  try {
+    const fd = fs.openSync(path.join(dir, "Game.log"), "r");
+    try { const buf = Buffer.alloc(512 << 10); head = buf.toString("latin1", 0, fs.readSync(fd, buf, 0, buf.length, 0)); } finally { fs.closeSync(fd); }
+  } catch { /* no log yet */ }
+  const build = /FileVersion:\s*([\d.]{3,30})/.exec(head);
+  const service = /Local services server (?:is running|listens) on|GameTelemetryService' registered|GameTelemetryService\]: /.test(head) ? "running"
+    : /<GRPC Server> No services configured/.test(head) ? "none" : "unknown";
+  return { service, build: build ? build[1] : "" };
+}
+
+// A copy of the game is named on the command line by this id, never by its folder: the
+// first 12 hex digits of a hash of the folder, which `status` prints. Two copies can have
+// the same channel name (LIVE on two drives), and the dialog asks about each one.
+const gameLinkCopyId = (dir) => crypto.createHash("sha256").update(path.resolve(dir).toLowerCase()).digest("hex").slice(0, 12);
+
+function gameLinkSetup(what, names, actions, dry, ids = [], all = false) {
+  const notesFile = path.join(DATA_DIR, "gamelink", "setup.json");
+  let notes = {};
+  try { notes = JSON.parse(fs.readFileSync(notesFile, "utf8")); } catch { notes = {}; }
+  if (!notes || typeof notes !== "object" || !notes.files || typeof notes.files !== "object") notes = { files: {} };
+  let noted = false;
+  const installs = findInstalls().map((i) => ({ ...i, id: gameLinkCopyId(i.dir) }));
+  const picked = what === "status" || all ? installs : installs.filter((i) => ids.includes(i.id) || names.includes(i.channel));
+  // Channels and copies that were asked for and aren't on this PC.
+  const missing = what === "status" ? [] : [...names.filter((n) => !installs.some((i) => i.channel === n)), ...ids.filter((id) => !installs.some((i) => i.id === id))];
+  // A channel name that fits more than one folder says nothing about which one is meant.
+  const several = (i) => !all && !ids.includes(i.id) && installs.filter((o) => o.channel === i.channel).length > 1;
+  const channels = picked.map((i) => {
+    const file = path.join(i.dir, "user.cfg");
+    const backup = `${file}.spoolup-backup`;
+    const key = path.resolve(file).toLowerCase();
+    const out = { channel: i.channel, id: i.id, file, exists: false, running: Boolean(i.running), ours: null, effective: null, changed: false,
+      backup: "", note: "", error: "", log: gameLinkLog(i.dir) };
+    let text = "";
+    try {
+      const bytes = fs.readFileSync(file);
+      out.exists = true;
+      // Two-byte text can't be edited line by line here; no user.cfg is written that way.
+      // Without its mark at the start it shows by its zero bytes, which one-byte text has none of.
+      if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff) || bytes.includes(0) || bytes.length > (4 << 20)) out.error = "unreadable";
+      // latin1 keeps every byte as it is, whatever the file's encoding.
+      else text = bytes.toString("latin1");
+    } catch (err) { if (err.code !== "ENOENT") out.error = "unreadable"; }
+    const existed = out.exists;
+    const report = (t) => { const r = cfgRead(t); out.ours = r.ours; out.effective = r.effective; };
+    report(text);
+    if (isFile(backup)) out.backup = backup;
+    if (what !== "status" && !out.error && several(i)) out.error = "several";
+    if (what === "status" || out.error) return out;
+
+    const rec = notes.files[key] || {};
+    const next = what === "apply" ? cfgApply(text, actions) : cfgUndo(text, rec);
+    if (next.error) { out.error = next.error; return out; }
+    out.note = next.note || "";
+    if (what === "apply") out.lines = GAME_LINK_LINES(next.note === "actions-left" ? null : actions);
+    out.changed = next.text !== text || Boolean(next.remove);
+    if (!out.changed) return out;
+    // A link, or a file with a second name, is shared with something else (one user.cfg
+    // for several channels). The new file is renamed over the old one, which would cut
+    // that tie without a word, so such a file is left as it is and reported.
+    try {
+      if (out.exists && (fs.lstatSync(file).isSymbolicLink() || fs.statSync(file).nlink > 1)) { out.changed = false; out.error = "linked"; return out; }
+    } catch { /* gone since it was read: the write below says so */ }
+    if (dry) { report(next.remove ? "" : next.text); return out; }
+    try {
+      // A file marked read-only is the player's way of saying hands off.
+      if (out.exists && !(fs.statSync(file).mode & 0o200)) { out.error = "read-only"; return out; }
+      // The copy is of the player's file as SpoolUp found it: taken once, before the block
+      // first goes in, and never of a file that already holds the block.
+      if (what === "apply" && existed && next.fresh && !isFile(backup)) fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
+      if (isFile(backup)) out.backup = backup;
+      if (next.remove) fs.unlinkSync(file);
+      else {
+        const tmp = `${file}.spoolup-new`;
+        fs.writeFileSync(tmp, Buffer.from(next.text, "latin1"));
+        fs.renameSync(tmp, file);
+      }
+    } catch (err) {
+      out.error = err.code === "EPERM" || err.code === "EACCES" || err.code === "EROFS" ? "read-only" : "write-failed";
+      try { fs.unlinkSync(`${file}.spoolup-new`); } catch { /* it never got that far */ }
+      return out;
+    }
+    out.exists = !next.remove;
+    report(next.remove ? "" : next.text);
+    if (what === "apply") {
+      // What the file was like before the block went in. Replacing the block where it
+      // stands changes none of that, so the earlier notes stay.
+      notes.files[key] = { file, channel: i.channel, created: next.fresh ? !existed : Boolean(rec.created),
+        addedBreak: next.fresh ? next.addedBreak : Boolean(rec.addedBreak), at: new Date().toISOString() };
+    } else delete notes.files[key];
+    noted = true;
+    return out;
+  });
+  if (noted) {
+    try { fs.mkdirSync(path.dirname(notesFile), { recursive: true }); fs.writeFileSync(notesFile, JSON.stringify(notes, null, 2) + "\n"); } catch { /* undo then leaves a line end */ }
+  }
+  return { channels, variable: GAME_LINK_VARIABLE, settings: { liveState: config.liveState !== false, gameActions: ["auto", "api"].includes(config.gameActions) ? config.gameActions : "keys" },
+    ...(missing.length ? { missing } : {}), ...(dry ? { dryRun: true } : {}) };
+}
+
+const gameLinkSetupArg = process.argv.indexOf("--game-link-setup");
+if (gameLinkSetupArg > -1) {
+  const what = process.argv[gameLinkSetupArg + 1];
+  const rest = process.argv.slice(gameLinkSetupArg + 2);
+  const names = [];
+  const ids = [];
+  let all = false;
+  let actions = ["auto", "api"].includes(config.gameActions);
+  let bad = !["status", "apply", "undo"].includes(what);
+  for (let i = 0; i < rest.length && !bad; i++) {
+    // A channel is a name such as LIVE and a copy is an id from `status`, never a path.
+    if (rest[i] === "--channel" && /^[A-Za-z0-9-]{1,20}$/.test(rest[i + 1] || "")) names.push(rest[++i].toUpperCase());
+    else if (rest[i] === "--copy" && /^[0-9a-f]{12}$/.test(rest[i + 1] || "")) ids.push(rest[++i]);
+    else if (rest[i] === "--actions" && /^(on|off)$/.test(rest[i + 1] || "")) actions = rest[++i] === "on";
+    // Every copy found, for the uninstaller: undo only.
+    else if (rest[i] === "--all" && what === "undo") all = true;
+    else if (rest[i] !== "--dry-run") bad = true;
+  }
+  if (bad || (what !== "status" && !names.length && !ids.length && !all)) {
+    console.error("Usage: --game-link-setup status | apply --channel <name> | --copy <id from status> [...] [--actions on|off] | undo --channel <name> | --copy <id> | --all [--dry-run]");
+    process.exit(1);
+  }
+  const result = gameLinkSetup(what, names, actions, DRY_RUN, ids, all);
+  console.log(JSON.stringify(result));
+  if (!result.channels.length) process.exit(2);
+  if (result.channels.some((c) => c.error)) process.exit(4);
+  // Run by hand from source, there is no app window to do the Windows part.
+  if (!UI && !INSTALLED && what !== "status") {
+    console.error(what === "apply"
+      ? `LIVE 4.10 also needs this variable for your Windows account, set before the RSI Launcher starts:  setx ${GAME_LINK_VARIABLE} true`
+      : `If SpoolUp's window set the ${GAME_LINK_VARIABLE} variable, its Undo removes it; by hand:  reg delete HKCU\\Environment /v ${GAME_LINK_VARIABLE} /f`);
+  }
+  process.exit(0);
+}
+
 // ---------- scancodes (set 1). [code, extended] ----------
 
 const SCANCODES = {
@@ -724,8 +1058,9 @@ async function refreshGameExe() {
   const exe = await askExe(proc);
   // A key sender that never answers is one built before it knew "exe"; give up on it after
   // a few tries, but not on one slow answer (the PC is busy while the game starts).
-  if (exe === null) { if (++exeMisses >= 3) clearInterval(exeWatch); return; }
+  if (exe === null) { if (++exeMisses >= 3) { clearInterval(exeWatch); gameExeKnown = false; } return; }
   exeMisses = 0;
+  gameExeKnown = true;
   if (exe === gameExe) return;
   gameExe = exe;
   gameChanged();
@@ -747,6 +1082,8 @@ function gameChanged() {
     for (const c of tablets) if (c.device !== "streamdeck") c.send({ t: "game", game });
   }
   battle.again();
+  linkFolder.at = 0;
+  link.again();
 }
 let exeWatch = null;
 let exeMisses = 0;
@@ -864,6 +1201,21 @@ function notBound(btn, client, kind, extra = {}) {
   client?.send({ t: "unbound", id: btn.id });
 }
 
+// Tells a tablet the game didn't take an action (it refused, or never answered) and no
+// key was pressed for it. A Stream Deck hears "blocked", which it already knows.
+function refused(btn, client, kind, verdict, extra = {}) {
+  const noAnswer = verdict.result === "unknown";
+  const status = String(verdict.status || "").replace(/[^\w -]/g, "").slice(0, 40);
+  console.log(`${btn.label}: ${noAnswer ? "no answer from the game, so nothing was pressed" : "the game didn't take it, and no key was pressed"} (${status})`);
+  ui({ t: "press", label: btn.label, blocked: true });
+  report(btn, kind, { via: "api", refused: verdict.result, status, ...extra });
+  if (!client) return;
+  // Chosen for each client: a voice command after push-to-talk on the PC is answered to
+  // all of them (onVoice), Stream Decks among them.
+  const tell = (c) => c.send(c.device === "streamdeck" ? { t: "blocked", id: btn.id } : noAnswer ? { t: "noanswer", id: btn.id } : { t: "refused", id: btn.id, why: verdict.result });
+  if (client.each) client.each(tell); else tell(client);
+}
+
 // ---------- sandbox event stream (dry run only) ----------
 
 // The showcase page (public/showcase.html) reads these as its live "keys sent" log.
@@ -892,24 +1244,98 @@ function report(btn, kind, extra = {}) {
 // redrawn panels agree; buttons light up while their group is on. "set": true or false
 // sets it (Open/Close Doors), otherwise a press flips it. The deck can't see the game, so
 // this is only what SpoolUp pressed: it starts all off, and tablets can reset it.
+//
+// With the game link, Star Citizen itself answers for some groups (gameStates, below): a
+// lamp the game answers for changes when the game says so, not when a key was sent. The
+// press record is kept all the same, so the lamp carries on from it when the link goes.
 const buttonStates = new Map(); // group -> true while on
+const gameStates = new Map();   // group -> true, false or null (not known right now), from the game
 function applyState(btn) {
   const s = btn.state;
   if (!s || typeof s.group !== "string") return;
   const on = typeof s.set === "boolean" ? s.set : !buttonStates.get(s.group);
   if (on) buttonStates.set(s.group, true); else buttonStates.delete(s.group);
-  for (const c of tablets) c.send({ t: "state", group: s.group, on });
+  if (gameStates.has(s.group)) return;
+  for (const c of tablets) c.send({ t: "state", group: s.group, on, src: "press" });
 }
 
-// Presses a button's keys for `ms`, then releases them, unless the game isn't in front.
-// `kind` (tap, timed, voice) only labels the press in the sandbox log.
-async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mode === "timed" ? "timed" : "tap") {
-  if (btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+// What each group shows, for a deck that just connected or reset its lamps: the game's
+// word where it has one, else the press record. `states` reads as it did before the game
+// link (unknown is off); stateSrc names the groups the game answers for.
+function shownStates() {
+  const states = Object.fromEntries(buttonStates);
+  const stateSrc = {};
+  for (const [group, on] of gameStates) {
+    stateSrc[group] = on === null ? "unknown" : "game";
+    if (on) states[group] = true; else delete states[group];
+  }
+  return { states, stateSrc };
+}
+
+// Which way a press goes: keys, or a game action through the game link. Decided once,
+// when the press arrives and before anything is awaited, and the answer rides with the
+// press (`via`), so a setting or the link changing meanwhile can't split one press across
+// two paths. With "gameActions": "keys" (the default) every press is keys, as before the
+// game link. Otherwise a button goes by action when it has an scAction that the game lists
+// right now and data/sc-api-actions.json allows (link.action()), and it is a plain tap, or
+// a hold the game can hold itself (Radar Ping). A timed button always presses keys. A
+// tablet sends a button's id, never an action's name: the action is the layout's, on this
+// PC. `fallback` says the keys may follow when the game says it did nothing ("auto").
+const KEYS = Object.freeze({ path: "keys" });
+function route(btn, how) {
+  const mode = config.gameActions;
+  if ((mode !== "auto" && mode !== "api") || !btn.scAction) return KEYS;
+  // A dry run presses nothing, by either path: actions go only to a made-up game.
+  if (DRY_RUN && !FAKE_GAME) return KEYS;
+  const action = link.action(btn.scAction);
+  if (!action) return KEYS;
+  if (how === "tap" && (btn.mode !== "tap" || btn.ms || btn.voiceMs)) return KEYS;
+  if (how === "hold" && !(btn.mode === "hold" && action.holdable)) return KEYS;
+  return { path: "api", action: btn.scAction, fallback: mode === "auto" };
+}
+// The longest hold the game is asked for; it ends the hold itself after this long.
+const ACTION_HOLD_MAX_MS = 5000;
+
+// Presses a button once, unless the game isn't in front: its keys for `ms`, then releases
+// them, or its game action (`via`, from route()). `kind` (tap, timed, voice, hold) only
+// labels the press in the sandbox log.
+//
+// An action is sent once and never again. Keys follow it only when the game says it did
+// nothing and `via.fallback` allows; when the game says no for now, or nobody can say
+// whether it took the action (no answer in time, an answer SpoolUp can't read), no key is
+// pressed, since the press may have landed. The tablet is told instead (refused()).
+async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mode === "timed" ? "timed" : "tap", via = route(btn, "tap")) {
+  if (via.path === "keys" && btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+  // The key sender is what answers the focus check. While it is away (it restarts after a
+  // crash) no key can be sent anyway, but an action could: it isn't, unchecked.
+  if (via.path === "api" && !DRY_RUN && config.onlyWhenGameFocused && !sender) { skipped(btn, client, "the focus check can't run right now"); return; }
   if (!(await gameFocused())) { skipped(btn, client); return; }
+  let after; // the game's answer, when the keys follow an action it didn't take
+  if (via.path === "api") {
+    const verdict = await link.trigger(via.action, via.holdMs === undefined ? {} : { holdMs: via.holdMs });
+    const sent = { action: via.action, ...(via.holdMs === undefined ? {} : { holdMs: via.holdMs }) };
+    if (verdict.result === "ok") {
+      console.log(`${btn.label} (${via.action}) action`);
+      ui({ t: "press", label: btn.label });
+      report(btn, kind, { ms, via: "api", ...sent });
+      applyState(btn);
+      return;
+    }
+    if (!(verdict.result === "nothing" && via.fallback)) { refused(btn, client, kind, verdict, { ms, ...sent }); return; }
+    // The game said it did nothing: press the keys instead. Time has passed, so the checks
+    // a key press gets are made again first.
+    if (client?.gone) return;
+    if (btn.unbound) { notBound(btn, client, kind, { ms }); return; }
+    if (!(await gameFocused())) { skipped(btn, client); return; }
+    if (heldModifierAgainst(btn)) { skipped(btn, client, "a held button is holding a modifier key"); return; }
+    after = String(verdict.status || "").replace(/[^\w -]/g, "").slice(0, 40);
+    console.log(`${btn.label}: the game didn't take ${via.action} (${after}), pressing the keys instead`);
+  }
   console.log(`${btn.label} (${btn.keys}) tap`);
   ui({ t: "press", label: btn.label });
-  report(btn, kind, { ms });
+  report(btn, kind, after === undefined ? { ms } : { ms, via: "keys", action: via.action, status: after });
   applyState(btn);
+  if (via.holdMs !== undefined) via.pressed = true; // an action hold's lift, now on its keys: see lateTapHolds()
   await pressCombo(btn.scancodes);
   // Ends early if Star Citizen loses focus meanwhile (a long press is up to a few seconds).
   await new Promise((resolve) => {
@@ -927,25 +1353,40 @@ async function tapButton(btn, client, ms = btn.ms || config.tapMs, kind = btn.mo
 // keys still overlap, so a long Auto Land doesn't hold up the lights. A few may wait; more
 // are dropped rather than pressed long after they were asked for, and so is a tap whose
 // tablet disconnected while it waited.
+//
+// A tap that goes to the game as an action (`via`, decided here, as the tap arrives) waits
+// in the same line by its button's keys: it may still end as those keys, so it must not
+// overtake a key tap it could mix with, nor be overtaken by one.
 const MODIFIER_KEYS = new Set(["lalt", "ralt", "lctrl", "rctrl", "lshift", "rshift"].map((k) => SCANCODES[k].join(":")));
 const keyIds = (btn) => new Set(btn.scancodes.map((sc) => sc.join(":")));
 const TAPS_WAITING = 6;
-const tapsAhead = []; // { keys, mod, done } for taps waiting or pressing, oldest first
-function queueTap(btn, client, ...rest) {
+const tapsAhead = []; // { keys, mod, done, late } for taps waiting or pressing, oldest first
+function queueTap(btn, client, ms, kind, via = route(btn, "tap")) {
   const keys = keyIds(btn);
-  const me = { keys, mod: [...keys].some((k) => MODIFIER_KEYS.has(k)) };
+  // late: the lift of an action hold (its `via`). Its keys, if it comes to them, go down
+  // after the finger is up; lateTapHolds() below is why that is noted.
+  const me = { keys, mod: [...keys].some((k) => MODIFIER_KEYS.has(k)), late: via.holdMs === undefined ? null : via };
   const ahead = tapsAhead.filter((t) => t.mod || me.mod || [...t.keys].some((k) => keys.has(k)));
   if (ahead.length >= TAPS_WAITING) return Promise.resolve();
   me.done = Promise.all(ahead.map((t) => t.done))
     .then(() => {
       if (client?.gone) return undefined;
       if (heldModifierAgainst(btn)) { skipped(btn, client, "a held button is holding a modifier key"); return undefined; }
-      return tapButton(btn, client, ...rest);
+      return tapButton(btn, client, ms, kind, via);
     })
     .catch((err) => console.error(`${btn.label}: ${err.message}`))
     .finally(() => tapsAhead.splice(tapsAhead.indexOf(me), 1));
   tapsAhead.push(me);
   return me.done;
+}
+
+// An action hold is sent when the finger lifts, and when the game says it did nothing its
+// keys go down then, for as long as the finger was held (up to 5 s). A key hold of one of
+// those keys in that time would only raise the key's count: the game would see one press
+// for two. True while such a tap is waiting, asking the game, or has that key down.
+function lateTapHolds(btn) {
+  const keys = keyIds(btn);
+  return tapsAhead.some((t) => t.late && [...t.keys].some((k) => keys.has(k) && (!t.late.pressed || keyHolds.has(k))));
 }
 
 // Modifier keys held down by hold buttons (Proximity PTT holds LAlt, Engage Quantum RAlt),
@@ -1084,7 +1525,7 @@ function sendPushToTalk() {
 
 async function onVoice(id, confidence, text) {
   // After push-to-talk on the PC there's no tablet holding the mic, so all of them hear back.
-  const client = voiceFromKey ? { send: (obj) => { for (const c of tablets) c.send(obj); } } : voiceOwner;
+  const client = voiceFromKey ? { send: (obj) => { for (const c of tablets) c.send(obj); }, each: (fn) => { for (const c of tablets) fn(c); } } : voiceOwner;
   const btn = id ? loadLayout().buttons.get(id) : null;
   if (!btn || confidence < config.voiceConfidence) {
     console.log(btn ? `Voice: "${text}" ignored (confidence ${confidence.toFixed(2)})` : "Voice: didn't catch that");
@@ -1287,7 +1728,7 @@ function wsReader(socket, onText, onClose) {
 
 // ---------- HTTP ----------
 
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 
 // ---------- layout editor (public/editor.html) ----------
 
@@ -1435,6 +1876,8 @@ const server = http.createServer((req, res) => {
     if (refusePairing(req, res, url)) return;
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
     res.write(`data: ${JSON.stringify({ t: "hello", time: Date.now(), focusCheck: config.onlyWhenGameFocused, focusProbe: Boolean(focusProbe), voice: Boolean(voice) })}\n\n`);
+    // What the game link reports now, as a deck that just connected is sent it.
+    res.write(`data: ${JSON.stringify({ t: "tele", full: true, v: teleNow(), time: Date.now() })}\n\n`);
     eventStreams.add(res);
     req.on("close", () => eventStreams.delete(res));
     return;
@@ -1527,8 +1970,9 @@ server.on("upgrade", (req, socket) => {
     close: () => socket.destroy(),
   };
   tablets.add(client);
-  client.send({ t: "hello", voice: Boolean(config.voice), voiceStatus: tabletVoice, states: Object.fromEntries(buttonStates), soundStatus: soundState, tapMs: config.tapMs, game: gameInUse() });
+  client.send({ t: "hello", voice: Boolean(config.voice), voiceStatus: tabletVoice, ...shownStates(), soundStatus: soundState, tapMs: config.tapMs, game: gameInUse() });
   sendBattle(client);
+  sendTele(client);
 
   const held = new Map(); // button id -> { sc } currently pressed by this tablet
   // Its button sounds playing on the PC: its id -> { id: the player's id, ends }, and when
@@ -1585,6 +2029,8 @@ server.on("upgrade", (req, socket) => {
   const releaseAll = async () => {
     for (const [id, hold] of held) {
       held.delete(id);
+      // An action hold put no key down and its finger never lifted: nothing is sent.
+      if (hold.via.path === "api") { clearTimeout(hold.limit); continue; }
       report(buttons.get(id) || { id, label: id }, "up", { released: true });
       await releaseHold(hold);
     }
@@ -1598,6 +2044,7 @@ server.on("upgrade", (req, socket) => {
     lastSeen = Date.now();
     let msg;
     try { msg = JSON.parse(text); } catch { return; }
+    if (!msg || typeof msg !== "object") return; // "null" is JSON too
     // Answered, so the tablet can show the round trip and notice a link that died without
     // closing (this PC asleep, Wi-Fi gone), which it would otherwise still show as connected.
     if (msg.t === "hb") { client.send({ t: "hb", n: Number(msg.n) || 0 }); return; }
@@ -1643,16 +2090,20 @@ server.on("upgrade", (req, socket) => {
       return;
     }
     if (msg.t === "reset-states") {
+      // The press record only: what the game answers for stays as the game says.
       buttonStates.clear();
-      for (const c of tablets) c.send({ t: "states", states: {} });
+      for (const [group, on] of gameStates) if (on) buttonStates.set(group, true);
+      for (const c of tablets) c.send({ t: "states", ...shownStates() });
       return;
     }
     const btn = buttons.get(msg.id);
     if (!btn) return;
     if (msg.t === "down" && !held.has(btn.id)) {
-      if (btn.unbound) { notBound(btn, client, "down"); return; }
+      // Keys or a game action: decided now, and the release follows the path the press took.
+      const via = route(btn, "hold");
+      if (via.path === "keys" && btn.unbound) { notBound(btn, client, "down"); return; }
       // Claim the hold before the focus check so a quick "up" during it cancels the press.
-      const hold = { sc: btn.scancodes };
+      const hold = { sc: btn.scancodes, via, t0: Date.now() };
       held.set(btn.id, hold);
       if (!(await gameFocused())) {
         if (held.get(btn.id) === hold) held.delete(btn.id);
@@ -1660,9 +2111,32 @@ server.on("upgrade", (req, socket) => {
         return;
       }
       if (held.get(btn.id) !== hold) return;
+      if (via.path === "api") {
+        // A hold the game does itself (Radar Ping): no key goes down and nothing is sent
+        // yet. The lift sends the one action, with how long the finger was down. So there
+        // is nothing to release, and the hold stays out of openHolds, which is for keys
+        // that are down.
+        hold.armed = true;
+        console.log(`${btn.label} (${via.action}) held`);
+        hold.drop = (reason) => {
+          if (held.get(btn.id) !== hold) return;
+          held.delete(btn.id);
+          clearTimeout(hold.limit);
+          console.log(`${btn.label} let go: held for ${HOLD_LIMIT_MS / 1000} s, nothing sent`);
+          // via: no key was down, and the press is dropped. The deck says so in its own words.
+          client.send({ t: "released", id: btn.id, reason, via: "api" });
+        };
+        hold.limit = setTimeout(() => hold.drop("limit"), HOLD_LIMIT_MS);
+        return;
+      }
       if (heldModifierAgainst(btn)) {
         held.delete(btn.id);
         skipped(btn, client, "a held button is holding a modifier key");
+        return;
+      }
+      if (lateTapHolds(btn)) {
+        held.delete(btn.id);
+        skipped(btn, client, "the last press of it isn't over yet");
         return;
       }
       console.log(`${btn.label} (${btn.keys}) down`);
@@ -1689,6 +2163,18 @@ server.on("upgrade", (req, socket) => {
       // Releases always go through, even after the game loses focus, so no key stays stuck.
       const hold = held.get(btn.id);
       held.delete(btn.id);
+      if (hold.via.path === "api") {
+        clearTimeout(hold.limit);
+        // Lifted before the "down"'s focus check finished: nothing is sent, as for keys.
+        if (!hold.armed) return;
+        // One press, through the same line and checks as a tap, held by the game for as
+        // long as the finger was down. If the game says it did nothing, the keys are
+        // pressed for that long instead (tapButton), with a tap's own release.
+        const holdMs = Math.min(ACTION_HOLD_MAX_MS, Math.max(config.tapMs, Date.now() - hold.t0));
+        console.log(`${btn.label} up after ${holdMs} ms`);
+        await queueTap(btn, client, holdMs, "hold", { ...hold.via, holdMs });
+        return;
+      }
       console.log(`${btn.label} up`);
       report(btn, "up");
       await releaseHold(hold);
@@ -1730,6 +2216,131 @@ function sendBattle(client) {
 }
 if (config.gameLog !== false) battle.start();
 
+// ---------- game link: live state from the game ----------
+
+// Star Citizen can tell programs on this PC what your ship is doing. gamelink.js keeps a
+// connection to that service while the game runs, and what it reports lights the deck's
+// lamps (gameStates) and fills its readouts (the "tele" message). It only changes what
+// the decks show: nothing here presses a key or sends the game anything. "liveState":
+// false in config.json turns it off, and every lamp is what SpoolUp pressed, as before.
+
+// The game's user.cfg as { name: value }, names in lower case. The last line for a setting
+// wins, and ; # and -- start a comment, as the game reads it.
+function readUserCfg(dir) {
+  const out = {};
+  let text;
+  try { text = fs.readFileSync(path.join(dir, "user.cfg"), "utf8"); } catch { return out; }
+  for (const line of text.slice(0, 200000).split(/\r?\n/)) {
+    const m = /^[\s\ufeff]*([A-Za-z_][\w.]*)\s*=\s*([^\s;#]*)/.exec(line.split("--")[0]);
+    if (m) out[m[1].toLowerCase()] = m[2];
+  }
+  return out;
+}
+
+// The copy of the game the link talks to: the running one. `exe` is "" when the game
+// isn't running and null when no key sender can say (then a growing Game.log counts). A
+// dry run without one has nothing to ask, and tries anyway.
+let gameExeKnown = false;
+// The folder of the copy in use while the game isn't running, and when it was looked up.
+// The link asks several times a second, and finding the folder reads the disk each time,
+// on the thread that presses the keys, so the answer is kept for a few seconds;
+// gameChanged() asks anew at once.
+let linkFolder = { dir: "", at: 0 };
+function linkGame() {
+  let dir = channelDirFromExe(gameExe);
+  if (!dir) {
+    if (Date.now() - linkFolder.at > 5000 || Date.now() < linkFolder.at) linkFolder = { dir: gameInUse()?.dir || "", at: Date.now() };
+    dir = linkFolder.dir;
+  }
+  const game = { exe: gameExeKnown ? gameExe : null, dir, channel: dir ? path.basename(dir).toUpperCase() : "" };
+  if (DRY_RUN && !gameExeKnown) game.running = true;
+  return game;
+}
+
+const link = gamelink.create({
+  parts: { grpcwire, scschema, sclocal, gamestate },
+  settings: () => ({ liveState: config.liveState !== false, gameActions: config.gameActions }),
+  game: linkGame,
+  logFacts: () => (config.gameLog !== false ? battle.service() : null),
+  // Only the number is used, and only as a port on this PC.
+  userPort: () => { const dir = linkGame().dir; return dir ? Number(readUserCfg(dir)["grpc.client.server.port"]) || 0 : 0; },
+  cacheDir: path.join(DATA_DIR, "gamelink"),
+  table: (() => { try { return JSON.parse(readBundled("data/sc-api-actions.json").toString("utf8")); } catch { return null; } })(),
+  fake: FAKE_GAME,
+  onLamps: gameLamps,
+  onValues: gameValues,
+  onStatus: gameStatus,
+  log: (text) => console.log(text),
+});
+
+// The game answers for a group (true, false, or null for "not known right now"), or stops
+// answering (undefined). What it says also goes into the press record, so a toggle counts
+// from the truth and the lamp carries on from it when the link goes away.
+function gameLamps(changes) {
+  for (const [group, on] of Object.entries(changes)) {
+    // Leaving: the game's last word stands, whatever was pressed since.
+    const word = on === undefined ? gameStates.get(group) : on;
+    if (on === undefined) gameStates.delete(group); else gameStates.set(group, on);
+    if (word === true) buttonStates.set(group, true); else if (word === false) buttonStates.delete(group);
+    const msg = on === undefined ? { t: "state", group, on: Boolean(buttonStates.get(group)), src: "press" }
+      : on === null ? { t: "state", group, on: false, src: "game", unknown: true }
+        : { t: "state", group, on, src: "game" };
+    for (const c of tablets) c.send(msg);
+  }
+}
+
+// The readouts, to paired tablets only. A value passes when its key is in gamestate's
+// VALUES table and it is plain: short text, a number, a yes or no, or up to six numbers.
+// So nothing else the game sends (the wallet, a name, an id) can be put in by mistake.
+const TELE_TEXT = /^[A-Za-z0-9 _-]{1,40}$/;
+const teleNumber = (v) => typeof v === "number" && Number.isFinite(v);
+const teleOk = (key, v) => Object.prototype.hasOwnProperty.call(gamestate.VALUES, key)
+  && (typeof v === "boolean" || teleNumber(v) || (typeof v === "string" && TELE_TEXT.test(v))
+    || (Array.isArray(v) && v.length <= 6 && v.every(teleNumber)));
+// What the decks are told about the link: its state, or "off" while live state is off.
+const teleLink = () => (config.liveState !== false ? link.status().state : "off");
+function teleNow() {
+  const v = {};
+  for (const [key, value] of Object.entries(link.values())) if (teleOk(key, value)) v[key] = value;
+  v.link = teleLink();
+  return v;
+}
+function teleSend(msg) {
+  for (const c of tablets) if (c.device !== "streamdeck") c.send(msg);
+  emit(msg); // the showcase lists them in a dry run
+}
+function sendTele(client) {
+  if (client.device !== "streamdeck") client.send({ t: "tele", full: true, v: teleNow() });
+}
+function gameValues({ set = {}, gone = [] }) {
+  const msg = { t: "tele", v: {} };
+  for (const [key, value] of Object.entries(set)) if (teleOk(key, value)) msg.v[key] = value;
+  const x = gone.filter((key) => teleOk(key, 0));
+  if (x.length) msg.x = x;
+  if (Object.keys(msg.v).length || x.length) teleSend(msg);
+}
+
+// The link's state changed: the app window hears all of it, the decks one word.
+let lastTeleLink = "";
+function gameStatus(status) {
+  const mode = ["auto", "api"].includes(config.gameActions) ? config.gameActions : "keys";
+  // Actions are asked for but the game's own file doesn't switch them on.
+  const dir = mode === "keys" ? "" : linkGame().dir;
+  const cfg = dir && !/^(1|true)$/i.test(readUserCfg(dir)["server.game.telemetry.trigger.actions.enabled"] || "") ? "differs" : "ok";
+  ui({ t: "gamelink", state: status.state, channel: status.channel, build: status.build, generation: status.generation, port: status.port,
+    hz: status.hz, mode, actions: status.actions, listed: status.listed, usable: status.usable, external: status.external, cfg,
+    // With buttons on game actions the link stays up while live state is switched off;
+    // the window then says so instead of LIVE.
+    liveState: config.liveState !== false });
+  const now = teleLink();
+  if (now === lastTeleLink) return;
+  const up = (s) => s === "waiting" || s === "live";
+  // Everything again when the link comes up or live state is switched; else the one word.
+  const full = (up(now) && !up(lastTeleLink)) || now === "off" || lastTeleLink === "off";
+  lastTeleLink = now;
+  teleSend(full ? { t: "tele", full: true, v: teleNow() } : { t: "tele", v: { link: now } });
+}
+
 // ---------- start ----------
 
 try { loadLayout(); loadLayout("phone"); } catch (err) { fatal(`Layout error: ${err.message}`); }
@@ -1738,6 +2349,7 @@ startSender();
 lastActionmaps = findActionmaps();
 lastGame = JSON.stringify(gameInUse());
 if (sender || focusProbe) { exeWatch = setInterval(refreshGameExe, 10000); exeWatch.unref(); void refreshGameExe(); }
+link.start();
 startVoice();
 buildSoundPlayer();
 server.on("error", (err) => {
@@ -1910,6 +2522,7 @@ function applySetting(name, text) {
   // The listener restarts with the new phrases.
   if (name === "shortEmotes" && voice) voice.kill();
   if (name === "discovery") setDiscovery(value);
+  if (name === "liveState" || name === "gameActions") { link.again(); gameStatus(link.status()); }
   sendReady();
 }
 

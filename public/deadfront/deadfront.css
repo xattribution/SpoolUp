@@ -1,0 +1,120 @@
+/* Deadfront: one panel on the stage. Its metal is a baked picture; this file places the
+   parts that move and the light that comes out of the panel. Loaded with the interface
+   (deadfront/index.js), so nothing here reaches Classic. The lamp colors (--l-*) and the
+   instrument inks (--f-*) are set per maker by panel.js from makers.js. */
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 700; src: url(fonts/big-shoulders-stencil-display-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Big Shoulders Stencil"; font-weight: 800; src: url(fonts/big-shoulders-stencil-display-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: "Big Shoulders"; font-weight: 600; src: url(fonts/big-shoulders-display-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Big Shoulders"; font-weight: 800; src: url(fonts/big-shoulders-display-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cinzel"; font-weight: 600; src: url(fonts/cinzel-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; src: url(fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 700; src: url(fonts/cormorant-garamond-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 500; src: url(fonts/jost-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Jost"; font-weight: 600; src: url(fonts/jost-latin-600-normal.woff2) format("woff2"); }
+
+/* around the panel, where the screen is another shape: the dark of an unlit cockpit */
+html[data-ui="deadfront"] #stage { background: #050506; }
+html[data-ui="deadfront"] #stage::before, html[data-ui="deadfront"] #stage::after { content: none; }
+html[data-ui="deadfront"] #canvas { background: #000; box-shadow: none; }
+html[data-ui="deadfront"] #canvas::after { content: none; }
+
+.df-deck { position: absolute; left: 0; top: 0; overflow: hidden; background: #000; touch-action: none; --key: 1; --bl: 1;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.df-deck * { box-sizing: border-box; }
+.df-deck .sec { position: absolute; overflow: hidden; }
+.df-deck .world { position: absolute; left: 0; top: 0; }
+.df-deck .metal { position: absolute; left: 0; top: 0; display: block; }
+.df-deck .ov { position: absolute; left: 0; top: 0; }
+.df-deck .ov > *, .df-deck .abs { position: absolute; }
+
+/* What a button is bound to: a clear element over its control. The deck's press effects and
+   badges that land in it belong to Classic; only the count the game reports is kept. */
+.df-deck .df-hit { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; cursor: pointer; touch-action: none; z-index: 3; }
+.df-deck .df-hit > * { display: none; }
+.df-deck .df-hit > .tele-count { display: block; position: absolute; right: 9px; top: 6px; font: var(--f-num-w) 15px/1 var(--f-num); color: var(--l-white); pointer-events: none; }
+
+/* small lit pieces */
+.df-deck .df-index { background: var(--l-white); box-shadow: 0 0 6px var(--l-white); border-radius: 1px; opacity: 0; pointer-events: none; }
+.df-deck .df-swlamp { background: var(--l-green); border-radius: 2px; box-shadow: 0 0 8px var(--l-green); opacity: 0; pointer-events: none; }
+.df-deck .df-swlamp.hollow { background: none; box-shadow: none; border: 2px solid var(--l-green); }
+.df-deck .df-gear-moving { background: repeating-linear-gradient(135deg, var(--l-amber) 0 5px, #120a00 5px 10px); background-size: 200% 200%; }
+.df-deck .df-gear-counted { border: 2px dashed var(--l-white); }
+
+/* a baked part that moves: it keeps the key light's level and casts its own shadow */
+.df-deck .spr { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; filter: brightness(var(--keyb, 1)) drop-shadow(0 var(--sh, 3px) calc(var(--sh, 3px) * .8) rgba(0, 0, 0, .72)); pointer-events: none; }
+.df-deck .spr.flat { filter: brightness(var(--keyb, 1)); }
+
+/* legends: an engraving that is barely there, and the light behind it */
+.df-deck .lg { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre; line-height: .92; text-transform: uppercase; pointer-events: none; font-family: var(--f-legend); font-weight: var(--f-legend-w); letter-spacing: var(--f-track); }
+.df-deck .lg .o { color: var(--eng-off); }
+.df-deck .lg .n { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: var(--c, var(--l-white)); opacity: 0; text-shadow: 0 0 .35em color-mix(in srgb, var(--c, var(--l-white)) 55%, transparent), 0 0 1.1em color-mix(in srgb, var(--c, var(--l-white)) 35%, transparent); }
+.df-deck .num { font-family: var(--f-num); font-weight: var(--f-num-w); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.df-deck .sm { font-family: var(--f-small); font-weight: 600; letter-spacing: .08em; }
+
+/* a lamp behind a dead-front window */
+.df-deck .glow { position: absolute; border-radius: inherit; opacity: 0; pointer-events: none; background: radial-gradient(ellipse 90% 120% at 50% 50%, color-mix(in srgb, var(--c) 17%, transparent) 0%, color-mix(in srgb, var(--c) 11%, transparent) 60%, color-mix(in srgb, var(--c) 6%, transparent) 100%); box-shadow: inset 0 0 9px color-mix(in srgb, var(--c) 26%, transparent); }
+.df-deck .ann.assumed .glow { background: none; box-shadow: none; border: 2px dashed var(--c); }
+.df-deck .lens svg.nolink .val, .df-deck .lens svg.nolink .hand { visibility: hidden; }
+
+/* keys */
+.df-deck .df-key { position: absolute; cursor: pointer; touch-action: none; }
+.df-deck .df-key .cap { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition: none; }
+.df-deck .df-key.down .cap { transform: translateY(2px); }
+.df-deck .df-key.down .cap .spr { --sh: 1px; }
+.df-deck .df-key .stbar { position: absolute; border: 2px solid var(--c, var(--l-white)); border-radius: 2px; opacity: 0; box-shadow: 0 0 6px color-mix(in srgb, var(--c, var(--l-white)) 50%, transparent); }
+.df-deck .df-key .stbar.dash { border-style: dashed; box-shadow: none; }
+.df-deck .df-key .stfill { position: absolute; border-radius: 2px; opacity: 0; background: var(--c, var(--l-white)); box-shadow: 0 0 9px color-mix(in srgb, var(--c) 60%, transparent); }
+
+/* lenses */
+.df-deck .lens { position: absolute; overflow: hidden; }
+.df-deck .lens svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.df-deck .lens .glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit; pointer-events: none; }
+.df-deck .lens.rect .glass { background: linear-gradient(176deg, rgba(255, 255, 255, .075) 0%, rgba(255, 255, 255, .02) 16%, rgba(255, 255, 255, 0) 30%); box-shadow: inset 0 9px 14px rgba(0, 0, 0, .78), inset 0 -2px 6px rgba(0, 0, 0, .5), inset 5px 0 9px rgba(0, 0, 0, .5), inset -5px 0 9px rgba(0, 0, 0, .5); }
+.df-deck .lens.round .glass { background: radial-gradient(120% 80% at 50% -28%, rgba(255, 255, 255, calc(.05 + .16 * var(--key))) 0%, rgba(255, 255, 255, calc(.02 + .06 * var(--key))) 46%, rgba(255, 255, 255, 0) 60%); box-shadow: inset 0 10px 16px rgba(0, 0, 0, calc(.3 + .25 * var(--key))), inset 0 -3px 8px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(0, 0, 0, .35); }
+.df-deck .lens text { font-family: var(--f-num); font-weight: var(--f-num-w); }
+.df-deck .lens .t-leg { font-family: var(--f-legend); font-weight: var(--f-legend-w); letter-spacing: var(--f-track); }
+.df-deck .lens .t-sm { font-family: var(--f-small); font-weight: 600; letter-spacing: .08em; }
+.df-deck .lens .hand { filter: drop-shadow(1.2px 2.6px 1.6px rgba(0, 0, 0, var(--hand-sh, .7))); }
+
+/* Origin's letter is light in weight, so its lit windows carry more of the lamp */
+.df-deck[data-maker="origin"] .ann .lg .n { text-shadow: 0 0 1px currentColor, 0 0 .35em color-mix(in srgb, var(--c) 70%, transparent), 0 0 1.1em color-mix(in srgb, var(--c) 45%, transparent); }
+.df-deck[data-maker="origin"] .ann .glow { background: radial-gradient(ellipse 90% 120% at 50% 50%, color-mix(in srgb, var(--c) 34%, transparent) 0%, color-mix(in srgb, var(--c) 22%, transparent) 60%, color-mix(in srgb, var(--c) 12%, transparent) 100%); box-shadow: inset 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+.df-deck[data-maker="origin"] .ann.assumed .glow { background: none; box-shadow: none; }
+
+/* RSI: LEDs behind flat glass. A lit letter is crisp, with a little bloom and no halo, and
+   the index on a knob is the accent color. */
+.df-deck[data-maker="rsi"] .lg .n { text-shadow: 0 0 .45em color-mix(in srgb, var(--c, var(--l-white)) 38%, transparent); }
+.df-deck[data-maker="rsi"] .df-index { background: var(--l-blue); box-shadow: 0 0 5px color-mix(in srgb, var(--l-blue) 65%, transparent); }
+.df-deck[data-maker="rsi"] .ann .glow { background: color-mix(in srgb, var(--c) 15%, transparent); box-shadow: inset 0 0 7px color-mix(in srgb, var(--c) 30%, transparent); }
+.df-deck[data-maker="rsi"] .ann.assumed .glow { background: none; box-shadow: none; }
+/* its panel bus: the bar under the button that is in, and the two keys that step the bus */
+.df-deck .df-busbar { background: var(--l-blue); border-radius: 1px; box-shadow: 0 0 6px color-mix(in srgb, var(--l-blue) 70%, transparent); opacity: 0; pointer-events: none; }
+.df-deck .df-arrow { clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+.df-deck .df-arrow.r { transform: scaleX(-1); }
+.df-deck .df-arrow.o { background: var(--eng-off); }
+.df-deck .df-arrow.n { background: var(--l-white); opacity: 0; }
+/* its guard: clear, so the handle is seen under it; one sheen says there is something there */
+.df-deck .df-pane { border-radius: 3px; pointer-events: none; filter: brightness(var(--keyb, 1));
+  background: linear-gradient(104deg, rgba(255, 255, 255, .05) 0%, rgba(255, 255, 255, .05) 28%, rgba(255, 255, 255, .2) 40%, rgba(255, 255, 255, .06) 50%, rgba(255, 255, 255, .04) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 0 10px rgba(255, 90, 90, .12); }
+
+/* high contrast: an unlit legend is still plain to read, a lit one is solid with no glow,
+   and a lit window is a filled block with dark letters, so lit and unlit differ in shape as well as color */
+.df-deck.hc { --eng-off: rgba(255, 244, 222, .5) !important; }
+.df-deck.hc .lg .n { text-shadow: none; }
+.df-deck.hc .df-key.dis .lg { opacity: .3; }
+.df-deck.hc .ann:not(.assumed) .glow { background: var(--c); box-shadow: none; }
+.df-deck.hc .ann:not(.assumed) .lg .n { color: #000; }
+.df-deck.hc .df-key .stbar, .df-deck.hc .df-key .stfill { box-shadow: none; border-width: 3px; }
+.df-deck.hc .lens .hand { filter: none; }
+
+.df-deck .glow.df-gear-on { --c: var(--l-green); background: radial-gradient(circle at 50% 50%, var(--l-green) 0%, color-mix(in srgb, var(--l-green) 55%, #000) 75%); }
+.df-deck.hc .df-index, .df-deck.hc .df-swlamp, .df-deck.hc .df-busbar { box-shadow: none; }
+.df-deck.hc .df-arrow.o { background: var(--eng-off); }
+/* Origin's crown: a blued hand on the cap, and the bus written on the cap in ink */
+.df-deck .df-crown-tip { background: var(--f-hand); clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: brightness(var(--keyb, 1)); }
+.df-deck .df-cap .o { color: var(--f-dim); }
+.df-deck .df-cap .n { color: var(--f-ink); text-shadow: none; }

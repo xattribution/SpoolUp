@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="clusters.css">
 <link rel="stylesheet" href="emotes.css">
 <link rel="stylesheet" href="battle.css">
+<link rel="stylesheet" href="tele.css">
 <link rel="stylesheet" href="intro.css">
 </head>
 <body class="offline">
@@ -76,6 +77,10 @@
       <section class="sheet-section">
         <h3><b>//</b> Layout</h3>
         <select id="layoutPick" aria-label="Layout"></select>
+        <div id="uiRow" hidden>
+          <h3 class="sheet-sub"><b>//</b> Interface</h3>
+          <select id="uiPick" aria-label="Interface"></select>
+        </div>
         <p class="sheet-note">Each tablet and phone keeps its own choice.</p>
         <h3 class="sheet-sub"><b>//</b> Language</h3>
         <select id="langPick" aria-label="Language"></select>
@@ -128,11 +133,17 @@
           <span class="sw-text"><b>Battle alerts</b><span>Shows hits on your ship, its damage, your death and your kills, read from Star Citizen's Game.log on the PC.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
         <p id="gameNote" class="sheet-note" hidden></p>
         <button id="lightsBtn" class="sheet-switch" type="button" role="switch" aria-checked="true">
-          <span class="sw-text"><b>Button lights</b><span>Light buttons and show ON/OFF while something is on. They follow your taps, not the game.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
+          <span class="sw-text"><b>Button lights</b><span>Light buttons and show ON/OFF while something is on. They follow your taps, and the game where it reports them.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
         <button id="resetStatesBtn" class="sheet-action" type="button">
-          <span class="sw-text"><b>Reset button lights</b><span>Turns all lit buttons off, e.g. after a respawn or when they don't match the game.</span></span></button>
+          <span class="sw-text"><b>Reset button lights</b><span>Turns off the lit buttons that follow your taps, e.g. after a respawn. Buttons the game reports stay as the game says.</span></span></button>
         <button id="editPlatesBtn" class="sheet-action" type="button">
           <span class="sw-text"><b>Edit layout</b><span>Drag the seam between the two halves to make one wider. Saved on this device.</span></span></button>
+        <div class="sheet-gestures">
+          <label><b>//</b> <span>Game connection</span></label>
+          <p id="teleNote" class="sheet-note" aria-live="polite"></p>
+        </div>
+        <button id="teleBtn" class="sheet-switch" type="button" role="switch" aria-checked="true">
+          <span class="sw-text"><b>Readouts</b><span>Shows speed, fuel, altitude, G, hull and shields in a strip at the top while Star Citizen reports them. A phone held upright has no room for it.</span></span><span class="sw-knob" aria-hidden="true"></span></button>
       </section>
       <section class="sheet-section">
         <h3><b>//</b> Sounds</h3>
@@ -175,7 +186,11 @@
 <script src="clusters.js"></script>
 <script src="emotes.js"></script>
 <script src="battle.js"></script>
+<script src="tele.js"></script>
+<script src="fit.js"></script>
 <script src="canvas.js"></script>
+<script src="deadfront/index.js"></script>
+<script src="strata/index.js"></script>
 <script src="app.js"></script>
 <script src="intro.js"></script>
 <script src="awake.js"></script>

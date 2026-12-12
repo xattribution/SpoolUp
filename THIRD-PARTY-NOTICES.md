@@ -8,9 +8,11 @@ software it ships or uses, and where their licenses are.
 | software | where | license |
 |---|---|---|
 | [Node.js](https://nodejs.org) | inside `TabletDeckServer.exe`, which packs the Node.js runtime with the server | [Node.js license](https://github.com/nodejs/node/blob/main/LICENSE): MIT, plus the licenses of the libraries Node.js bundles (OpenSSL, V8, ICU, libuv, zlib and others) |
+| [Barlow Condensed](https://github.com/jpt/barlow), [Big Shoulders Display and Big Shoulders Stencil Display](https://github.com/xotypeco/big_shoulders), [Cinzel](https://github.com/NDISCOVER/Cinzel), [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant), [Jost](https://github.com/indestructible-type/Jost) (fonts) | `public/deadfront/fonts/`, the lettering of the Deadfront interface; packed into `TabletDeckServer.exe` with the rest of the deck | [SIL Open Font License 1.1](public/deadfront/fonts/OFL.txt) |
+| [Dosis](https://github.com/googlefonts/dosis-vf), [Jost](https://github.com/indestructible-type/Jost), [Poiret One](https://github.com/alexeiva/poiretone), [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) (fonts) | `public/strata/fonts/`, the lettering of the Strata interface: Dosis on Drake's glass (with Big Shoulders Stencil Display from the row above), the other three on Origin's; packed into `TabletDeckServer.exe` with the rest of the deck | [SIL Open Font License 1.1](public/strata/fonts/OFL.txt) |
 
 The installer puts the full license text of the exact Node.js version it
-contains in `THIRD-PARTY-NOTICES.txt`, next to `LICENSE.txt` in SpoolUp's
+contains, and the fonts' license, in `THIRD-PARTY-NOTICES.txt`, next to `LICENSE.txt` in SpoolUp's
 install folder. The build writes that file from the Node.js it packs (see
 [Building the installer](docs/DEVELOPMENT.md#building-the-installer)).
 
@@ -35,6 +37,21 @@ iPad app (`ios/`) uses only Apple's frameworks.
 labels and default keys, as the game's own `defaultProfile.xml` and
 `global.ini` give them; they belong to Cloud Imperium Games. SpoolUp uses them
 only to check and place its own keybinds, and never shows them to players.
+
+`data/sc-api-actions.json` lists the names of the 112 actions Star Citizen's
+local service listed on two 5.0 PTU builds, each with its action map. The names
+are the game's too. Which actions were listed comes from the lists three
+community projects recorded in their own game sessions and published
+([Sokren/sc-telemetry-deck](https://github.com/Sokren/sc-telemetry-deck),
+[city028/sc-telemetry](https://github.com/city028/sc-telemetry) and
+[greenygh0st/sc-telemetry](https://github.com/greenygh0st/sc-telemetry)); which
+of them SpoolUp sends (`route`, `why`, `hold`) is SpoolUp's own.
+
+The game connection itself (`gamelink.js`, `sclocal.js`, `scschema.js`,
+`grpcwire.js`, `gamestate.js`) was written for SpoolUp and contains no code
+from those or other projects. SpoolUp ships no copy of the game's data
+definitions: it reads them from your own `StarCitizen.exe`
+([docs/GAMELINK.md](docs/GAMELINK.md)).
 
 ## Used, but not shipped
 

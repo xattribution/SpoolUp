@@ -1,0 +1,58 @@
+/* What the game itself reports (tele.js): the readout strip at the top, the count on the
+   Decoy and Noise buttons, and the mark on a lamp the game doesn't answer for right now.
+   Plain on purpose, from the theme's tokens, until the deck's redesign draws them. */
+
+/* ---------- the readout strip ---------- */
+/* tele.js puts it in the top bar's free space, after the connection status, and leaves
+   out what doesn't fit. Under the night veil and Deck settings. It takes no touches. */
+#teleStrip {
+  position: fixed; left: 0; top: 0; z-index: 8;
+  display: flex; align-items: baseline; gap: 14px; overflow: hidden;
+  padding: 5px 12px; pointer-events: none; white-space: nowrap;
+  opacity: 0; transition: opacity .2s ease;
+  background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--hud-line) 70%, transparent);
+  border-radius: min(var(--btn-radius, 6px), 8px);
+  font: var(--label-weight) 12px/1.2 var(--font-body); letter-spacing: var(--label-track);
+  font-variant-numeric: tabular-nums;
+}
+#teleStrip.show { opacity: 1; }
+#teleStrip span { display: inline-flex; align-items: baseline; gap: 5px; flex: none; }
+#teleStrip span[hidden] { display: none; }
+#teleStrip i { font-style: normal; font-size: 10px; color: var(--dim); text-transform: uppercase; }
+/* Room for the longest reading, so the strip doesn't change width as numbers move. */
+#teleStrip b { font-weight: 600; min-width: 4ch; }
+#teleStrip [data-key="speed"] b, #teleStrip [data-key="alt"] b { min-width: 8ch; }
+#teleStrip.nofit, body.offline #teleStrip, body.pairing #teleStrip { opacity: 0; }
+html[data-night] #teleStrip.show:not(.nofit) { opacity: .6; }
+html[data-contrast] #teleStrip { background: #000; color: #fff; border-color: #fff; }
+html[data-contrast] #teleStrip i { color: #fff; }
+html[data-large] #teleStrip { font-size: 14px; }
+html[data-large] #teleStrip i { font-size: 11px; }
+
+/* ---------- what is left, on Decoy and Noise ---------- */
+.tele-count {
+  position: absolute; z-index: 3; top: 5px; right: 7px; min-width: 14px; padding: 2px 4px 1px; border-radius: 3px;
+  font: 700 10px/1 var(--font-body); letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums;
+  color: var(--text); background: color-mix(in srgb, var(--panel) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hud-line) 70%, transparent);
+  pointer-events: none;
+}
+html[data-contrast] .tele-count { background: #000; color: #fff; border-color: #fff; }
+/* Key labels (Deck settings) has the key in the same corner: the count goes under it. */
+html[data-keys] .tele-count { top: 16px; }
+
+/* ---------- a lamp the game answers for, but not right now ---------- */
+/* On foot, in a menu or between ships the game doesn't say whether the gear is down. The
+   lamp is unlit, and where it would say OFF a "?" says the deck doesn't know. */
+[data-state-src="unknown"] .fx-state, .hud-lever[data-state-src="unknown"] .lv-state { font-size: 0 !important; }
+[data-state-src="unknown"] .fx-state::after, .hud-lever[data-state-src="unknown"] .lv-state::after {
+  content: "?"; font-size: 10px; color: var(--ink-dim); letter-spacing: 0;
+}
+/* A button with no ON/OFF word (a switch in a bank) gets the mark in its corner. */
+.hud-btn[data-state-src="unknown"]:not(:has(.fx-state))::after, .cl-bank .cl-rocker[data-state-src="unknown"]::after {
+  content: "?"; position: absolute; z-index: 3; top: 4px; right: 7px;
+  font: 700 10px/1 var(--font-body); color: var(--ink-dim); pointer-events: none;
+}
+html[data-no-lights] .hud-btn[data-state-src="unknown"]:not(:has(.fx-state))::after,
+html[data-no-lights] .cl-bank .cl-rocker[data-state-src="unknown"]::after { content: none; }

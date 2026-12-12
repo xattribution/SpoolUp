@@ -8,9 +8,9 @@
 // 2. Makes the app icon from public/icon-512.png.
 // 3. Compiles the app window (native/launcher.cs -> TabletDeck.exe), the key sender, the
 //    voice listener and the sound player, with version info.
-// 4. Packs server.js, qr.js, gamelog.js, discovery.js, public/, layouts/, keybinds/ and data/ into TabletDeckServer.exe, a
+// 4. Packs server.js, qr.js, gamelog.js, discovery.js, the game link's modules, public/, layouts/, keybinds/ and data/ into TabletDeckServer.exe, a
 //    Node single executable application made from the node.exe running this script, and
-//    writes THIRD-PARTY-NOTICES.txt with that Node.js's license.
+//    writes THIRD-PARTY-NOTICES.txt with that Node.js's license and the fonts' license.
 // 5. Signs the .exe files, if SIGN_CMD is set (see below).
 // 6. Runs Inno Setup on installer/TabletDeck.iss (which signs the installer too, with
 //    SIGN_CMD) and writes the installer's SHA-256 checksum next to it.
@@ -72,6 +72,9 @@ async function buildApp() {
 
   step("Checking the keybind profile");
   run(process.execPath, [path.join(ROOT, "tools", "make-profile.js"), "--check"]);
+
+  step("Checking the game link's action table");
+  run(process.execPath, [path.join(ROOT, "tools", "check-api-actions.js")]);
 
   step("Making the icon");
   // The deck's 512 px icon scaled to the sizes Windows uses, stored as PNGs in an .ico.
@@ -160,6 +163,15 @@ async function buildApp() {
   const discoverySource = fs.readFileSync(path.join(ROOT, "discovery.js"), "utf8");
   bundle = bundle.replace(discoveryRequire, () =>
     `const discovery = (() => { const module = { exports: {} };\n${discoverySource}\nreturn module.exports; })();`);
+  // The game link's five modules the same way. None of them requires another (gamelink.js
+  // is handed the rest), so each stands alone once inlined.
+  for (const name of ["grpcwire", "scschema", "sclocal", "gamestate", "gamelink"]) {
+    const line = `const ${name} = require("./${name}");`;
+    if (!bundle.includes(line)) throw new Error(`server.js no longer contains ${line}; update scripts/build.js.`);
+    const source = fs.readFileSync(path.join(ROOT, `${name}.js`), "utf8");
+    bundle = bundle.replace(line, () =>
+      `const ${name} = (() => { const module = { exports: {} };\n${source}\nreturn module.exports; })();`);
+  }
   fs.writeFileSync(path.join(BUILD, "bundle.js"), bundle);
 
   // Files server.js reads with readBundled(), under their repo paths.
@@ -222,6 +234,16 @@ async function buildApp() {
     `== Node.js ${process.version}, in TabletDeckServer.exe (https://nodejs.org)`,
     "",
     fs.readFileSync(nodeLicense, "utf8"),
+    "",
+    "== Fonts of the Deadfront interface, in TabletDeckServer.exe: Barlow Condensed,",
+    "== Big Shoulders Display, Big Shoulders Stencil Display, Cinzel, Cormorant Garamond and Jost",
+    "",
+    fs.readFileSync(path.join(ROOT, "public", "deadfront", "fonts", "OFL.txt"), "utf8"),
+    "",
+    "== Fonts of the Strata interface, in TabletDeckServer.exe: Cormorant Garamond, Dosis,",
+    "== Jost and Poiret One",
+    "",
+    fs.readFileSync(path.join(ROOT, "public", "strata", "fonts", "OFL.txt"), "utf8"),
   ].join("\n").replace(/\r?\n/g, "\r\n"));
 
   step(SIGN_CMD ? "Signing" : "Signing skipped (SIGN_CMD not set)");

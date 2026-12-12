@@ -48,7 +48,9 @@
 Landing, power management, quantum, operator modes, shields, targeting,
 salvage, mining, doors, comms, emotes and more, on a HUD that fits your
 screen: one panel at a time on a phone, two halves on a tablet, and wide
-dashboards. **New in 2.2:** battle alerts from the game's log (hits, who
+dashboards. **New in 2.3:** the [game connection](#game-connection): lit buttons and
+readouts that follow the game's own live state, where Star Citizen offers it.
+**New in 2.2:** battle alerts from the game's log (hits, who
 fired, your ship's state and your kills), 25 more buttons on the game's
 default keys, no more stuck keys, and an Android app that finds your PC by
 itself. In English, Español, Français or Deutsch.
@@ -199,6 +201,27 @@ source code is here.
 </details>
 
 <details>
+<summary><b>Lit buttons don't follow the game</b></summary>
+
+The app window's **GAME CONNECTION** panel says why
+([Game connection](#game-connection) lists the lines).
+
+- **NOT SET UP:** click **Set up Star Citizen...**, tick your copy of the game
+  and click **Turn on**. Then quit the RSI Launcher, from the tray too, and
+  start the game again: the game reads the setting once, when it starts.
+- **NOT IN THIS BUILD:** this build of Star Citizen offers no live state.
+  Nothing on your side changes that.
+- **CONNECTED, WAITING:** the game sends nothing in the menus. It starts once
+  your character is in the world.
+- **FOLLOWING THE GAME, but a lit button still follows your taps:** on today's
+  LIVE build of the game only the
+  landing gear, VTOL and the four power switches come from the game. The
+  others join once the game has shown both of their values.
+- A button with a **?** means the game isn't saying right now, for example on
+  foot.
+</details>
+
+<details>
 <summary><b>Voice commands don't work</b></summary>
 
 Commands are in English and need the English speech recognizer in Windows. If
@@ -230,12 +253,14 @@ going again; your settings are kept.
 
 ### The app window
 
-<img src="docs/app-window.png" alt="The SpoolUp window: HUD panels with the QR code, address and pairing code, telemetry of tablets, where keys go and presses, voice status, settings and a log" width="460" align="right">
+<img src="docs/app-window.png" alt="The SpoolUp window: HUD panels with the QR code, address and pairing code, the tablets connected, where keys go and presses, voice status, settings and a log" width="460" align="right">
 
-The window shows the QR code, address and pairing code, and live telemetry: how
-many tablets are connected, where keys go, and the presses of the last minute,
-with how many were held back because Star Citizen wasn't in front. Below that
-are the voice status and a log. Everything sits on solid panels in a calm
+The window shows the QR code (**CONNECT**), the address and pairing code
+(**TABLET LINK**) and what is going on (**ACTIVITY**): how many tablets are
+connected, where keys go, and the presses of the last minute, with how many
+were held back because Star Citizen wasn't in front. Below that are the voice
+status, a log and the **GAME CONNECTION** panel. (The picture is from before
+2.3: TABLET LINK was LINK, ACTIVITY was TELEMETRY, and GAME CONNECTION is new.) Everything sits on solid panels in a calm
 graphite look, with color only on status dots, the status pill and banners. A
 thin band of stars drifts in the title strip while the window is in front (it
 stands still if Windows' "Show animations" is off).
@@ -246,6 +271,8 @@ stands still if Windows' "Show animations" is off).
   check, tap length, voice on/off and language, what to do about a Public
   network, the [Star Citizen folder](#star-citizen-folder), the window's
   [language](#languages), and **Install keybind profile**.
+- **GAME CONNECTION** says how the [game connection](#game-connection) stands,
+  and **Set up Star Citizen...** turns it on.
 - **Edit layout** opens the [layout editor](#layout-editor).
 - **Start with Windows** starts it in the tray when you log in. **Settings
   folder** opens the folder with `config.json` and your own layouts.
@@ -421,19 +448,21 @@ can place on any panel or dashboard:
   beside the PWR, WEP, THR and SHLD switches, and gives the rest of the panel
   to the quantum spool. The Pilot, Industry and Hauling dashboards start with
   the same group.
-- Like the lit buttons, the clusters show what SpoolUp pressed.
+- Like the lit buttons, the clusters show what SpoolUp pressed, or the game
+  with [live state](#live-state-from-the-game) on.
 
 The 2.0 controls:
 
 - **Landing-gear lever** (Power/Landing): pull the knob down to deploy, push it
   up to retract. Each pull or push taps the gear key once. The three lamps
   blink red while the gear is in transit and turn green when it's down; like
-  the lit buttons, they follow what SpoolUp pressed.
+  the lit buttons, they follow what SpoolUp pressed, or the game with live
+  state on.
 - **Power sliders** (Power/Landing): Weapons, Thrusters and Shields. Drag a
   knob up or down: each step taps that system's up or down key once, at most
   five per drag. Tap the track beside the knob for a single step. Max and Min
   sit above and below. The sliders count the steps SpoolUp sent from the
-  center (it can't read the game), so **Center sliders** puts them back in
+  center (the game doesn't report the slider levels), so **Center sliders** puts them back in
   the middle without pressing anything; Max, Min and **Reset All** move them
   too.
 - **Speed-range fader** (Flight Assist): the same, lying down, for Speed
@@ -463,7 +492,8 @@ writes next to its install, and shows hits on your ship (and who fired), your
 ship disabled or destroyed, your death and your kills: in a thin strip at the
 top of the deck and in the **Last hits** readout on the Combat panel (add it to
 any panel or dashboard in the layout editor). The game doesn't log shield or
-hull levels, so SpoolUp can't show those. SpoolUp finds Game.log in the same
+hull levels, so the alerts can't show those; the
+[game connection](#game-connection)'s readouts show hull and shields on a build that sends them. SpoolUp finds Game.log in the same
 Star Citizen folder as your keybinds (see [Star Citizen folder](#star-citizen-folder)).
 Turn it off with **Battle alerts** in Deck
 settings (on each device) or with `"gameLog": false` in `config.json`.
@@ -478,7 +508,133 @@ voice commands count too, and a press the focus check skips changes nothing.
 
 The lights follow what SpoolUp pressed. If you use the keyboard, the game changes something by itself, or you
 respawn, they can be wrong: **Reset button lights** under **Display** in Deck
-settings turns them all off. They also start off whenever SpoolUp starts.
+settings turns off the ones that follow your taps. They also start off
+whenever SpoolUp starts. With [live state](#live-state-from-the-game) turned
+on, the lights the game reports follow the game instead, and a reset leaves
+them as the game says.
+
+### Game connection
+
+The game connection is how SpoolUp talks to a service Star Citizen itself offers
+to programs on your own PC. It does two things: it reads
+[live state](#live-state-from-the-game) for the deck's lit buttons and
+readouts, and, on a build of the game that allows it and only if you choose
+so, it sends a press as a [game action](#game-actions) instead of keys.
+Without it, or when the game stops offering the service, SpoolUp works as it
+always has: buttons press keys and lit buttons follow your taps.
+
+How it stands on 6 Dec 2026:
+
+| Star Citizen | live state | game actions |
+|---|---|---|
+| LIVE 4.10 | yes, once [turned on](#turning-it-on-in-the-game) | no: the game lists none |
+| 5.0 PTU | not at the moment: its builds since 24 Nov start no service | not at the moment |
+
+The **GAME CONNECTION** panel in the app window, and the **Game connection**
+line in Deck settings on a tablet, say which of these you have:
+
+| the panel says | what it means |
+|---|---|
+| OFF | live state is turned off, and buttons use keys only |
+| STAR CITIZEN ISN'T RUNNING | SpoolUp looks for the service only while the game runs |
+| NOT SET UP | the game runs but isn't offering the service: [turn it on](#turning-it-on-in-the-game), then start the game again |
+| NOT IN THIS BUILD | this build of the game offers no service, whatever is set |
+| CONNECTING | SpoolUp is trying, or another program answers on the game's port |
+| CAN'T READ THIS BUILD, NEEDS A NEWER SPOOLUP, THE GAME SAID NO | the game answers in a way this SpoolUp can't use; lit buttons follow your taps |
+| CONNECTED, WAITING | connected; the game sends nothing until your character is in the world |
+| FOLLOWING THE GAME | lit buttons and readouts follow the game |
+| CONNECTED FOR ACTIONS | live state is switched off and buttons use game actions: connected for those, and lit buttons follow your taps |
+| OPEN TO YOUR NETWORK | the game's own settings offer this service to other computers; the panel says what to remove, a line in `user.cfg` or a Windows variable |
+
+The service is undocumented, and CIG can change or remove it with any patch.
+SpoolUp then goes back to keys and to lights that follow your taps. All of
+this was built from what community projects found and checked against
+recordings of real sessions and a made-up game; it hasn't been run against Star
+Citizen itself yet.
+
+#### Live state from the game
+
+Star Citizen can tell programs on your own PC what your ship is doing. When
+that is on, SpoolUp reads it and shows it on every paired deck:
+
+- **Lit buttons follow the game.** On today's LIVE build (4.10): the landing
+  gear, VTOL and the four power switches. Other lit buttons (lights, light
+  amplification, decoupled, ESP, G-safety, speed limiter, doors, door locks)
+  join once the game has shown both of their values, because a build that
+  doesn't report one looks the same as "off". While the game doesn't say, for
+  example on foot or in a menu, such a button is unlit and shows a **?** where
+  it would say OFF.
+- **Readouts.** The top bar shows speed, fuel, altitude above ground and G, and
+  hull and shields on a build that sends them. Decoy and Noise show how many
+  are left. The strip sits in the top bar's free space and leaves out what
+  doesn't fit; a phone held upright has no room for it. **Readouts** in Deck
+  settings turns the strip off on that device, and **Game connection** there
+  says how the connection stands.
+
+Live state changes what the deck shows; keys are pressed when you tap. SpoolUp
+connects to the game on this PC (`127.0.0.1`), reads the game's own
+description of its data from your `StarCitizen.exe` on disk, and keeps your
+aUEC balance, player name and the ids of your ship and seat on the PC. Stream
+Decks get the lit buttons and no readouts. The switch **Light the deck from
+the game's live state** in Set up Star Citizen... turns it off (`liveState` in
+`config.json`), and the readouts go with it.
+
+#### Turning it on in the game
+
+Click **Set up Star Citizen...** in the app
+window's GAME CONNECTION panel (it is in Settings too), tick the copies of the game
+and click **Turn on**. SpoolUp adds its own marked lines to `user.cfg` in each
+ticked copy's folder and sets the variable below for your Windows account. If
+there is a `user.cfg` already, it first keeps a copy beside it as
+`user.cfg.spoolup-backup`. Then quit the RSI Launcher, from the tray too, and start the game
+again: the game reads this once when it starts. The GAME CONNECTION panel then says
+what the game answers. **Undo** takes SpoolUp's lines out of `user.cfg` again
+and removes the variable if SpoolUp created it; your own lines in the file
+stay as they are. Uninstalling SpoolUp asks whether to do the same, so the game doesn't
+keep offering its state with SpoolUp gone; a silent uninstall leaves both, and
+then you remove them by hand: delete the lines between SpoolUp's two marker
+lines in `user.cfg`, and the variable below. To turn it on by hand, it is:
+
+- LIVE 4.10: add a Windows environment variable for your user,
+  `GRPC_CLIENT_SERVER_ENABLED` with the value `true` (Windows Settings, search
+  for "environment variables", **Edit environment variables for your
+  account**). Then quit the RSI Launcher, from the tray too, and start the game
+  again.
+- 5.0 PTU: the line `server.game.telemetry.enabled = 1` in `user.cfg` in the
+  PTU folder. As of 6 Dec 2026 its builds since 24 Nov start no service at
+  all, so nothing is shown there for now.
+
+Once it is on, any program on your PC can read the same, your aUEC balance
+included. Other computers can't, unless `GRPC_CLIENT_SERVER_EXTERNAL` or
+`grpc.client.server.external` is set. **Turn on** stops when the Windows
+variable is set, and skips a `user.cfg` that has the line.
+
+#### Game actions
+
+Some builds of Star Citizen also take a press as a game action from programs on
+your PC, with no key involved. **Buttons use** in **Set up Star Citizen...**
+chooses what the deck's buttons send:
+
+- **Keys only**, the default: every button presses keys, as always.
+- **Game actions, keys as a backup:** a button whose action the game lists is
+  sent as that action. If the game says it did nothing, SpoolUp presses the
+  button's keys instead.
+- **Game actions only:** the same buttons go by action, and when the game
+  refuses one the deck says so and no key is pressed.
+
+Every other button presses keys in all three. A press is still one press: an
+action is sent once. When the game doesn't answer in time, the
+deck shows "No answer from the game" and SpoolUp presses nothing, because the
+press may have landed. For the next 30 seconds every button presses keys, and
+the GAME CONNECTION panel shows ACTIONS: PAUSED. The "only while Star Citizen is in front" check applies
+to actions as it does to keys. Eject, self-destruct, engage quantum and
+emergency exit always press keys, and so do the door buttons, mobiGlas, the
+Star Map and emotes, which the game refuses in the places they are used most.
+
+Turning actions on in the game lets every program on your PC send them, not
+only SpoolUp. No build of Star Citizen lists actions as of 6 Dec 2026, so today
+every button presses keys whichever you choose, and this part hasn't been run
+against the game.
 
 ### Open websites on the PC
 
@@ -610,8 +766,10 @@ Under **Display**:
 - **Key labels** shows the key each button presses in a corner, from your
   keybinds (so a rebind in-game shows there too). Handy for learning the
   binds, or checking one when a button doesn't do what you expect.
-- **Button lights** can be turned off. Lit buttons follow your taps; if you
-  also use your keyboard or HOTAS, they can drift out of sync. **Reset button lights** clears them while they're on.
+- **Button lights** can be turned off. Lit buttons follow your taps, and the
+  game where it reports them ([live state](#live-state-from-the-game)). The
+  ones that follow your taps can drift out of sync if you also use your
+  keyboard or HOTAS; **Reset button lights** clears those while they're on.
 
 <p align="center">
   <img src="docs/themes.jpg" alt="The deck in all 12 manufacturer themes" width="100%">
@@ -649,7 +807,8 @@ The deck and the app window come in **English, Español, Français and Deutsch**
   **Language** in **Settings**.
 
 Button labels, panel titles, status words and the deck's messages are
-translated. Some things stay as they are: Star Citizen's own terms (Quantum,
+translated. A label that is too long for its button in your language wraps,
+breaks with a hyphen or gets smaller type until it fits. Some things stay as they are: Star Citizen's own terms (Quantum,
 SCM, NAV, VTOL, mobiGlas), voice commands (Windows' speech recognition listens
 for English), the labels of layouts you made yourself, and the log in the
 window. The translations were made with AI; if something reads wrong in your
@@ -671,7 +830,8 @@ The Stream Deck downloads from SpoolUp 2.0 and earlier releases keep working.
 
 Most settings are in the window's **Settings** dialog. They're stored in
 `%APPDATA%\TabletDeck\config.json` (the **Settings folder** button opens it).
-Uninstalling keeps them unless you choose to delete them.
+Uninstalling keeps them unless you choose to delete them, and asks whether to
+[turn Star Citizen's live state off again](#turning-it-on-in-the-game).
 
 <details>
 <summary>All settings in <code>config.json</code></summary>
@@ -685,6 +845,8 @@ Uninstalling keeps them unless you choose to delete them.
 | `actionmaps` | keybind files to read, in order (later files win); `"auto"` is your `actionmaps.xml`, from the running game's channel, else LIVE | `["keybinds/TabletDeck-StarCitizen.xml", "auto"]` |
 | `gameFolders` | the Star Citizen folder to use instead of finding it automatically: a `StarCitizen` folder, the folder holding it, or one channel's folder (`D:\Games\StarCitizen\PTU`); set with Settings → Star Citizen → **Change...** | `[]` (automatic) |
 | `gameLog` | `false` stops reading Star Citizen's Game.log for battle alerts | on |
+| `liveState` | `false` stops reading [live state](#live-state-from-the-game) from the game: every lit button follows your taps and the readouts are hidden; set with **Set up Star Citizen...** | on |
+| `gameActions` | what buttons send: `keys`, `auto` ([game actions](#game-actions) where the game lists them, keys as a backup) or `api` (game actions only, for those buttons); set with **Set up Star Citizen...** | `keys` |
 | `discovery` | answers the SpoolUp apps on your local network so they can list this PC (mDNS, `_spoolup._tcp`, UDP 5353), with its name, port and version; `false` turns it off (Settings → Network → Let the SpoolUp app find this PC) | on |
 | `tapMs` | how long a tap holds the key, in milliseconds (20 to 200: Star Citizen takes a longer press for a hold) | `60` |
 | `onlyWhenGameFocused` | only press keys while Star Citizen is in front; `false` sends them to whatever window is in front | `true` |
@@ -733,7 +895,9 @@ travels over your home network to SpoolUp, which checks that Star Citizen is
 the window in front and has the key sender type the button's keys, like a
 second keyboard, one press per tap. SpoolUp reads your keybinds and the game's
 log from your Star Citizen folder, and copies the keybind profile there when you
-install it.
+install it. With the [game connection](#game-connection) on, it also reads the game's live
+state on the PC itself (`127.0.0.1`) and sends the lit buttons and readouts to
+your paired decks.
 
 ## Pairing and network
 
@@ -773,7 +937,9 @@ install it.
 
 Running from source, the test sandbox, editing layouts by hand, building the
 installer, releasing and code signing are in
-**[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. Changes per version are in
+**[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. The game connection (the game's
+local service, how a frame becomes a lit button, its tests and its made-up
+game) is in [docs/GAMELINK.md](docs/GAMELINK.md). Changes per version are in
 [CHANGELOG.md](CHANGELOG.md).
 
 The phone and tablet apps are in `android/` (Kotlin; building, signing and

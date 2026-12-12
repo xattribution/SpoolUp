@@ -17,21 +17,23 @@ Imperium Games.
 | `server.js` | the server: serves the deck, pairs tablets, sends keys, runs voice, the layout editor's API |
 | `gamelog.js` | follows the game's `Game.log` for the deck's battle alerts |
 | `discovery.js` | answers mDNS for `_spoolup._tcp` so the apps find the PC (name, port, version) |
-| `public/` | the deck, the layout editor (`editor.*`) and the showcase |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game connection (a player's name for it; the code says game link): reads live state from Star Citizen's own local service on `127.0.0.1` for the deck's lamps and readouts, and can send a press as a game action instead of keys (`gameActions`, off by default). `server.js` hands `gamelink.js` the other four, because the installer build inlines each module. Read [docs/GAMELINK.md](docs/GAMELINK.md) before changing any of it |
+| `public/` | the deck (`tele.js` and `tele.css` draw what the game connection reports), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, most others are generated |
 | `keybinds/` | the SpoolUp Keyboard profile (generated) |
-| `data/` | Star Citizen 4.10's actions, default keys and action-map contexts, for the profile check and the merged profile |
+| `data/` | Star Citizen 4.10's actions, default keys and action-map contexts, for the profile check and the merged profile; `sc-api-actions.json` is SpoolUp's table of the game actions it may send and the ones that stay on keys |
 | `native/` | C# sources: the app window, the key sender, the voice listener, the sound player |
-| `tools/`, `scripts/` | generators, the installer build, release notes |
+| `tools/`, `scripts/` | generators, checks, the game connection's tests (`test-*.js`) and its made-up game (`fake-sc.js`, `fake-schema.js`), the installer build, release notes |
 | `site/` | the website on GitHub Pages |
 | `android/` | the Android app (Kotlin, Gradle): [docs/ANDROID.md](docs/ANDROID.md) |
 | `ios/` | the iPhone and iPad app (SwiftUI, XcodeGen on a Mac): [docs/IOS.md](docs/IOS.md) |
 | `docs/STREAMDECK-API.md` | the server's side of the Stream Deck plugin, a separate paid product built in a private repository |
+| `docs/GAMELINK.md` | the game connection for developers: the game's service, the parts, the messages, its rules, the made-up game and the tests, and what nobody has checked against the game yet. The design and its screenshots are in `docs/research/gamelink/` |
 
 ## Ground rules
 
-How the key path and the routes work. Don't change these without the owner's
-agreement:
+How the key path, the routes and the game connection work. Don't change these
+without the owner's agreement:
 
 - **One press per tap.** A button presses its key or key combo once, through
   `tapButton()` in `server.js`. A control that is dragged or swiped sends one
@@ -44,6 +46,23 @@ agreement:
 - **Pairing on routes.** The WebSocket and every data route check the pairing
   code (`checkPairing()`), and the layout editor's routes also check
   `fromThisPC`. New routes do the same.
+- **An action is sent once.** A press that goes to the game as an action
+  (`action()` in `gamelink.js`) is written once. When the answer is lost or
+  can't be read, the outcome is unknown: no key follows and nothing is sent
+  again, the deck says "No answer from the game", and actions pause while
+  presses go by keys.
+- **The game's reports change what the deck shows.** A press comes from a tap,
+  a voice phrase or a step. What the game reports lights buttons, fills
+  readouts and decides which of the two paths a press the player just made
+  takes; it starts, repeats and holds back no press.
+- **The game connection goes to `127.0.0.1`.** `sclocal.js` connects to the
+  game on this PC by that literal address. There is no host parameter and no
+  setting for one, and the connection adds no route and no listening socket.
+- **The wallet, name, place and ids stay on the server.** `gamestate.js` reads
+  from a frame what its two tables name (`LAMPS`, `VALUES`) and nothing else,
+  so the aUEC balance, the player's name, where they are and the ids of a
+  ship, seat or gun reach no deck, no Stream Deck, no log and not the app
+  window.
 
 ## Code conventions
 
@@ -86,11 +105,28 @@ hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
 
 ## Checking your work
 
-There's no automated test suite, so check by hand before you call a change
-done:
+The game connection has tests: `node --test tools/test-*.js`, Node alone (22 for
+the two that connect as a tablet), about a minute and a half. Run them when you touch
+one of its modules, `data/sc-api-actions.json`, or the key path in `server.js`
+(`queueTap()`, `tapButton()`, the `down` and `up` handlers): they are what
+shows a double press or a stuck key. GitHub runs them, and the three checks
+below, on every pull request and on pushes to `main`
+(`.github/workflows/test.yml`). The deck has three tests that need a browser:
+`tools/test-fit.js` checks that labels stay inside their buttons
+(`public/fit.js`), and `tools/test-deadfront.js` and `tools/test-strata.js`
+draw the Deadfront and Strata interfaces (`public/deadfront/`,
+`public/strata/`), press a key and switch to Classic and back. They run when
+Playwright can be loaded
+(`NODE_PATH=$(npm root -g) node --test tools/test-fit.js tools/test-deadfront.js tools/test-strata.js`)
+and are skipped without it, as on GitHub; the rest of those two files (what
+each interface makes of each layout, its translations and files) runs
+everywhere.
+For everything else, check by hand before you call a change done:
 
 1. `node --check` every JavaScript file you changed.
-2. `node tools/make-profile.js --check` (the installer build runs it too).
+2. `node tools/make-profile.js --check` (the installer build runs it too), and
+   `node tools/check-api-actions.js` if you touched `data/sc-api-actions.json`
+   or a button's `scAction`.
 3. Rerun the generators if you touched a layout, make sure their output is
    committed, and run `node tools/check-grid.js`.
 4. Run a dry-run server, which presses no keys:
@@ -106,7 +142,10 @@ Say what you couldn't check. Windows-only parts (the key sender, voice, the soun
 window, the installer) can't be run on other systems; never report them as
 tested if they weren't. The same goes for the apps: the Android app needs a
 phone or tablet for discovery, the camera and haptics, and the iOS app needs a
-Mac to build at all.
+Mac to build at all. And for the game connection: its tests run against a made-up
+game (`tools/fake-sc.js`), so nothing about it is tested against Star Citizen
+until someone has run it there ([docs/GAMELINK.md](docs/GAMELINK.md) lists what
+is open).
 
 ## Docs and releases
 

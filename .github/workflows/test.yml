@@ -1,0 +1,26 @@
+# Runs the tests and the three checks on every pull request and on pushes to main.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: npm ci
+      - run: npm test
+      - run: node tools/make-profile.js --check
+      - run: node tools/check-grid.js
+      - run: node tools/check-api-actions.js

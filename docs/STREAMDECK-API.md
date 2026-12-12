@@ -44,7 +44,7 @@ Plugin to server:
 | `{t:"tap", id}` | one press of a button |
 | `{t:"down", id}`, `{t:"up", id}` | a hold button pressed and released. The plugin sends `up` for every `down`, also when a key disappears, the device disconnects or the PC wakes; the server releases everything a client holds when it disconnects |
 | `{t:"voice", on}` | hold to talk |
-| `{t:"reset-states"}` | clears the lit buttons on every client |
+| `{t:"reset-states"}` | clears the lit buttons that follow presses, on every client; a button the game answers for keeps what the game says |
 | `{t:"scene", scene, left, right}` | a scene picked on a Stream Deck (below) |
 
 Server to plugin: `{t:"hello", voice, voiceStatus, states, soundStatus, tapMs}`
@@ -54,10 +54,28 @@ wasn't in front, `{t:"unbound", id}` when it did nothing because the player
 cleared that bind in Star Citizen (the button's `unbound: true` in `/layout.json`),
 `{t:"released", id, reason}` when the server let go of a hold by itself
 (`reason` is `"focus"`: Star Citizen lost focus, or `"limit"`: held 2 minutes; a
-later `up` for it is ignored), `{t:"listening", on}`, `{t:"heard", id, label, text}`,
+later `up` for it is ignored. With `via: "api"` beside the reason, the hold would
+have gone to the game as an action when lifted: no key was down, and nothing
+was sent), `{t:"listening", on}`, `{t:"heard", id, label, text}`,
 `{t:"unheard"}`, `{t:"voice-off", reason}` and `{t:"voice-status", ...}` for
 voice, `{t:"reload"}` when the layouts changed, and `{t:"panel", side, panel}`
 (below).
+
+From 2.3 the game itself can answer for a lit button (the game connection). The
+messages keep their fields, so a client that ignores the new ones works as
+before: `state` gains `src` (`"game"` or `"press"`) and, while the game answers
+for the group but doesn't say right now, `unknown: true` with `on: false`;
+`hello` and `states` gain `stateSrc`, `{ group: "game" | "unknown" }` for the
+groups the game answers for. A press of such a button sends no `state`: the
+lamp changes when the game says so. The deck's readouts (`{t:"tele", ...}`) are
+not sent to `device=streamdeck`.
+
+With `gameActions` set to `auto` or `api`, the server may send a button to the
+game as a game action instead of keys. Nothing changes for a client: it still
+sends `tap`, `down` and `up` with a button id. Where a tablet hears
+`{t:"refused", id, why}` (the game didn't take the action) or
+`{t:"noanswer", id}` (the game didn't answer, so no key was pressed either), a
+`device=streamdeck` client hears `{t:"blocked", id}`.
 
 One press per tap holds for the plugin as for the deck: a key press is one `tap`,
 and a dial notch is one `tap` (at most 5 per turn).

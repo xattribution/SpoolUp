@@ -1,6 +1,6 @@
 {
   "name": "spoolup",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "description": "Turn any tablet into a touch control panel for Star Citizen. Fan project, not affiliated with Cloud Imperium Games.",
   "license": "MIT",
@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "check-profile": "node tools/make-profile.js --check",
+    "test": "node --test tools/test-*.js",
     "build": "node scripts/build.js"
   },
   "devDependencies": {

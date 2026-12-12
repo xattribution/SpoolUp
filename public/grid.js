@@ -234,6 +234,24 @@
     },
   };
 
-  if (typeof window !== "undefined") { window.DeckGrid = DeckGrid; window.DeckWidgets = DeckWidgets; }
-  if (typeof module !== "undefined" && module.exports) module.exports = { DeckGrid, DeckWidgets };
+  // DeckInterfaces: the ways to draw a layout on the deck. An interface is
+  // { id, name, render(layout, D) }: render draws on the stage and returns the handle
+  // canvas.js returns (render, dispose, pageAt and the rest), and presses leave through
+  // D.bindButton, D.tapStep and D.bindTalk, so the server sees no difference. The first
+  // one registered (Classic, canvas.js) is the one a device starts with.
+  const interfaces = [];
+  const DeckInterfaces = {
+    register(def) {
+      if (!def || typeof def.id !== "string" || !/^[a-z][a-z0-9-]*$/.test(def.id) || typeof def.render !== "function") throw new Error("DeckInterfaces.register: bad interface");
+      if (interfaces.some((i) => i.id === def.id)) throw new Error(`DeckInterfaces.register: "${def.id}" is already there`);
+      interfaces.push({ id: def.id, name: String(def.name || def.id), render: def.render, hidden: def.hidden === true });
+    },
+    // The interface with this id, or the first one when the id is unknown (a choice kept
+    // from a version that had another list).
+    get: (id) => interfaces.find((i) => i.id === id) || interfaces[0] || null,
+    list: () => interfaces.filter((i) => !i.hidden).map(({ id, name }) => ({ id, name })),
+  };
+
+  if (typeof window !== "undefined") { window.DeckGrid = DeckGrid; window.DeckWidgets = DeckWidgets; window.DeckInterfaces = DeckInterfaces; }
+  if (typeof module !== "undefined" && module.exports) module.exports = { DeckGrid, DeckWidgets, DeckInterfaces };
 })();

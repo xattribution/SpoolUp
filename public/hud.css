@@ -530,6 +530,15 @@ html[data-keys][data-large] .hud-key { font-size: 10px; }
 .compact .hud-menu .opts .hud-btn { padding: 8px 10px; font-size: 13px; }
 .compact .hud-grid .hud-btn { font-size: 12px; padding: 0 8px; gap: 6px; justify-content: flex-start; }
 .compact .hud-grid .hud-ico svg { width: 20px; height: 20px; }
+/* A grouped button with an icon (Flight Ready) and a wide one (Reset All) get the same
+   compact type, so the icon, the label and the state word fit the cell on a phone. */
+.compact .hud-group > .hud-btn.s-std:has(> .hud-ico), .compact .hud-group > .hud-btn.s-wide { font-size: 12px; padding-left: 6px; padding-right: 6px; gap: 6px; }
+.compact .hud-group > .hud-btn.s-std > .hud-ico svg { width: 20px; height: 20px; }
+
+/* A cell on a phone is too short for an icon above its label: the two sit side by side,
+   as they do on the buttons next to it. A menu's cells grow with their label and keep theirs. */
+.compact .hud-panel .s-cell { flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 10px; gap: 8px; font-size: 13px; }
+.compact .hud-panel .s-cell .hud-ico svg { width: 22px; height: 22px; }
 
 /* Wide (phone) layouts need landscape; show a hint in portrait. */
 .hud-rotate { display: none; }
@@ -596,3 +605,9 @@ html[data-keys][data-large] .hud-key { font-size: 10px; }
 .hud-btn.lbl-off .hud-ico svg { width: 30px; height: 30px; }
 .s-tile.lbl-off .hud-ico svg { width: 28px; height: 28px; }
 .lbl-off .lvl-cap .hud-ico:not(:empty) + .t, .lbl-off .fd-head .hud-ico:not(:empty) + .t, .lbl-off .cl-word { display: none; }
+
+/* A button whose text doesn't fit (fit.js): first its text may wrap between words, then
+   its words may break, each with smaller type as far as it takes. fit.js adds these to
+   the buttons that need them and to no others. */
+.fit-wrap, .fit-wrap *, .fit-break, .fit-break * { white-space: normal !important; }
+.fit-break, .fit-break * { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }

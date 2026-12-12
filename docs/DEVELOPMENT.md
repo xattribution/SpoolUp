@@ -99,6 +99,119 @@ line formats are in `gamelog.js`); the dry run logs each event:
 node server.js --dry-run --port 8790 --game-log sample-Game.log
 ```
 
+### The game connection
+
+[GAMELINK.md](GAMELINK.md) is the guide to this part: the game's service, how a
+frame becomes a lamp, the rules it keeps, and what nobody has checked against
+the game yet. In short:
+
+`gamelink.js` keeps one connection to Star Citizen's own local service while
+the game runs, and is handed its parts: `sclocal.js` (the HTTP/2 connection, to
+`127.0.0.1` only), `scschema.js` (the game's data definitions, read from the
+player's exe and cached under `gamelink/` in the settings folder), `grpcwire.js`
+(bytes) and `gamestate.js` (frames to lamps and readouts). The server lights the
+lamps the game answers for (`gameStates` beside `buttonStates`: `state` messages
+gain `src` and `unknown`, `hello` and `states` gain `stateSrc`) and sends paired
+tablets, not Stream Decks, the readouts:
+
+```
+{ t: "tele", full: true, v: { link: "live", seat: "pilot", speed: 212, "cm.decoy": 12 } }   after hello, and when the link comes up
+{ t: "tele", v: { speed: 214 }, x: ["alt"] }                                                changes: v set, x gone (unknown, not zero)
+```
+
+Only keys in `VALUES` in `gamestate.js` can be sent, at most every 250 ms; the
+wallet, the player's name and ship ids aren't among them. On the deck,
+`public/tele.js` keeps them (`DeckTele.get(key)`, `DeckTele.on(keys, fn)`,
+`DeckTele.link()`) and draws the readout strip, the counts and the Deck settings
+line; values are written as text, never as markup. `link` is the link's state:
+`off`, `no-game`, `not-enabled`, `no-service`, `connecting`, `no-schema`,
+`unsupported`, `refused`, `waiting` or `live`. The app window hears the same as
+`@ui {"t":"gamelink", ...}`. The design is in
+[research/gamelink/DESIGN.md](research/gamelink/DESIGN.md).
+
+The repository holds none of the game's definitions, so the tests use made-up
+ones. They run with Node alone, on any system:
+
+```
+node --test tools/test-grpcwire.js tools/test-scschema.js tools/test-sclocal.js tools/test-gamestate.js tools/test-linklife.js
+```
+
+`--game-link-port <n> --game-exe <file>`, only together with `--dry-run`, point
+the link at a made-up game and its made-up exe (the server stops if the file is
+named `StarCitizen.exe`: these flags aren't for the real game); the showcase then lists the
+readouts above its key log, and says for each press whether it went to the game
+as an action. With `SPOOLUP_SC_FIXTURES=<folder>` set,
+`tools/test-gamestate.js` also reads real recorded frames from that folder.
+Nothing here has been run against the game itself yet.
+
+`tools/fake-sc.js` is such a made-up game: it streams frames from a small world
+a test moves (menus, on foot, in a seat, gear, quantum travel, shields hit),
+lists actions and answers them as told. Run by hand it plays a loop of scenes
+and prints the dry-run command to point at it, for a deck or the showcase to
+look at:
+
+```
+node tools/fake-sc.js                 a made-up game on 127.0.0.1:29420 (--port, --build A|B|C, --hz, --seed)
+node --test tools/test-gamelink.js    a dry run against it, as a tablet: lamps, readouts, one press per tap, lost answers, holds, the game leaving and coming back; a minute and a half, Node 22
+```
+
+With `SPOOLUP_SC_FIXTURES` set, `tools/test-gamelink.js` runs again with real
+definitions from that folder. With `SPOOLUP_OLD_TREE=<folder>` set to a checkout
+of an earlier SpoolUp, it makes the same presses there and holds the keys and
+lamps against this one's with no service to connect to.
+
+#### Game actions
+
+With `"gameActions": "auto"` or `"api"`, a press may go to the game as a game
+action (`TriggerGameAction`) instead of keys. `route(btn, "tap" | "hold")` in
+`server.js` decides, once, when the press arrives: `queueTap()` for taps, voice
+and steps, the top of the `down` handler for holds. Its answer (`via`) rides
+with the press through `queueTap()` and `tapButton()`, so a setting or the link
+changing meanwhile can't split one press across two paths, and a hold's release
+follows the path its press took. A button goes by action when it has an
+`scAction` that the game lists on this connection and `data/sc-api-actions.json`
+allows (`link.action()`), and it is a plain tap, or a hold the game holds itself
+(Radar Ping). The table lists every action the game has listed with a `route`:
+`keys` for eject, self-destruct, engage quantum and emergency exit, for the door
+and port actions (the game answered `FAILED` for them) and for the on-foot maps
+(the game answers `MAP_INACTIVE` from a seat). An action that isn't in the table
+is never sent. `node tools/check-api-actions.js` checks it.
+
+`link.trigger()` sends one request and maps the answer to a result:
+
+| the game's answer | result | `auto` | `api` |
+|---|---|---|---|
+| `OK` | `ok` | done, never sent again | the same |
+| `UNKNOWN_ACTION`, `FAILED`, `HOLD_NOT_ALLOWED`, `FILTERED`, or a request the transport proves was never handled | `nothing` | the button's keys, after the focus, unbound, held-modifier and tablet-gone checks again | no key; the tablet hears `refused` |
+| `MAP_INACTIVE`, `RATE_LIMITED` | `inactive`, `limited` | no key; `refused` | the same |
+| status 0, a number SpoolUp doesn't know, an answer it can't read, no answer in 1.8 s, the connection closing after the request went out | `unknown` | no key; `noanswer`; actions pause until the game has listed them again | the same |
+
+An action tap waits in `tapsAhead` by its button's keys, like a key tap. An
+action hold puts no key down and sends nothing while the finger is down; the
+lift queues one tap with `hold_ms` (at least `tapMs`, at most 5000), and a hold
+that is dropped (the tablet gone, 2 minutes) sends nothing. A dry run sends
+actions only to a made-up game named with the two flags above.
+
+```
+node --test tools/test-routing.js     every row above, the queue, the holds; about a minute
+node --test tools/test-setup.js       --game-link-setup against a made-up game folder
+```
+
+#### Set up Star Citizen
+
+`--game-link-setup status | apply | undo --channel <name> [--actions on|off]`
+is the only thing that writes the game's `user.cfg`; the app window's
+**Set up Star Citizen...** runs it (`GameLinkWindow` in `native/launcher.cs`)
+and sets the `GRPC_CLIENT_SERVER_ENABLED` variable for the Windows account
+itself. It prints one line of JSON and exits 0, 1 (bad arguments), 2 (no copy
+of the game) or 4 (a file couldn't be written, or was left alone because it
+opens the service to the network). It writes one marked block with the
+telemetry line and the actions line, keeps the file's bytes, line ends and
+byte-order mark, copies the file to `user.cfg.spoolup-backup` before the block
+first goes in, and `undo` removes its own lines only. With `--dry-run` it says
+what it would write and writes nothing. The comment above it in `server.js`
+has the rest.
+
 ### The apps' discovery
 
 `discovery.js` answers DNS-SD over multicast DNS (224.0.0.251, UDP 5353) for
@@ -127,12 +240,13 @@ layout from `layouts/`, and presses only play their animations. The website's
 | `qr.js` | QR code generator for the console and the app window |
 | `gamelog.js` | follows Star Citizen's `Game.log` for battle alerts |
 | `discovery.js` | the mDNS answers the SpoolUp apps find the PC by |
-| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, themes, icons, animations, `sound.js`), the layout editor (`editor.*`) and the showcase |
+| `gamelink.js`, `sclocal.js`, `scschema.js`, `grpcwire.js`, `gamestate.js` | the game connection (the code calls it the game link): live state from Star Citizen's own local service, and game actions ([GAMELINK.md](GAMELINK.md)) |
+| `public/` | the deck (`index.html`, `app.js`, `canvas.js`, `grid.js`, the widgets in `dial.js`, `clusters.js`, `emotes.js` and `battle.js`, `i18n.js`, `fit.js` for labels that are too long, themes, icons, animations, `sound.js`), the Deadfront interface (`deadfront/`, see [Interfaces](#interfaces)), the layout editor (`editor.*`) and the showcase |
 | `layouts/` | built-in layouts; `hud.json` is the source, `hud-phone.json` and the starter layouts are generated, `hud-classic*.json` keep the 2.0 HUD as it was |
 | `keybinds/` | the SpoolUp Keyboard profile for Star Citizen (generated) |
-| `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile |
+| `data/` | Star Citizen 4.10's actions and default keys (`sc-actions-4.10.json`) and which action maps are active together (`sc-contexts.json`), for the profile check and the merged profile; the game actions SpoolUp may send through the game connection, and the ones that stay on keys (`sc-api-actions.json`) |
 | `native/` | C# sources: `launcher.cs` (the app window), `keysender.cs`, `voice.cs`, `sound.cs` |
-| `tools/` | generators for the phone layout, starter layouts and keybind profile, the grid layout check (`check-grid.js`) and the demo recorder |
+| `tools/` | generators for the phone layout, starter layouts and keybind profile, the grid layout check (`check-grid.js`), the game actions check (`check-api-actions.js`), the game connection's tests (`test-*.js`) and its made-up game (`fake-sc.js`), and the demo recorder |
 | `scripts/` | the installer build and release notes |
 | `installer/` | the Inno Setup script |
 | `site/` | the website (GitHub Pages) |
@@ -369,6 +483,231 @@ of the HUD (plates, button materials, widgets, lit looks) is in
 `THEMES` in `public/app.js`; [DESIGN.md](DESIGN.md#adding-a-theme) has the
 steps. Theme fonts come from Google Fonts.
 
+### Interfaces
+
+An interface is a way to draw the same layout. Classic (`public/canvas.js`) is
+the one a device starts with. Another one registers itself before `app.js`
+runs:
+
+```js
+window.DeckInterfaces.register({ id: "mine", name: "Mine", render(layout, D) { /* draw in #canvas */ return handle; } });
+```
+
+`render` gets the layout and the same `D` Classic gets, and returns the same
+handle (`render`, `dispose` and the paging functions `app.js` calls). Press
+through `D.bindButton`, `D.tapStep` and `D.bindTalk` and the server sees no
+difference. With two or more registered, Deck settings shows an Interface
+choice, kept per device as `interface`; `?ui=<id>` picks one for a visit, and
+`<html data-ui>` names the one on screen for CSS. An interface registered with
+`hidden: true` stays off that list and is shown only by `?ui=<id>` or a kept
+choice. The layout editor always draws with Classic. `tools/test-interfaces.js`
+checks the list.
+
+#### Deadfront
+
+Deadfront (`public/deadfront/`) is the second interface: one panel of metal,
+keys, levers and instruments that is dark until something has something to
+say. It is registered hidden while it is being finished, so
+`http://<pc>:<port>/?ui=deadfront` (or `?demo&ui=deadfront` on the "Try it"
+page) shows it. It is drawn for a tablet held sideways; a phone that asks for
+it gets Classic.
+
+The panel is built by a maker, and the maker follows the deck's theme. There
+are three: the RSI theme, which is the deck's default, gets RSI's panel (satin
+blue-gray aluminum in flush machined sub-panels, flat glass pushbuttons with
+cut corners, rectangular glass instruments, and two rows of three lit
+pushbuttons for the panel bus, of which one stays in); the Origin theme gets
+Origin's (ivory and gold, round instruments, a crown with the panels' names
+around it for the panel bus); and a theme with no maker of its own yet gets
+Drake's (steel, hazard stripes, a row of breakers). Changing the theme
+rebuilds the panel in place. `?maker=<id>` shows one maker's panel under any
+theme.
+
+A maker is an entry in `makers.js`: materials, colors, fonts, how fast its
+lamps come up, how many panels its bus shows at once. A maker whose parts have
+a form of their own also brings a kit, `MAKERS.<id>.kit`, set by a file of its
+own that loads after `parts.js` (`rsi.js` is RSI's). `parts.js` asks for a kit
+entry by name at the top of each part (`kit(d, 'plate')`, `'window'`, `'cap'`,
+`'key'`, `'ann'`, `'eyebrow'`, `'instruments'`, `'lens'`, `'bezelKeys'`,
+`'gear'`, `'power'`, `'bus'`, `'limiter'`, `'guard'`) and `lenses.js` reads
+`kit.face`. An entry is either a function that draws the part's metal, or an
+object of that part's sizes and the functions for its pieces; a part with no
+entry is drawn the way `parts.js` draws it for Drake and Origin, which bring
+no kit. What a kit draws is the form only. The mechanisms (`Key`, `Slider`,
+`tap`, the lamps, `d.act`), the layout mapping, the truth model and every
+press are the same for all makers: a bus draws its own selector but gives back
+`br`, `show`, `light` and `page` as the others do, and tells the panel of a
+choice only through `d.act({ type: 'panel', slot })` and
+`d.act({ type: 'bus', page })`.
+
+RSI's lettering is Exo 2, the face the deck's own page loads for that theme,
+so no font file is added for it. A maker names such a face in `fonts.page`,
+and the panel waits for it for up to 2.5 seconds before the legends are
+fitted; where it doesn't arrive (no internet), the maker's `fonts.spare`, a
+face the panel ships, is used for as long as that panel stands, so a legend
+fitted to one face is never shown in the other.
+
+| file | what it does |
+|---|---|
+| `index.js` | registers the interface and loads the rest the first time it is shown, so Classic carries none of it; hands the stage to Classic if the panel can't be loaded or built |
+| `../cockpit.js` | the part Deadfront and Strata share, with no drawing in it: the layout read into panels, each panel's instruments and key clusters (`sections`) and its mechanisms, each control's state and how sure it is, the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `ship.js` | gives what `cockpit.js` holds a place on the panel: the panel bus and the key bank (panels that have buttons; `readLayout`), the bezel keys, the eyebrow's windows, the levers and the guarded handle, and paints them when `cockpit.js` says something changed |
+| `panel.js` | the panel itself: bakes the metal, runs the lamps and the frame loop, fits legends |
+| `parts.js` | the controls: keys, levers and faders, the eyebrow's windows, the panel bus, the key bank, the guarded handle |
+| `rsi.js` | RSI's kit: its own drawing of the plates, keys, panel bus, instrument bezels, levers and the guarded handle's cover |
+| `lenses.js` | the three instruments |
+| `relief.js`, `makers.js` | the height field the metal is lit from, and each maker's materials, colors and fonts |
+| `deadfront.css`, `fonts/` | the moving parts' styles and the lettering (fonts under the SIL Open Font License, `fonts/OFL.txt`) |
+
+Any layout with panels works. Its panels become the positions of the panel bus
+(six breakers to a bus page on Drake's panel, four names around Origin's
+crown, six pushbuttons on RSI's), the buttons of the panel that is up fill the key bank
+(nine to a page), and the first lever, the first three levels with their power
+switches, the first fader and the first slide-to-confirm in the layout go to
+the panel's own gear lever, power levers, fader and guarded handle; those
+buttons are then left out of the key bank. The top bar's buttons are the bezel
+keys. Nothing is added to a layout file for it.
+
+What a lamp shows follows where the state comes from: a lit word or window
+when the game reports it, an outline when it is only the deck's own count of
+presses, a quiet "?" while the game isn't saying, and nothing with **Button
+lights** off. A press the PC didn't take dims its key twice and is listed as
+NOT TAKEN in the key log. The instruments go dark with a NO GAME DATA flag
+when the game connection isn't live.
+
+The metal is drawn once, on the CPU, when the panel is built; WebGL only adds
+the light that lamps throw on it and is optional (`?nogl` tries the panel
+without it). The frame loop stops a moment after the last change and starts
+again on the next one, so an idle panel asks for no frames.
+`tools/test-deadfront.js` checks that for each maker, and what the panel
+makes of every built-in layout. Its browser tests name the maker they mean
+(`kept: { theme: "drake" }`); the one with no theme kept draws RSI's.
+
+#### Strata
+
+Strata (`public/strata/`) is the third interface: every panel of the layout is
+a plate of edge-lit glass. The plate in front is sharp, the next two stand
+dimmer behind it, and a spine names them all, each with one line of what is
+lit on it. It is registered hidden while it is being finished (`?ui=strata`,
+or `?demo&ui=strata` on the "Try it" page), is cut for a tablet held
+sideways, and hands a phone to Classic.
+
+The glass is a maker's, and the maker follows the deck's theme. There are
+three. RSI, the deck's default theme, files instrument glass upright between
+two light bars: the spine is a row of index tabs along the top, each standing
+on its own plate's edge, so the tab of the plate in front is the lowest; the
+plates behind stand straight behind it, each a step higher; a key is a cut
+tile with a square lamp in the corner across from the cut; and set up,
+fullscreen and TALK are in the two corners beside the plate's foot. Drake
+racks wired safety glass in a card cage: the spine is a rack down the left,
+the keys are cut-corner stencils with a square lamp, and the plates behind sit
+up and to the right. Origin fans cut crystal about a hinge far below the screen: the plate
+takes the whole width, the spine is a hand of leaves along the foot, the keys
+are pills with a lens for a lamp, what a control says of itself is in
+lower-case italics, and the gear lever is a pearl knob. A theme with no glass of its own
+yet gets Drake's. RSI's lettering is Barlow Condensed in its semibold and bold
+weights, cut narrow so a legend can stand large in the width a key has; it
+ships with the deck, like every face the plates use, and a maker's `font.ls`
+sets its legends up for the room a narrow face leaves. Nothing on a plate is
+marked with a line of color along one edge: a key's color is in its picture,
+and a state is the whole key. Changing the theme cuts the plates again with the same one
+in front, and `?maker=<id>` shows one maker's glass under any theme.
+
+| file | what it does |
+|---|---|
+| `index.js` | registers the interface and loads the rest the first time it is shown; hands the stage to Classic if the plates can't be loaded or built |
+| `../cockpit.js` | the part Strata and Deadfront share: what an interface that isn't a grid needs from a layout and the deck, with no drawing in it: the layout read into panels, each panel's instruments and key clusters (`sections`) and its mechanisms, each control's state and how sure it is, the master and operator modes and what each action needs of them (`dial`, `blocked`), the gear lever, the stepped levels, the slide-to-confirm, the record of presses, the readings and the alerts. Every press leaves through `D`, as in Classic |
+| `deck.js` | the plates: packs a panel's instruments and key clusters onto its plate (`layPage`), draws them, puts a clear element over each touchable shape and binds it, moves the parts under a finger |
+| `parts.js` | what stands on a plate: the key (its picture, color, shape and size), the key in two halves, the switch in segments, the flow of a cluster, and one builder per instrument (`I.rotary`, `I.shields`, `I.targeting`, `I.countermeasures`, `I.quantum`, `I.hull`, `I.mining`, `I.salvage`, `I.lever`, `I.power`, `I.fader`, `I.slide`). A part is `{ zones, paint }`: a zone is one touchable shape and the button it presses |
+| `icons.js` | draws the deck's own icons (`../icons.js`) on a canvas, and finds a button's icon where the layout names none |
+| `draw.js` | the drawing kit: paths, grooves that carry light, frost, engraved text |
+| `makers.js` | the makers. Each is its colors and faces, where everything is on the screen (`layout()`: the plate, the spine, the `well` its instruments and keys stand in, the `strip` along its foot), the cut of the glass, the shape of a key and of a place in the spine, where a key's lamp is, how the plates stack and what the gear lever's grip is. `deck.js` and `parts.js` ask the maker for all of these |
+| `strata.css`, `fonts/` | how the sheets are stacked, and the lettering: Barlow Condensed for RSI; Dosis for Drake; Jost, Poiret One and Cormorant Garamond's italic for Origin (all under the SIL Open Font License, `fonts/OFL.txt`; Barlow Condensed, Drake's stencil face and Jost's medium weight are Deadfront's files) |
+
+A plate is read at a glance, so a control is found by what it looks like
+before its name. `cockpit.js` reads a panel into sections (`panel.sections`):
+each instrument the layout writes (a shield cluster, a targeting cluster,
+countermeasures, the mode dial, the quantum drive, mining, salvage, the hull,
+the gear lever, the power levels, the fader, the slide-to-confirm) and each
+cluster of plain buttons, in the layout's order. An instrument keeps its own
+buttons: the power levels take what sets them (max, min, reset, each level's
+switch), a targeting cluster takes the Next twin of each Prev, and the lever
+takes the cluster of the group it was written in. On the plate an instrument
+is drawn as the thing it is: the mode dial is three rings (below), the shields are arcs about the ship, the targets are a
+reticle with a half for back and a half for on, the levels are beams with a
+bead to drag, the lever is a grip beside the ship seen from the front, and the
+slide is a bead behind a guard that is tapped away first and closes again
+after four seconds.
+
+A thing with a face or a track (the mode dial, the shield ring, the reticle,
+the spool, the gear lever, the power beams, the fader) stands in a mount where
+the maker has one: a plate of the maker's metal behind the whole instrument,
+with the face, the slot a bead or a grip runs in and the instrument's own keys
+cut into it as wells of black glass. Clusters of keys stand on the glass
+itself, so a plate reads as its instruments first. RSI's mount is bead-blasted
+gunmetal with one corner cut (`mount` and `well` in `makers.js`; `bed`,
+`well`, `slot` and `seat` in `parts.js`); Drake and Origin have none yet.
+
+The mode dial follows the game's two master modes. In its middle is the key
+that swaps them, around it SCM and NAV with the one in force solid, and
+outside the operator modes that master mode has: Guns, Missiles, Scanning,
+Mining and Salvage in SCM; Quantum, Flight and Scanning in NAV, which starts
+in Quantum. A mode of the other master mode is taken off the dial, and all are
+on it while the master mode isn't known. `cockpit.js` holds this
+(`MASTERS`, `dial()`), and a table of what an action needs before the game
+acts on it (`NEEDS`, `blocked()`): the drive's key needs NAV and Quantum, the
+weapons, countermeasures and shields need SCM, launching a missile needs
+Missile mode and the mining and salvage keys theirs, and Guns, Missiles and a
+missile launch need the weapons powered. A control whose need isn't met is dim
+and says what it needs (NEEDS NAV, WEAPONS OFF); its press still goes out, so
+a rule that is wrong for some ship locks nobody out. Where the modes come
+from decides how sure the dial is: the game's report (`mm`, `op`) is solid;
+without it the deck counts its own presses of Master: SCM, Master: NAV and the
+mode keys, shown hatched as ASSUMED and forgotten after four hours, and a
+press of the swap key counts only once the mode it swaps from is known. A
+master mode counts for dimming when it is reported or counted; an operator
+mode and a system's power only when the game reports them. The lists are from
+Cloud Imperium's Master Modes guide ("In NAV, your shields, weapons, and
+countermeasures are deactivated"; "The default Operator Mode in NAV is Quantum
+Operator Mode") and the Alpha 3.23 notes, and nobody has checked them against
+the game from here; a mode in neither list (a turret's, refueling) stays on
+the dial in both.
+
+A key says four things without its name. Its picture is the deck's own icon
+for the button. Its color is the button's family (red, blue, green, amber),
+on the icon. Its shape is how it is used: a cut tile is
+tapped, a tile with a lamp in its corner keeps a state, a round-ended key is held, one
+framed in hazard stripes is guarded against a slip, two buttons that step one thing down
+and up are one key in two halves, and a switch on the deck itself is a key in
+segments with the value in force solid. Its size is the layout's span, and the
+room the plate has: `layPage` puts up to four instruments side by side as
+large as the plate lets them, the clusters down a column beside them or in a
+band under them, and with no instrument flows the clusters in shelves with the
+largest keys that fit. What one plate can't hold goes to further pages of the
+same plate (the key with the page number). The layout's top-bar buttons are
+along the top with the alert line and the two connections. With more than
+eight panels the spine pages too. A swipe over the spine turns it; over a
+plate it turns the plate's page, or brings the next plate forward.
+
+How sure the deck is decides how a control is lit: solid in its color with
+dark lettering when the game reports it on; hatched in its color with a
+hollow lamp when it is the deck's own count of presses; a pale hatch while
+the game isn't saying; nothing with **Button lights** off. A key keeps its
+name: ASSUMED, NOT KNOWN and NOT TAKEN are written on it where it has the
+room, and always on its element. A press on its way is outlined, and one the
+PC didn't take is outlined red, says NOT TAKEN on the alert line and on its
+plate's place in the spine, and is the last press shown along the plate's
+foot, beside the readings. The readings show only while the game connection
+is live.
+
+Plates are canvases that are drawn again when what they show changes; the
+bead, the grip and the readings are small sheets of their own, so dragging or
+a stream of readings redraws nothing else. Frames are asked for while a press
+or a plate is moving and at no other time. Each control's element carries what
+it shows (`data-state`, `data-word`), and the deck's element what the alert
+line and the record say (`data-alert`, `data-record`); `tools/test-strata.js`
+reads those.
+
 ## Translations
 
 Text is written in English and translated where it's shown, so layouts, keys
@@ -388,8 +727,19 @@ When you add a label, button, panel or message, add its translations too. To
 check a layout's coverage, every `label`, `title` and `text` in `layouts/`
 should have an entry (names like Prospector or mobiGlas stay English). To add a
 language, add a column to both tables and an entry to `LANGUAGES` in
-`i18n.js` and `Choices` in `launcher.cs`; texts must still fit their buttons,
-so check the deck (`?demo`) and the window in the new language.
+`i18n.js` and `Choices` in `launcher.cs`. On the deck, `public/fit.js` keeps a
+button's text inside the button: after a button is drawn or changed it lets a
+label that is too long wrap between words, then break with a hyphen, each with
+smaller type as far as it takes (down to half, never under 8 px; when
+nothing fits, the try that reaches past the least stays). A round button's
+label is held to the circle, not to the square around it, and a label is kept
+off the state word or hold hint under it. It fits
+them again when Larger text, Key labels, the language or the theme changes in
+Deck settings. That is a net under the wording, so still check the deck
+(`?demo`) in the new language, and the window, which has no such net.
+`tools/test-fit.js` checks it in a browser: it runs when Playwright can be
+loaded (`NODE_PATH=$(npm root -g) node --test tools/test-fit.js`) and is
+skipped without it, as on GitHub.
 
 ## The keybind profile
 

@@ -12,6 +12,11 @@
 #define RepoUrl "https://github.com/xattribution/SpoolUp"
 ; The app's old name, so upgrades replace the rule older versions added.
 #define FirewallRule "Tablet Deck"
+; The window's registry key (the old name too), and what "Set up Star Citizen..." keeps
+; there and sets in Windows: AppKey, NoteValue and Variable in native/launcher.cs.
+#define AppKey "Software\Tablet Deck"
+#define GameLinkNote "GameLinkVariable"
+#define GameLinkVariable "GRPC_CLIENT_SERVER_ENABLED"
 
 [Setup]
 ; Never change AppId: Windows uses it to recognize upgrades of the same app.
@@ -38,6 +43,8 @@ UsedUserAreasWarning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+; Uninstalling can remove the Windows variable "Set up Star Citizen..." set (see [Code]).
+ChangesEnvironment=yes
 OutputBaseFilename=SpoolUp-Setup-{#AppVersion}
 SetupIconFile={#BuildDir}\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -95,8 +102,8 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: UpdatingFro
 ; The window's "Start with Windows" checkbox writes this value; uninstalling removes it.
 ; It and the key below keep the app's old name, as the window does.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Tablet Deck"; Flags: uninsdeletevalue dontcreatekey
-; The window remembers the last version it ran here, to show "What's new" after an update.
-Root: HKCU; Subkey: "Software\Tablet Deck"; Flags: uninsdeletekey dontcreatekey
+; The window's own key (the last version it ran here, for "What's new" after an update)
+; is removed in [Code], which keeps the game link's note while its Windows variable stays.
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden; RunOnceId: "RemoveFirewallRule"
@@ -105,6 +112,7 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 var
   StarCitizenDir: String; // ...\StarCitizen\LIVE, or '' when not found
   TasksLabeled: Boolean;
+  KeptNote: String;       // uninstalling: the game link's note, when its Windows variable stays
 
 // LIVE in the usual StarCitizen folders on drives C to Z, the ones findInstalls() in
 // server.js looks in when no folder is picked.
@@ -218,6 +226,38 @@ begin
   end;
 end;
 
+// What "Set up Star Citizen..." in the app window turned on, turned off again, as its
+// Undo does (GameLinkWindow in native/launcher.cs): SpoolUp's own lines leave user.cfg in
+// every copy of the game found, and the Windows variable goes back to what it was before
+// SpoolUp set it, only while it still reads true. Runs while the server's file is still
+// there. The player is asked first; a silent uninstall can't ask and leaves both.
+procedure UndoGameLink();
+var
+  Note, Value, Server: String;
+  Code: Integer;
+  HasNote: Boolean;
+begin
+  HasNote := RegQueryStringValue(HKEY_CURRENT_USER, '{#AppKey}', '{#GameLinkNote}', Note) and (Note <> '');
+  if not HasNote and not FileExists(ExpandConstant('{userappdata}\TabletDeck\gamelink\setup.json')) then Exit;
+  if UninstallSilent then Exit;
+  if MsgBox('Also turn Star Citizen''s live state off again?' + #13#10#13#10 +
+            'This removes SpoolUp''s lines from user.cfg in the game''s folder, and the Windows variable {#GameLinkVariable} if SpoolUp made it. ' +
+            'With No, both stay as they are, and Undo in SpoolUp removes them after a reinstall.',
+            mbConfirmation, MB_YESNO) <> IDYES then Exit;
+  Server := ExpandConstant('{app}\{#ServerExe}');
+  if FileExists(Server) then
+    Exec(Server, '--game-link-setup undo --all', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not HasNote then Exit;
+  RegDeleteValue(HKEY_CURRENT_USER, '{#AppKey}', '{#GameLinkNote}');
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', '{#GameLinkVariable}', Value) then Exit;
+  Value := Lowercase(Trim(Value));
+  if (Value <> 'true') and (Value <> '1') then Exit;
+  if Copy(Note, 1, 4) = 'was:' then
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Environment', '{#GameLinkVariable}', Copy(Note, 5, Length(Note)))
+  else
+    RegDeleteValue(HKEY_CURRENT_USER, 'Environment', '{#GameLinkVariable}');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Settings: String;
@@ -230,6 +270,17 @@ begin
     CloseRunningApp();
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /t /im {#ServerExe} /im {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Sleep(500);
+    UndoGameLink();
+    // Read now: an install that began as 2.2 or older still removes the key by itself.
+    KeptNote := '';
+    RegQueryStringValue(HKEY_CURRENT_USER, '{#AppKey}', '{#GameLinkNote}', KeptNote);
+  end;
+  // The window's key goes. The game link's note stays while the Windows variable it is
+  // about was left in place, so Undo after a reinstall still knows SpoolUp created it.
+  if CurUninstallStep = usPostUninstall then
+  begin
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, '{#AppKey}');
+    if KeptNote <> '' then RegWriteStringValue(HKEY_CURRENT_USER, '{#AppKey}', '{#GameLinkNote}', KeptNote);
   end;
   // Settings stay unless the player says otherwise; silent uninstalls always keep them.
   if CurUninstallStep = usPostUninstall then

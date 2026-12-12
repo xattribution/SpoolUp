@@ -48,11 +48,35 @@ function shortEntity(entity) {
 
 const fresh = () => ({ ship: "", fire: false, from: "", hits: 0, level: 0, dead: false, by: "", kills: 0, killed: "", recent: [] });
 
+// What the log says about the game's own local service, which the game link reads live
+// state from (gamelink.js): whether this build started it, on which port, and what
+// switched it on. Only a port number is ever taken from the log, never an address.
+const SERVICE = "sc\\.game\\.telemetry\\.v1\\.GameTelemetryService";
+const SRE = {
+  build: /FileVersion:\s*(\d+(?:\.\d+){1,3})/,
+  changelist: /Build\((\d{5,12})\)/,
+  enabled: /\[\s*(Env Var|User CFG|CFG File|Cmdline)\s*\]\s*(?:GRPC_CLIENT_SERVER_ENABLED|grpc\.client\.server\.enabled|server\.game\.telemetry\.enabled)\s*=\s*(?:true|1)\b/i,
+  registered: new RegExp(`<Register Service> Service '${SERVICE}' registered`),
+  endpoint: /Endpoint '([^']*):(\d{1,5})' Secured/,
+  listed: new RegExp(`<GRPC Server>.*\\[${SERVICE}\\]:\\s*(\\S+?):(\\d{1,5})\\b`),
+  local: /Local services server (is running on|listens on) (\S+?):(\d{1,5})\b/,
+  joined: /Using the local services server started at launch/,
+  stopped: /Local services server stopped/,
+  none: /<GRPC Server> No services configured|No Star Engine services started/,
+  spawned: /<Initializing Game Telemetry>/,
+  quit: /<SystemQuit>|System Fast Shutdown|CCIGBroker::FastShutdown/,
+};
+const freshFacts = () => ({ build: "", changelist: "", service: "unknown", port: 0, external: false, enabledBy: "", spawned: false, quit: false, grewAt: 0 });
+
 // create({ files, onChange, log }): files() lists the logs to follow, [{ path, running }],
 // best first, and again() looks for them anew; onChange(event, state) hears "ship", "hit", "clear", "ship-1" (disabled),
 // "ship-2" (destroyed), "dead", "kill", "reset" (a new game session) and "sync" (the log
 // found and read up to now). state() is what the decks show.
-function create({ files, onChange = () => {}, log = () => {} }) {
+// onService(facts) hears what the log says about the game's local service, and service()
+// returns it: { build, changelist, service ("unknown", "running", "none", "stopped"), port,
+// external, enabledBy ("", "env", "cfg"), spawned, quit, grewAt }. It is kept apart from
+// state(), so none of it rides on a battle message.
+function create({ files, onChange = () => {}, onService = () => {}, log = () => {} }) {
   let nick = "";
   let shipEntity = "";
   let st = fresh();
@@ -85,7 +109,41 @@ function create({ files, onChange = () => {}, log = () => {} }) {
     changed("reset");
   }
 
+  // The service facts are state, not news: they are read while catching up too, and
+  // start over with each game session's log.
+  let facts = freshFacts();
+  let endpointNext = false; // the line after "registered" names the port
+  const tellService = () => { try { onService({ ...facts }); } catch (err) { log(`Game.log: ${err.message}`); } };
+  const resetFacts = () => { facts = freshFacts(); endpointNext = false; tellService(); };
+  function serviceLine(text) {
+    const before = JSON.stringify(facts);
+    const at = (address, port) => {
+      const n = Number(port);
+      if (Number.isInteger(n) && n >= 1024 && n <= 65535) facts.port = n;
+      if (address !== "127.0.0.1") facts.external = true;
+      facts.service = "running";
+    };
+    let m;
+    const wasNext = endpointNext;
+    endpointNext = false;
+    if (wasNext && (m = SRE.endpoint.exec(text))) at(m[1], m[2]);
+    else if (text.includes("FileVersion:") && (m = SRE.build.exec(text))) facts.build = m[1];
+    else if (text.includes("Build(") && (m = SRE.changelist.exec(text))) { if (!facts.changelist) facts.changelist = m[1]; }
+    else if (text.includes("=") && (m = SRE.enabled.exec(text))) facts.enabledBy = /env/i.test(m[1]) ? "env" : facts.enabledBy || "cfg";
+    else if (text.includes("<Register Service>") && SRE.registered.test(text)) { facts.service = "running"; endpointNext = true; }
+    else if (text.includes("<GRPC Server>") && (m = SRE.listed.exec(text))) at(m[1], m[2]);
+    else if (text.includes("Local services server")) {
+      if ((m = SRE.local.exec(text))) { at(m[2], m[3]); if (m[1] === "listens on") facts.external = true; }
+      else if (SRE.joined.test(text)) facts.service = "running";
+      else if (SRE.stopped.test(text)) facts.service = "stopped";
+    } else if (SRE.none.test(text)) facts.service = "none";
+    else if (text.includes("<Initializing Game Telemetry>")) facts.spawned = true;
+    else if (SRE.quit.test(text)) facts.quit = true;
+    if (JSON.stringify(facts) !== before) tellService();
+  }
+
   function line(text) {
+    serviceLine(text);
     if (text.includes("nickname=") || (!nick && text.includes("Handle["))) {
       const m = RE.nick.exec(text) || RE.handle.exec(text);
       if (m) nick = m[1];
@@ -198,6 +256,7 @@ function create({ files, onChange = () => {}, log = () => {} }) {
       if (next && next !== lastPath) {
         // Another channel's log: what's shown was about the old one; read the new one quietly.
         if (lastPath) reset();
+        resetFacts();
         lastPath = next; id = ""; off = 0;
         log(`Reading battle events from ${next}`);
       }
@@ -215,7 +274,9 @@ function create({ files, onChange = () => {}, log = () => {} }) {
         // The first look reads what's there quietly; a log that's new or started over
         // after that is a new game session, read as it happens.
         catchingUp = id === "";
-        if (!catchingUp) reset();
+        if (!catchingUp) { reset(); resetFacts(); }
+        // A log found already written may be from a session long over: its own time counts.
+        facts.grewAt = catchingUp ? s.mtimeMs : Date.now();
         id = sid; off = 0;
         if (s.size > BIG) {
           // A long session already running: its start has the player's name, its end the
@@ -226,6 +287,7 @@ function create({ files, onChange = () => {}, log = () => {} }) {
           off = s.size - TAIL + (nl < 0 ? tail.length : nl + 1);
         }
       }
+      if (off < s.size && !catchingUp) facts.grewAt = Date.now();
       while (off < s.size) {
         const buf = readRange(fd, off, Math.min(CHUNK, s.size - off));
         if (!buf.length) break;
@@ -252,6 +314,7 @@ function create({ files, onChange = () => {}, log = () => {} }) {
     // Looks for the log again at the next poll, e.g. after the player picks another folder.
     again() { lastFind = 0; file = ""; },
     state: snapshot,
+    service: () => ({ ...facts }),
     line,
   };
 }
