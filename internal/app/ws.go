@@ -199,6 +199,11 @@ func (a *App) actWorker(s *session) {
 			a.disp.ReleaseOwner(owner, keys.WhyGone)
 			return
 		}
+		// One line per press that the game or the key path refused: the
+		// first thing to look at when a button does nothing.
+		if !r.OK {
+			a.log.infof("press: %s %s refused: %s (via %s)", m.ID, m.Ph, r.Err, r.Via)
+		}
 		_ = c.SendRaw(ackMessage(m.N, r))
 	}
 }

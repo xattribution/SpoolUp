@@ -20,8 +20,9 @@ import (
 // Only a port number is ever taken from the log, never an address: SpoolUp
 // connects to 127.0.0.1 and nothing else.
 var (
-	logLocalRe = regexp.MustCompile(`Local services server (is running on|listens on) (\S+?):(\d{1,5})\b`)
-	logNoneRe  = regexp.MustCompile(`<GRPC Server> No services configured|No Star Engine services started`)
+	logLocalRe   = regexp.MustCompile(`Local services server (is running on|listens on) (\S+?):(\d{1,5})\b`)
+	logServiceRe = regexp.MustCompile(`GameTelemetryService\]: (\S+?):(\d{1,5})\b`)
+	logNoneRe    = regexp.MustCompile(`<GRPC Server> No services configured|No Star Engine services started`)
 )
 
 // Service states in GameLogFacts.
@@ -166,6 +167,19 @@ func (g *GameLog) line(s string) {
 			}
 		} else if strings.Contains(s, "Local services server stopped") {
 			g.facts.Service = ServiceStopped
+		}
+	case strings.Contains(s, "[sc.game.telemetry.v1.GameTelemetryService]:"):
+		// Star Citizen 5.0 lists each service with its address under
+		// "<GRPC Server> Services configured":
+		//	   [sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 [Insecure]
+		if m := logServiceRe.FindStringSubmatch(s); m != nil {
+			g.facts.Service = ServiceRunning
+			if p, err := strconv.Atoi(m[2]); err == nil && p >= minLogPort && p <= maxLogPort {
+				g.facts.Port = p
+			}
+			if m[1] != "127.0.0.1" {
+				g.facts.External = true
+			}
 		}
 	case logNoneRe.MatchString(s):
 		g.facts.Service = ServiceNone
