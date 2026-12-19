@@ -154,8 +154,11 @@ export function key(api, model, k, o = {}) {
       setData(el, "s", s);
       setData(el, "c", color || o.color || null);
       api.setAttr(el, "aria-pressed", known ? String(!!st.on) : null);
-      setText(word, w != null ? w : known ? api.t(st.on ? "on" : "off") : s === "unknown" ? "?" : "");
-      setData(word, "e", w === "" || (w == null && s === "mom") ? "1" : null);
+      // the game refuses this action here and now: the lower window says why, in one word
+      setData(el, "why", st.why ? "1" : null);
+      const ww = st.why ? st.why : w;
+      setText(word, ww != null ? ww : known ? api.t(st.on ? "on" : "off") : s === "unknown" ? "?" : "");
+      setData(word, "e", ww === "" || (ww == null && s === "mom") ? "1" : null);
     },
   };
 }
@@ -247,12 +250,37 @@ export function rotary(api, pos, angles, onPick, o = {}) {
   const restore = () => { if (shownAt != null) setStyle(knob, "transform", `rotate(${angles[shownAt]}deg)`); };
   return {
     el, knob,
+    // the knob points where the game says it is; a position asked for and not confirmed yet
+    // only lights its jewel (a mode the game ignores must not look selected)
     set(cur, pend) {
-      const i = pos.findIndex((p) => p.key === (pend || cur));
+      const i = pos.findIndex((p) => p.key === cur);
       setData(el, "unknown", i < 0 ? "1" : null);
       if (i >= 0) { shownAt = i; setStyle(knob, "transform", `rotate(${angles[i]}deg)`); }
       for (const it of items) { setData(it.b, "cur", it.key === cur ? "1" : null); setData(it.b, "pend", pend && it.key === pend && pend !== cur ? "1" : null); }
     },
+  };
+}
+
+/** How long a control waits, after the game took the press, for its state to come round. */
+export const SETTLE_MS = 1500;
+/**
+ * A commanded position (the gear lever, a selector): it waits for the ack AND for the state;
+ * it gives up (onSettle(true): spring back) only when the press is refused, or when the press
+ * went through and the state hasn't come round SETTLE_MS later. set(target), state(value).
+ */
+export function pendingSwitch(api, id, onSettle) {
+  let pending = null, timer = 0, acked = false;
+  const clear = () => { pending = null; acked = false; clearTimeout(timer); };
+  api.onAck(id, (r) => {
+    if (pending == null) return;
+    if (!r.ok) { clear(); onSettle(true); return; }
+    acked = true; clearTimeout(timer);
+    timer = setTimeout(() => { if (pending != null) { clear(); onSettle(true); } }, SETTLE_MS);
+  });
+  return {
+    get pending() { return pending; },
+    set(target) { pending = target; acked = false; clearTimeout(timer); timer = setTimeout(() => { if (pending != null && !acked) { clear(); onSettle(true); } }, 5000); },
+    state(v) { if (pending != null && v === pending) { clear(); onSettle(false); return true; } return false; },
   };
 }
 

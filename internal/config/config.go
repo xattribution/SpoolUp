@@ -40,6 +40,9 @@ type Config struct {
 	GameDir      string `json:"gameDir"`      // Star Citizen folder override, "" finds it
 	UpdateCheck  bool   `json:"updateCheck"`  // the one outgoing call, to GitHub
 	Autostart    bool   `json:"autostart"`    // start with Windows (the Run key mirrors it)
+	// FirewallRule is the executable an inbound firewall rule was last seen for: that one
+	// listens on the network from the start without asking Windows again.
+	FirewallRule string `json:"firewallRule,omitempty"`
 	// Window is where SpoolUp's window was last, nil before it was ever moved.
 	Window *Window `json:"window,omitempty"`
 	// Lights is owned by the lighting outputs; kept raw so this package needn't

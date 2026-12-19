@@ -1,6 +1,7 @@
 package state
 
 import (
+	"math"
 	"sync"
 	"time"
 
@@ -41,10 +42,13 @@ type Link struct {
 	Game      string // offline, frontend, loading, ingame
 	Telemetry string // off, disabled, denied, connecting, live, stale
 	Actions   bool
-	Keys      bool
-	Focus     bool
-	Channel   string
-	Version   string
+	// ActionsOff says why the game path is off when the game refuses it ("game": its Game
+	// Telemetry Actions option), or "".
+	ActionsOff string
+	Keys       bool
+	Focus      bool
+	Channel    string
+	Version    string
 }
 
 // Assumed toggle groups that belong to a ship or to the character: they are
@@ -221,6 +225,7 @@ func (s *Store) SetLink(l Link) {
 	t.setStrNonEmpty(LinkGame, l.Game)
 	t.setStrNonEmpty(LinkTelemetry, l.Telemetry)
 	t.setBool(LinkActions, l.Actions)
+	t.setStrNonEmpty(LinkActionsOff, l.ActionsOff)
 	t.setBool(LinkKeys, l.Keys)
 	t.setBool(LinkFocus, l.Focus)
 	t.setStrNonEmpty(LinkChannel, l.Channel)
@@ -379,7 +384,7 @@ func (s *Store) walk(i int, now int64, due *int64) {
 func (s *Store) leafDiff(leaf int, now int64, due *int64) {
 	c := rounded(leaf, &s.cur.v[leaf])
 	sent := &s.sent.v[leaf]
-	if same(&c, sent) {
+	if same(&c, sent) || withinBand(leaf, &c, sent) {
 		return
 	}
 	if fields[leaf].analog && c.k != absent && sent.k == c.k && (c.k != vNums || c.fl == sent.fl) {
@@ -473,4 +478,36 @@ func appendBool(b []byte, v bool) []byte {
 		return append(b, "true"...)
 	}
 	return append(b, "false"...)
+}
+
+// withinBand reports whether c differs from what was sent by less than the leaf's band
+// (ratios: a hundredth) in every number, without reaching 0 or 1 where it wasn't: such
+// a change waits until it adds up. Unknown, a new kind of value and a list of another
+// length always go out.
+func withinBand(leaf int, c, sent *Value) bool {
+	band := fields[leaf].band
+	if band == 0 || c.k != sent.k {
+		return false
+	}
+	near := func(a, b float64) bool {
+		if a != b && (a <= 0 || a >= 1) {
+			return false
+		}
+		return math.Abs(a-b) < band
+	}
+	switch c.k {
+	case vNum:
+		return near(c.n, sent.n)
+	case vNums:
+		if c.fl != sent.fl {
+			return false
+		}
+		for i := 0; i < int(c.fl); i++ {
+			if !near(c.fn[i], sent.fn[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }

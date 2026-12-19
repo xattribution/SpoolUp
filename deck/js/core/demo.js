@@ -14,6 +14,7 @@ export const SCENES = [
   { id: "hangar", t: 1 }, { id: "takeoff", t: 19 }, { id: "combat", t: 51 }, { id: "missile", t: 59.5 },
   { id: "quantum", t: 80 }, { id: "travel", t: 93 }, { id: "arrival", t: 110 }, { id: "landing", t: 121 }, { id: "onfoot", t: 140 },
   { id: "mining", fixed: true }, { id: "salvage", fixed: true }, { id: "gunner", fixed: true },
+  { id: "noquantum", fixed: true }, { id: "eva", fixed: true }, { id: "actionsoff", fixed: true },
   { id: "keys", fixed: true }, { id: "offline", fixed: true },
 ];
 const LOOP = 152;
@@ -25,7 +26,8 @@ function weaponsFor(kind) {
   if (kind === "prospector") return { preset: 0, presetName: "Mining", gimbalsLocked: false, staggered: false, list: [], cm: { decoy: 8, noise: 4 } };
   return {
     preset: 0, presetName: "All Weapons", gimbalsLocked: false, staggered: false,
-    list: [gun("CF-337 Panther Repeater"), gun("CF-337 Panther Repeater"), gun("M5A Laser Cannon"), gun("M5A Laser Cannon"), { ...gun("Behring S-38 Turret"), inPreset: false }],
+    // the game sends class names with an entity id; the deck reads "KLWE Laser Repeater S3" ×2
+    list: [gun("KLWE_LaserRepeater_S3_1002346345188"), gun("KLWE_LaserRepeater_S3_1002346345190"), gun("M5A Laser Cannon"), gun("M5A Laser Cannon"), { ...gun("Behring S-38 Turret"), inPreset: false }],
     cm: { decoy: 24, noise: 8 },
   };
 }
@@ -119,8 +121,12 @@ export function createDemoCore({ rules = [], catalog = [] } = {}) {
     if (!w.link.actions && !w.link.focus) return "focus";
     if (id.startsWith("emote_") && me && me.loco === "seat") return "inactive";
     if (id.startsWith("v_") && !s && !/^v_(starmap)$/.test(id)) return "inactive";
+    // the game refuses a scan outside scan mode
+    if (id === "v_scanning_trigger_scan" && me && me.op !== "scan") return "inactive";
+    // IFCS values are the pilot's switches (-1 not reported, 0 off, 1 on), engines on or off
     if (IFCS[id]) { flip(s.ifcs, IFCS[id]); return null; }
-    if (OPS[id]) { if (me) me.op = OPS[id]; return null; }
+    // the game answers OK to a mode change and does nothing while the engines are off
+    if (OPS[id]) { if (me && (!s || s.power.engines)) me.op = OPS[id]; return null; }
     if (id.startsWith("v_engineering_assignment") || id.startsWith("v_power_throttle")) return null;
     const m = id.match(/^v_shield_raise_level_(forward|back|left|right)$/);
     if (m && s.shields) { const f = s.shields.faces; f.forEach((v, i) => { f[i] = clamp(i === FACES[m[1]] ? v + 0.18 : v - 0.06); }); return null; }
@@ -377,6 +383,16 @@ export function createDemoCore({ rules = [], catalog = [] } = {}) {
       } else if (id === "gunner") {
         Object.assign(w.me, { role: "gunner", seat: "Remote Turret", op: "turret" });
         s.mm = "scm"; s.power.weapons = true; sim.space = true; s.alt = null;
+      } else if (id === "noquantum") {
+        // a ship without a quantum drive: no q, no quantum fuel; master mode stays in SCM
+        Object.assign(s, { name: "Pitbull", cls: "Pitbull", mm: "scm", q: null, qt: null, vtol: null });
+      } else if (id === "actionsoff") {
+        // the game's Game Telemetry Actions option off: telemetry is live, presses go by keys
+        Object.assign(w.link, { actions: false, actionsOff: "game" });
+      } else if (id === "eva") {
+        w.ship = null; w.weapons = null;
+        Object.assign(w.me, { loco: "eva", role: "", seat: "", op: "", pres: 0, grav: 0, o2: 0.86, env: { temp: -235, rad: 0.08, air: false } });
+        w.me.loc = { path: ["Stanton", "Crusader", "Yela"], id: "yela", juris: "Crusader Industries", armistice: false };
       }
     }
     last = {};

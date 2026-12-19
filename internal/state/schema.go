@@ -19,6 +19,7 @@ const (
 	LinkGame = iota
 	LinkTelemetry
 	LinkActions
+	LinkActionsOff
 	LinkKeys
 	LinkFocus
 	LinkChannel
@@ -151,19 +152,26 @@ type field struct {
 	path   string
 	analog bool
 	dec    int
+	// band: a change smaller than this from what was sent isn't sent (a shield
+	// charging reports 0.003 steps many times a second); reaching 0 or 1 always is.
+	band float64
 }
 
 func discrete(path string) field        { return field{path: path, dec: -1} }
 func analog(path string, dec int) field { return field{path: path, analog: true, dec: dec} }
 
+// ratio is a 0..1 reading: three decimals, sent when it moved at least a hundredth.
+func ratio(path string) field { return field{path: path, analog: true, dec: 3, band: 0.01} }
+
 var fields = [NumLeaves]field{
-	LinkGame:      discrete("link.game"),
-	LinkTelemetry: discrete("link.telemetry"),
-	LinkActions:   discrete("link.actions"),
-	LinkKeys:      discrete("link.keys"),
-	LinkFocus:     discrete("link.focus"),
-	LinkChannel:   discrete("link.channel"),
-	LinkVersion:   discrete("link.version"),
+	LinkGame:       discrete("link.game"),
+	LinkTelemetry:  discrete("link.telemetry"),
+	LinkActions:    discrete("link.actions"),
+	LinkActionsOff: discrete("link.actionsOff"),
+	LinkKeys:       discrete("link.keys"),
+	LinkFocus:      discrete("link.focus"),
+	LinkChannel:    discrete("link.channel"),
+	LinkVersion:    discrete("link.version"),
 
 	GameMode:  discrete("game.mode"),
 	GameMenu:  discrete("game.menu"),
@@ -182,10 +190,10 @@ var fields = [NumLeaves]field{
 	MeCrime:         discrete("me.crime"),
 	MeDead:          discrete("me.dead"),
 	MeDowned:        discrete("me.downed"),
-	MeHP:            analog("me.hp", 3),
-	MeO2:            analog("me.o2", 3),
-	MeFood:          analog("me.food", 3),
-	MeWater:         analog("me.water", 3),
+	MeHP:            ratio("me.hp"),
+	MeO2:            ratio("me.o2"),
+	MeFood:          ratio("me.food"),
+	MeWater:         ratio("me.water"),
 	MeTemp:          analog("me.temp", 1),
 	MeBPM:           analog("me.bpm", 0),
 	MeGrav:          analog("me.grav", 2),
@@ -217,8 +225,8 @@ var fields = [NumLeaves]field{
 	ShipVTOL:          discrete("ship.vtol"),
 	ShipXform:         discrete("ship.xform"),
 	ShipSpeed:         analog("ship.speed", 1),
-	ShipH2:            analog("ship.h2", 3),
-	ShipQT:            analog("ship.qt", 3),
+	ShipH2:            ratio("ship.h2"),
+	ShipQT:            ratio("ship.qt"),
 	ShipG:             analog("ship.g", 2),
 	ShipGMax:          analog("ship.gmax", 2),
 	ShipAlt:           analog("ship.alt", 1),
@@ -228,7 +236,7 @@ var fields = [NumLeaves]field{
 	ShipHdg:           analog("ship.hdg", 1),
 	ShipBoostOn:       discrete("ship.boost.on"),
 	ShipBoostOut:      analog("ship.boost.out", 2),
-	ShipBoostRes:      analog("ship.boost.res", 3),
+	ShipBoostRes:      ratio("ship.boost.res"),
 	ShipBoostCrit:     discrete("ship.boost.crit"),
 	ShipPowerPlants:   discrete("ship.power.plants"),
 	ShipPowerEngines:  discrete("ship.power.engines"),
@@ -239,14 +247,14 @@ var fields = [NumLeaves]field{
 	ShipPowerSensors:  discrete("ship.power.sensors"),
 	ShipPowerShGen:    discrete("ship.power.shgen"),
 	ShipPowerShEmit:   discrete("ship.power.shemit"),
-	ShipShieldsLevel:  analog("ship.shields.level", 3),
-	ShipShieldsFaces:  analog("ship.shields.faces", 3),
-	ShipHull:          analog("ship.hull", 3),
+	ShipShieldsLevel:  ratio("ship.shields.level"),
+	ShipShieldsFaces:  ratio("ship.shields.faces"),
+	ShipHull:          ratio("ship.hull"),
 	ShipMM:            discrete("ship.mm"),
 	ShipMMReady:       discrete("ship.mmReady"),
 	ShipQState:        discrete("ship.q.state"),
-	ShipQSpool:        analog("ship.q.spool", 3),
-	ShipQCal:          analog("ship.q.cal", 3),
+	ShipQSpool:        ratio("ship.q.spool"),
+	ShipQCal:          ratio("ship.q.cal"),
 	ShipQDest:         discrete("ship.q.dest"),
 	ShipQETA:          analog("ship.q.eta", 1),
 	ShipQDist:         analog("ship.q.dist", 0),

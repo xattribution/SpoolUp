@@ -37,6 +37,7 @@ export function vspeed(ms) {
 export const heading = (d) => (isNum(d) ? { v: String(Math.round(((d % 360) + 360) % 360) || 0).padStart(3, "0"), u: "°" } : none("°"));
 export const gforce = (g) => (isNum(g) ? { v: fixed(g, 1), u: "G" } : none("G"));
 export const percent = (r) => (isNum(r) ? { v: String(Math.round(r * 100)), u: "%" } : none("%"));
+export const pressure = (p) => (isNum(p) ? { v: fixed(p, 2), u: "atm" } : none("atm"));
 export const temp = (c) => (isNum(c) ? { v: fixed(c, Math.abs(c) < 100 ? 1 : 0), u: "°C" } : none("°C"));
 export const bpm = (b) => (isNum(b) ? { v: String(Math.round(b)), u: "BPM" } : none("BPM"));
 export const credits = (n) => (isNum(n) ? { v: Math.round(n).toLocaleString(getLang()), u: "aUEC" } : none("aUEC"));

@@ -1,6 +1,6 @@
 // Ironclad views: countermeasures, weapons, vitals, location, contract, wallet, and the
 // pushbutton banks (actions, emotes, comms, targeting, mining, salvage, scanning).
-import { panel, box, seg, lamp, lcd, ladder, toggle, push, guard, levelTone, tx, isLive, shown } from "./parts.js";
+import { panel, box, seg, lamp, lcd, ladder, toggle, push, guard, rotary, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function countermeasures(model, api) {
   const { h, t, fmt, setData } = api;
@@ -37,11 +37,20 @@ export function weapons(model, api) {
   const gim = toggle(api, model, "gimbals", { on: t("w.locked"), off: t("w.free") });
   const stg = toggle(api, model, "stagger");
   const pips = push(api, model, "pips", { cls: "pb-mini" });
-  const missile = push(api, model, "missile", { cls: "pb-mini" });
   const safe = lamp(api), cold = lamp(api);
+  // GUNS / MISSILES: two interlocked pushbuttons; each sets that operator mode, and lights
+  // only when the game reports the mode (one asked for shows an amber window meanwhile)
+  let modeCur = null, modePend = null, modeTimer = 0;
+  const modes = [["guns", t("op.combat")], ["missiles", t("op.missile")]].map(([k, label]) => [k, push(api, model, k, { label, cls: "pb-mini wp-mk", onFire: () => {
+    if (k !== modeCur) { modePend = k; clearTimeout(modeTimer); modeTimer = setTimeout(() => { modePend = null; drawModes(); }, 3000); }
+    model.press(k); drawModes();
+  } })]).filter(([, x]) => x);
+  const drawModes = () => { for (const [k, x] of modes) x.update({ on: modeCur == null ? null : modeCur === k, known: modeCur != null }, modePend === k ? "…" : modeCur === k ? api.t("on") : "", modePend === k ? "caution" : null); };
+  for (const [k] of modes) api.onAck(model.actions[k].id, (r) => { if (!r.ok && modePend === k) { modePend = null; drawModes(); } });
   p.body.append(h("div", { class: "wp-head" }, preset.el, box(api, t("wpn.ready"), "wp-rd", cnt.el)), list,
     h("div", { class: "wp-sw" }, pwr && pwr.el, gim && gim.el, stg && stg.el,
-      h("div", { class: "wp-side" }, h("span", { class: "wp-l" }, safe.el, h("b", { text: tx(api, "safe") })), h("span", { class: "wp-l" }, cold.el, h("b", { text: tx(api, "cold") })), pips && pips.el, missile && missile.el)));
+      h("div", { class: "wp-side" }, h("div", { class: "wp-lamps" }, h("span", { class: "wp-l" }, safe.el, h("b", { text: tx(api, "safe") })), h("span", { class: "wp-l" }, cold.el, h("b", { text: tx(api, "cold") }))),
+        h("div", { class: "wp-modes" }, ...modes.map(([, x]) => x.el)), pips && pips.el)));
   let sig = "";
   model.on((v0) => {
     const v = isLive(v0) ? v0 : { ...v0, has: false, presetName: null, rows: [], armistice: null, mm: null, power: null, gimbalsLocked: null, staggered: null };
@@ -63,13 +72,46 @@ export function weapons(model, api) {
     stg && stg.update({ on: v.staggered, known: v.staggered != null });
     const ps = shown(v, v.act.pips);
     pips && pips.update(ps, ps && ps.on != null ? undefined : "");
-    missile && missile.update({ stateless: true }, "");
+    modeCur = isLive(v0) ? v0.mode : null;
+    if (modePend && modeCur === modePend) { modePend = null; clearTimeout(modeTimer); }
+    drawModes();
     setData(p.el, "unknown", v.has ? null : "1");
   });
   return p.el;
 }
 
+/** ON FOOT's vitals: health and oxygen; the air outside (pressure, temperature, gravity, air, radiation) first when the player is out in it. */
+function vitalsStrip(model, api) {
+  const { h, t, fmt, setData } = api;
+  const p = panel(api, model, "is-strip");
+  const big = (label) => { const n = seg(api, 3, "vt-big"), l = ladder(api, 12, "vt-lad"); return { n, l, el: box(api, label, "vt-b", n.el, l.el) }; };
+  const small = (label, d = 3, cls = "vt-sb") => { const n = seg(api, d, "vt-s"); return { n, el: box(api, label, cls, n.el) }; };
+  const hp = big(t("v.hp")), o2 = big(t("v.o2"));
+  const pres = small(t("v.pres"), 4, "vt-sb vt-env"), out = small(t("env.temp"), 4, "vt-sb vt-env"), grav = small(t("v.grav"), 3, "vt-sb vt-env");
+  const air = lamp(api), rad = lamp(api);
+  const food = small(t("v.food")), water = small(t("v.water")), bpm = small(t("v.bpm")), temp = small(t("v.temp"));
+  const envRow = h("div", { class: "vs-env" }, pres.el, out.el, grav.el, h("div", { class: "vs-lamps" }, h("span", { class: "vt-l" }, air.el, h("b", { text: tx(api, "air") })), h("span", { class: "vt-l" }, rad.el, h("b", { text: tx(api, "rad") }))));
+  p.body.append(h("div", { class: "vt-top" }, hp.el, o2.el), envRow, h("div", { class: "vs-small" }, food.el, water.el, bpm.el, temp.el));
+  model.on((v0) => {
+    const v = isLive(v0) ? v0 : { ...v0, has: false, hp: null, o2: null, food: null, water: null, temp: null, bpm: null, pres: null, grav: null, exposed: false, env: {} };
+    setData(p.el, "exposed", v.exposed ? "1" : null);
+    const set = (x, r, lo, mid) => { const tone = levelTone(r, lo, mid); x.n.update(fmt.percent(r), tone); x.l.set(r, tone); };
+    set(hp, v.hp, 0.35, 0.6); set(o2, v.o2, 0.3, 0.5);
+    pres.n.update(fmt.pressure(v.pres), v.pres != null && v.pres < 0.5 ? "caution" : null);
+    out.n.update(fmt.temp(v.env && v.env.temp), v.env && v.env.temp != null && (v.env.temp < -20 || v.env.temp > 60) ? "caution" : null);
+    grav.n.update(fmt.gforce(v.grav));
+    air.set(v.env.air == null ? "unknown" : v.env.air ? "on" : "danger", v.env.air === false);
+    rad.set(v.env.rad == null ? "unknown" : v.env.rad > 0.2 ? "danger" : v.env.rad > 0.05 ? "caution" : "off");
+    food.n.update(fmt.percent(v.food), levelTone(v.food, 0.15, 0.3)); water.n.update(fmt.percent(v.water), levelTone(v.water, 0.15, 0.3));
+    bpm.n.update(fmt.bpm(v.bpm), v.bpm > 140 ? "caution" : null);
+    temp.n.update(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
+    p.tag(v.dead ? api.t("empty.dead") : v.downed ? tx(api, "downed") : "", "danger");
+  });
+  return p.el;
+}
+
 export function vitals(model, api) {
+  if (model.spec.compact) return vitalsStrip(model, api);
   const { h, t, fmt, setData, setStyle } = api;
   const p = panel(api, model);
   const big = (label) => { const n = seg(api, 3, "vt-big"), l = ladder(api, 16, "vt-lad"); return { n, l, el: box(api, label, "vt-b", n.el, l.el) }; };
@@ -159,8 +201,41 @@ export function wallet(model, api) {
   return p.el;
 }
 
+/** Emotes in groups: a row of selector buttons over the bank; only the chosen group shows (a view choice). */
+function groupedBank(model, api) {
+  const { h, setData } = api;
+  const p = panel(api, model, "is-groups");
+  const sel = h("div", { class: "eg-sel" });
+  const grid = h("div", { class: "pbk" });
+  const keys = new Map();
+  const groups = model.value.groups;
+  let cur = groups[0].id;
+  const btns = groups.map((g) => {
+    const b = h("button", { class: "ic-pb pb-mini eg-b", type: "button", data: { id: g.id } }, h("span", { class: "pb-cap" }, h("b", { class: "pb-lgd", text: g.label }), h("span", { class: "pb-ind" })));
+    api.bind(b, { mode: "tap", sound: "detent", haptic: "toggle", onFire: () => { cur = g.id; show(); } });
+    sel.append(b);
+    return b;
+  });
+  const show = () => {
+    for (const b of btns) { setData(b, "on", b.dataset.id === cur ? "true" : "false"); api.setText(b.querySelector(".pb-ind"), b.dataset.id === cur ? "●" : ""); }
+    grid.textContent = "";
+    for (const k of groups.find((g) => g.id === cur).items) {
+      let x = keys.get(k);
+      if (!x) { const a = model.actions[k]; x = push(api, model, k, { label: a.short && a.short.length <= 14 ? a.short : a.label, icon: true }); keys.set(k, x); }
+      x.update(shown(model.value, model.value.act[k]), "");
+      grid.append(x.el);
+    }
+    setData(grid, "n", String(grid.children.length));
+  };
+  p.body.append(sel, grid);
+  show();
+  model.on((v) => { for (const [k, x] of keys) x.update(shown(v, v.act[k]), ""); });
+  return p.el;
+}
+
 /** A bank of illuminated pushbuttons for plain action groups. */
 export function bank(model, api) {
+  if (model.value.groups && model.value.groups.length) return groupedBank(model, api);
   const { h, setData } = api;
   const p = panel(api, model);
   const grid = h("div", { class: "pbk" });
@@ -184,17 +259,61 @@ export function bank(model, api) {
   return p.el;
 }
 
+/** FIGHT's scan: the scan mode and the two keys that matter. */
+function toolCompact(model, api) {
+  const { h, t, setData } = api;
+  const p = panel(api, model, "is-compact");
+  const row = h("div", { class: "tl-row" });
+  const ks = ["mode", ...model.value.primary].map((k) => [k, model.actions[k] && push(api, model, k, { cls: "pb-big", icon: true, label: model.actions[k].label })]).filter(([, x]) => x);
+  for (const [, x] of ks) row.append(x.el);
+  p.body.append(row);
+  model.on((v) => {
+    for (const [k, x] of ks) x.update(k === "mode" ? { on: v.active, known: v.op != null || v.live } : v.act[k], k === "mode" ? (v.active ? t("on") : "") : "");
+    p.tag(v.active ? t("on") : "", "ok");
+  });
+  return p.el;
+}
+
+/** WORK: a row of illuminated tab buttons over the tool; the lamp in each shows the mode the game is in. */
+export function work(model, api) {
+  const { h, setData } = api;
+  const host = h("div", { class: "ic-work" });
+  const tabs = h("div", { class: "wk-tabs" });
+  const body = h("div", { class: "wk-body" });
+  const subs = {};
+  const btns = model.value.tabs.map((tb) => {
+    const l = lamp(api);
+    const b = h("button", { class: "ic-pb wk-tab", type: "button", role: "tab", data: { id: tb.key } }, h("span", { class: "pb-cap" }, api.icon(tb.key === "scanning" ? "scan" : tb.key, "pb-ico"), h("b", { class: "pb-lgd", text: tb.label }), l.el));
+    api.bind(b, { mode: "tap", sound: "detent", haptic: "toggle", onFire: () => api.pickTab(model, tb.key) });
+    tabs.append(b);
+    return { b, l };
+  });
+  host.append(tabs, body);
+  let shownTab = null;
+  model.on((v) => {
+    v.tabs.forEach((tb, i) => { api.setAttr(btns[i].b, "aria-selected", String(tb.on)); btns[i].l.set(v.live ? (tb.active ? "on" : "off") : "unknown"); });
+    if (v.tab !== shownTab) {
+      shownTab = v.tab;
+      if (!subs[v.tab]) subs[v.tab] = api.view(api.subModel(v.tab));
+      body.textContent = ""; body.append(subs[v.tab]);
+    }
+  });
+  return host;
+}
+
 /** Mining, salvage, scanning: the mode button, big primary keys, then the rest. */
 export function tool(model, api) {
+  if (model.spec.compact) return toolCompact(model, api);
   const { h, t, setData } = api;
   const p = panel(api, model);
   const mode = push(api, model, "mode", { cls: "pb-wide pb-mode" });
   const prim = h("div", { class: "tl-prim" }), rest = h("div", { class: "pbk tl-rest" });
   const ks = [];
-  for (const k of model.value.primary) { const x = push(api, model, k, { cls: "pb-big", icon: true }); if (x) { prim.append(x.el); ks.push(x); } }
+  for (const k of model.value.primary) { const x = push(api, model, k, { cls: "pb-big", icon: true }); if (x) { x.k = k; prim.append(x.el); ks.push(x); } }
   for (const k of model.value.items) {
     const x = push(api, model, k, { icon: true });
     if (!x) continue;
+    x.k = k;
     rest.append(model.actions[k].tone === "danger" ? guard(api, x.el, { stripes: true, label: model.actions[k].short }) : x.el); ks.push(x);
   }
   setData(prim, "n", String(model.value.primary.length));
@@ -202,7 +321,7 @@ export function tool(model, api) {
   p.body.append(mode && mode.el, prim, rest);
   model.on((v) => {
     mode && mode.update({ on: v.active, known: v.op != null || v.live }, v.active ? t("on") : v.op ? t("op." + v.op) : "");
-    for (const x of ks) x.update({ stateless: true }, "");
+    for (const x of ks) x.update({ stateless: true, why: v.act[x.k] && v.act[x.k].why }, "");
     p.tag(v.active ? t("on") : "", "ok");
     setData(p.el, "active", v.active ? "1" : null);
   });

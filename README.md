@@ -117,11 +117,15 @@ controls, and an alert never presses anything.
   with guilloché dials, a quantum telegraph and green glass jewels; its night
   dim turns the enamel to a warm oxblood.
 
-**Stations** that follow the game: Pilot, Combat, Power & Systems, Navigation,
-Mining, Salvage, Scanning, Ship, On Foot and Social. With **Follow the game** on,
-the deck switches to the station for what you're doing (in the pilot seat, in
-a turret, in quantum travel, mining, on foot), and you can always pick one
-yourself. English, Español, Français and Deutsch.
+**Five stations** that follow the game: **FLY**, **FIGHT**, **WORK** (mining,
+salvage and scanning), **SYSTEMS** and **ON FOOT**. With **Follow the game** on,
+the deck switches to the station for what you're doing (flying, in a turret or
+under fire, in an operator mode, on foot), and you can always pick one
+yourself. Every station has a **quick bar** (mobiGlas, Star Map, chat,
+contacts, third person, lights, ATC, push-to-talk, the operator and master
+modes; flashlight, helmet and inventory on foot) and a **status strip** with
+the ten warning lamps, hull, shields, hydrogen and where you are; tap a lamp
+to go to what deals with it. English, Español, Français and Deutsch.
 
 **Stream Deck** (free plugin, Stream Deck app 7.1 or newer): keys for any
 catalog action with its live state, gauges (hull, shields, fuel, speed,

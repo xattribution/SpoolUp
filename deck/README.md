@@ -13,14 +13,16 @@ node deck/dev-server.mjs 8796 --pairing   # answers /api/pair as an unpaired cor
 
 `?demo` (or any page with no core behind it: the website, a file) runs a simulated game.
 `?demo=<scene>` starts at a scene (`hangar takeoff combat missile quantum travel arrival
-landing onfoot mining salvage gunner keys offline`); `&pause` freezes the story there.
+landing onfoot mining salvage gunner noquantum eva actionsoff keys offline`; `noquantum` is a
+ship without a quantum drive, `actionsoff` a game whose actions are turned off); `&pause`
+freezes the story there.
 
 Links can set things for one visit without saving them (demos, tests, screenshots):
 `?theme=<id>`, `?lang=en|es|fr|de`, `?station=<id>` (also stops following the game for that
 visit, so the station stays), `?calm`, `?large`, `?coach` (the first-run tour again). `?preview` is
 a theme card's live mini deck: the demo, silent, motionless, saving nothing.
 
-```n/?demo=combat&pause&theme=ironclad&station=combat&lang=de
+```n/?demo=combat&pause&theme=ironclad&station=fight&lang=de
 ```
 
 ## Layout
@@ -125,12 +127,30 @@ A theme is a folder `themes/<id>/` with `theme.js` and `theme.css`, added to
 ```
 
 `station` is the entry from `stations.json` (`id, name, shortName, icon, widgets, context,
-prio`). Each `spec` has `kind`, `size` (`s m l xl`: how much room it wants), `prio` (1 most
+prio, was`). There are five: `fly fight work systems foot`; `was` lists the ids each replaced,
+and `api.stations.resolve(id)` maps an old id to its station. Each `spec` has `kind`, `size` (`s m l xl`: how much room it wants), `prio` (1 most
 important), `group` (keep together), `wide`, `compact`, plus kind-specific fields (`actions`,
 `items`, `title`). Where navigation lives (rail, tabs, a dial), how a station pages and how
 columns form are the shell's choice. Use `api.stations.list/current/suggested/following`,
 `api.stations.select(id)` and `api.stations.step(±1)`; `api.on("station" | "following" |
 "size", fn)` tells you when to redraw; `api.swipe(el, fn(±1))` gives safe swipe paging.
+
+Every shell also draws, on every station:
+
+- **the quick bar** from `api.chrome.quick` (a `quickbar` model, below): its keys, the
+  operator mode (show `value.op`, the game's, never the one just asked for; tap it for the
+  selector: `api.scoped(() => api.view(api.subModel("opmode", {modes})))` gives a view and its
+  dispose for a popover) and master mode when the ship has a choice;
+- **the status strip** from `api.chrome.strip` (a `strip` model): the ten lamps, each one a
+  shortcut: `api.goto(lampKey)` shows the station that deals with it and highlights its
+  sections (`shell.highlight(els)` if the shell has one, else the `.su-hl` class). It presses
+  nothing. Then hull, shields and hydrogen, and where the player is, said once on the deck;
+  leave out a reading the station shows in full (the shields on FIGHT).
+
+A widget whose model is `absent` (the ship hasn't the thing: no quantum drive, no shields) is
+not rendered; the deck redraws the station when that changes. A key whose
+`value.act[key].why` is set is refused here and now: show that word ("Seat", "Scan mode") in
+the key, and keep it pressable.
 
 ### The API (`api`) passed to everything
 
@@ -156,6 +176,8 @@ drawing    api.h(tag, attrs, ...kids), api.s(svgTag, …), api.icon(name, cls)
            api.reducedMotion(), api.calm()    reduce motion / calm alerts (settings or system)
            api.lamp(v) → {level: "ok"|"off"|"minor"|"major"|null, flash}
 reuse      api.baseView(model), api.actionButton(model, key, opts), api.emptyState(kind), api.view(model)
+chrome     api.chrome.quick / api.chrome.strip (models for the whole session), api.goto(lampKey)
+           api.subModel(kind, spec), api.scoped(fn) → [result, dispose()], api.pickTab(model, tab)
 other      api.settings.get/set/on, api.openSettings(), api.demo (scene control or null), api.themes
 ```
 
@@ -211,7 +233,8 @@ model.actions[key]  {id, label, short, icon, tone, mode, ms, keys, missing, guar
 model.value         derived values for the kind (below) plus:
   value.live          telemetry is live and the deck hears the PC (false: readouts unknown,
                       controls still work by keys)
-  value.act[key]      live state of each action: {on: bool|null, trans, assumed, known, stateless, na}
+  value.act[key]      live state of each action: {on: bool|null, trans, assumed, known, stateless, na, why}
+model.absent        the ship hasn't this (only while live): the deck leaves the widget out
 model.on(fn)        fn(value, prev) now and on every change (≤ once per frame)
 model.press(key, ph?) / model.hold(key) → release() / model.commit(key)
 model.describe()    a generic description, what the base view draws
@@ -221,22 +244,26 @@ model.describe()    a generic description, what the base view draws
 
 | kind | value | actions |
 |---|---|---|
-| `gear` | `has gear vtol hasVtol landed ralt speed nearGround` (gear/vtol: `up down lowering raising null`) | `gear vtol atc dock` |
+| `preflight` | `has plants engines hasDoors open locked` | `power ready doors locks` |
+| `gear` | `has gear vtol hasVtol landed ralt speed nearGround` (gear/vtol: `up down lowering raising null`) | `gear vtol dock` |
 | `mastermode` | `has mm ("nav"/"scm"/null) ready` | `nav scm` |
-| `instruments` | `has speed alt ralt vs hdg g gmax atm space landed` | `resetG` |
-| `ifcs` | `has items[{key, label, v: -1/0/1/null, action}] lamp` (spec `items` picks) | one per item key, `lamp` |
+| `instruments` | `has speed alt ralt vs hdg g gmax atm space landed` (spec `slim`: a strip of windows) | `resetG` |
+| `ifcs` | `has items[{key, label, v: -1/0/1/null, action}] lead more[]` (spec `items` picks, `lead` how many show before More) | one per item key |
 | `status` | `has name hull shields hasShields shieldsOn h2 qt hasQt boost boosting boostCrit` | — |
 | `annunciators` | `has lamps[{key, label, v, level, flash}]` (pwr wpn thr shld cool qdrv radr prox hit misl) | — |
-| `quantum` | `has phase (none off idle spooling ready travel cool) state spool cal ready dest eta dist fuel mm mmReady inQnav speed next` | `engage mode nav map` |
-| `power` | `has plants systems[{key: weapons/engines/shields, label, on}] others[{key, label, on}]` | `all ready weapons engines shields wUp wDown wMax wMin eUp… sUp… reset` |
+| `quantum` | `has phase (none off idle spooling ready travel cool) state spool cal ready dest eta dist fuel mm mmReady inQnav speed next` | `engage mode` |
+| `power` | `has plants systems[{key: weapons/engines/shields, label, on}] others[{key, label, on}] part` (spec `part: "assign"`: the assignment only) | `all ready weapons engines shields wUp wDown wMax wMin eUp… sUp… reset` |
 | `shields` | `has level faces[4 or 2 or 1] count drop[bool…] hits hit on fault` | `front back left right reset power` |
-| `doors` | `has hasDoors open locked lights lamp ports` | `doors locks ports lights lamp open close lock unlock` |
+| `doors` | `has hasDoors open locked lamp ports` | `doors locks ports lamp open close lock unlock` |
 | `opmode` | `op seated seat modes[{key, label, on}]` | one per mode, `next` |
-| `weapons` | `has preset presetName rows[{name, n, powered, ready, inPreset}] total ready powered gimbalsLocked staggered power armistice mm` | `power gimbals stagger pips missile` |
+| `weapons` | `has preset presetName rows[{name, n, powered, ready, inPreset}] total ready powered gimbalsLocked staggered power armistice mm mode ("guns"/"missiles"/null)` | `power gimbals stagger pips guns missiles` |
 | `countermeasures` | `has decoy noise missile` | `decoy noise panic` |
-| `targeting`, `actions`, `emotes`, `comms` | `items[actionId]` (spec `actions`) | keyed by action id |
-| `mining`, `salvage`, `scanning` | `has active op primary[] items[]` | `mode` + the tool's actions |
-| `vitals` | `has hp o2 food water temp bpm grav pres tox dead downed loco env{temp, rad, air}` | — |
+| `targeting`, `actions`, `emotes`, `comms` | `items[actionId] groups[{id, label, items}]` (spec `actions`, `groups`) | keyed by action id |
+| `mining`, `salvage`, `scanning` | `has active op primary[] items[] compact` | `mode` + the tool's actions |
+| `work` | `tab tabs[{key, label, on, active}]` (the tab follows the operator mode; `api.pickTab` picks one by hand until the mode changes) | — (render `api.view(api.subModel(tab))`) |
+| `quickbar` | `seated items[] ops[{key, mode, label, on}] op mm{cur, ready, options[{key, mode, label}]}` | the items, `op.<mode>`, `mm.<mode>` |
+| `strip` | `has lamps[] hull shields hasShields shieldsOn h2 name here path armistice crime loco` | — |
+| `vitals` | `has hp o2 food water temp bpm grav pres tox dead downed loco env{temp, rad, air} exposed` (spec `compact`: one band; `exposed`: outside, the environment leads) | — |
 | `location` | `has path[] here system juris armistice crime` | — |
 | `contract` | `has title giver obj done total ends left (s)` | — |
 | `wallet` | `uec` | — |

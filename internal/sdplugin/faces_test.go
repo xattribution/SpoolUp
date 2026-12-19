@@ -16,7 +16,7 @@ var t0 = time.UnixMilli(1_766_000_000_000)
 func testWorld(t *testing.T, patch map[string]any) *world {
 	t.Helper()
 	d := LoadData(dataDir)
-	if len(d.Catalog.Actions) < 200 || len(d.Catalog.Stations) != 10 || len(d.Icons) < 100 {
+	if len(d.Catalog.Actions) < 200 || len(d.Catalog.Stations) != 5 || len(d.Icons) < 100 {
 		t.Fatalf("data: %d actions, %d stations, %d icons", len(d.Catalog.Actions), len(d.Catalog.Stations), len(d.Icons))
 	}
 	var s map[string]any
@@ -268,13 +268,13 @@ func TestShieldsInfoStatusStation(t *testing.T) {
 		t.Errorf("not running: %+v", f)
 	}
 
-	if f, _ := stationFace(w, "combat", stationView{page: 1}, nil); f.Look != render.On || f.Label != "Combat" {
+	if f, _ := stationFace(w, "combat", stationView{page: 1}, nil); f.Look != render.On || f.Label != "Fight" { // a saved old id
 		t.Errorf("station shown: %+v", f)
 	}
 	if f, _ := stationFace(w, "combat", stationView{page: 0}, nil); f.Look != render.Plain {
 		t.Errorf("station not shown: %+v", f)
 	}
-	if f, _ := stationFace(w, "next", stationView{page: 9}, nil); f.Label != "Pilot" {
+	if f, _ := stationFace(w, "next", stationView{page: 4}, nil); f.Label != "Fly" {
 		t.Errorf("next wraps: %+v", f)
 	}
 	if f, _ := stationFace(w, "follow", stationView{follow: true}, nil); f.Look != render.On {
@@ -304,13 +304,11 @@ func TestDialFaces(t *testing.T) {
 
 func TestFollowContext(t *testing.T) {
 	cases := map[string]map[string]any{
-		"pilot":    nil,
-		"combat":   {"me.op": "combat"},
-		"mining":   {"me.op": "mining"},
-		"nav":      {"ship.q.state": "travel"},
-		"foot":     {"me.loco": "foot", "me.role": "", "me.op": ""},
-		"scanning": {"me.op": "scan"},
-		"":         {"me": nil, "ship": nil},
+		"fly":   {"ship.ann.hit": 0, "ship.ann.misl": 0},
+		"fight": {"me.op": "combat"},
+		"work":  {"me.op": "mining"},
+		"foot":  {"me.loco": "foot", "me.role": "", "me.op": ""},
+		"":      {"me": nil, "ship": nil},
 	}
 	for want, patch := range cases {
 		w := testWorld(t, patch)

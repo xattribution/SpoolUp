@@ -30,7 +30,7 @@ html[data-theme="deadfront-steel"] {
 html[data-theme="deadfront-steel"][data-df-night] { --key-mom: rgba(218, 236, 252, .62); --steel: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #5b646d, #4a525a 60%, #545d66); --steel-dk: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #353d45, #2a3138); }
 
 /* a machined plate with countersunk screws in its corners */
-.df-s :is(.df-brow, .df-wing, .df-dock) {
+.df-s :is(.df-brow, .df-wing, .df-dock, .df-sill) {
   background: radial-gradient(circle at .75rem .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
     radial-gradient(circle at calc(100% - .75rem) .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
     radial-gradient(circle at .75rem calc(100% - .75rem), #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,

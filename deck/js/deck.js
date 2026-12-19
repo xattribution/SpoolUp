@@ -5,7 +5,7 @@ import { bindPress, bindSwipe } from "./core/input.js";
 import { t, tr, tns, getLang } from "./core/i18n.js";
 import * as fmt from "./core/format.js";
 import { icon } from "./core/icons.js";
-import { createModel } from "./widgets/index.js";
+import { createModel, pickTab } from "./widgets/index.js";
 import { baseView, emptyState, actionButton } from "./base-views/index.js";
 import { lamp } from "./widgets/index.js";
 import { openSettings } from "./screens/settings.js";
@@ -66,13 +66,44 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
     openSettings: () => openSettings({ api, settings, themes: api.themes, demo }),
     demo: demo || null,
     themes: [],
+    /** A model of any kind, made now and dropped with the station (or the shell, if made there). */
+    subModel(kind, spec = {}) { const m = createModel(kind, { kind, ...spec }, { store, actions }); keep(() => m.destroy()); return m; },
+    /** Runs fn with its subscriptions and bindings kept apart: returns [result, dispose()] (a popover). */
+    scoped(fn) { const mine = [], prev = scope; scope = mine; try { return [fn(), () => { for (const un of mine.splice(0)) un(); }]; } finally { scope = prev; } },
+    /** Pick a WORK tab by hand: navigation only, it presses nothing. */
+    pickTab: (model, tab) => pickTab(model, tab),
+    /** The quick bar and status strip models, for the shell (the same all session). */
+    chrome: null,
+    /**
+     * A warning lamp's shortcut (stations.json `shortcuts`): show the station that deals with
+     * it and briefly highlight its sections. Navigation only: it never presses anything.
+     */
+    goto(lampKey) {
+      const sc = stations.shortcuts[lampKey];
+      if (!sc) return false;
+      const target = stations.resolve(sc.station);
+      if (!target) return false;
+      ev.emit("goto", { key: lampKey, ...sc });
+      wanted = sc.kinds || [];
+      if (stations.current && stations.current.id === target.id) highlight();
+      else stations.select(target.id, true);
+      return true;
+    },
   };
+  let wanted = null;
 
   function renderView(model) {
     const fn = theme.views && theme.views[model.kind];
     try { if (fn) return fn(model, api); } catch (e) { console.error(`theme view ${model.kind}`, e); }
     return baseView(model, api);
   }
+
+  // ---- the quick bar and the status strip: one model each for the whole session ----
+  api.chrome = {
+    quick: createModel("quickbar", { kind: "quickbar", ...stations.quickbar }, { store, actions }),
+    strip: createModel("strip", { kind: "strip" }, { store, actions }),
+  };
+  shellScope.push(() => { api.chrome.quick.destroy(); api.chrome.strip.destroy(); });
 
   // ---- the shell, alerts, ambient ----
   const shell = theme.mountShell(root, api);
@@ -82,26 +113,45 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
   const ambient = theme.ambient ? theme.ambient(api, root) : null;
 
   // ---- stations ----
-  let models = [], widgetScope = [], shown = null, emptyKind = null;
+  // A widget whose model says the ship hasn't the thing (no quantum drive, no shields) is left
+  // out; when that changes (another ship), the station is drawn again.
+  let models = [], widgetScope = [], shown = null, emptyKind = null, items = [], absentSig = "", redraw = 0;
   function render() {
     const st = stations.current;
     for (const un of widgetScope) un();
     for (const m of models) m.destroy();
-    models = []; widgetScope = [];
+    models = []; widgetScope = []; items = [];
     if (!st) return;
     scope = widgetScope;
-    const items = [];
-    for (const spec of st.widgets || []) {
-      const model = createModel(spec.kind, spec, { store, actions });
-      models.push(model);
+    const all = (st.widgets || []).map((spec) => ({ spec, model: createModel(spec.kind, spec, { store, actions }) }));
+    models = all.map((x) => x.model);
+    absentSig = models.map((m) => (m.absent ? 1 : 0)).join("");
+    for (const { spec, model } of all) {
+      if (model.absent) continue;
       let el;
       try { el = renderView(model); } catch (e) { console.error(e); el = baseView(model, api); }
+      el.dataset.kind = el.dataset.kind || spec.kind;
       items.push({ spec, model, el });
     }
+    for (const m of models) widgetScope.push(m.on(() => {
+      if (models.map((x) => (x.absent ? 1 : 0)).join("") === absentSig) return;
+      clearTimeout(redraw); redraw = setTimeout(render, 250);
+    }));
     scope = shellScope;
     shown = st.id;
     shell.showStation(st, items);
     updateEmpty(true);
+    if (wanted) requestAnimationFrame(highlight);
+  }
+  // the sections a lamp shortcut asked for: in view, and lit briefly
+  function highlight() {
+    const kinds = wanted || [];
+    wanted = null;
+    const els = items.filter((it) => kinds.includes(it.spec.kind)).map((it) => it.el);
+    if (!els.length) return;
+    if (shell.highlight) { shell.highlight(els); return; }
+    els[0].scrollIntoView && els[0].scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    for (const el of els) { el.classList.remove("su-hl"); void el.offsetWidth; el.classList.add("su-hl"); clearTimeout(el.__hl); el.__hl = setTimeout(() => el.classList.remove("su-hl"), 1900); }
   }
   // Station-level empty states
   function updateEmpty(force) {
@@ -110,7 +160,7 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
     let k = null;
     if (link.game && link.game !== "ingame") k = "waiting";
     else if (me && me.dead) k = "dead";
-    else if (link.telemetry === "live" && me && !ship && shown && !["foot", "social"].includes(shown)) k = "noship";
+    else if (link.telemetry === "live" && me && !ship && shown && shown !== "foot" && me.role !== "gunner") k = "noship";
     if (k === emptyKind && !force) return;
     emptyKind = k;
     shell.showEmpty && shell.showEmpty(k, k ? emptyState(k, api) : null);
@@ -135,7 +185,7 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
 
   render();
   return {
-    api, render,
+    api, render, highlight: () => highlight(),
     destroy() {
       for (const un of widgetScope) un();
       for (const m of models) m.destroy();

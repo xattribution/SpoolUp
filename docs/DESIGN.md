@@ -36,6 +36,48 @@ and the icon style. How a theme is built is in
   color. If a theme can't say something with the theme API yet, extend the API
   rather than settle for a recolor.
 
+## Stations: function first
+
+The deck is organized by what the player is doing, not by the ship's systems.
+Five stations, each one a job:
+
+| station | when | what |
+|---|---|---|
+| **FLY** | in the pilot seat (the default seated) | preflight (main power, flight ready, doors, locks), landing gear and VTOL, the quantum drive, the flight assists and a slim instrument strip |
+| **FIGHT** | weapons hot, in a turret, or a hit or missile lamp (held 20 s after it goes dark) | shields by face, countermeasures, weapons with guns or missiles, power assignment, targeting and a quick scan |
+| **WORK** | the mining, salvage or scan operator mode | the instrument strip and the three tools as tabs that follow the mode |
+| **SYSTEMS** | by hand | power switches and assignment, doors and locks, crew, emergency, performance |
+| **ON FOOT** | on foot or in EVA | vitals in one band, the contract large, the wallet, comms and emotes in groups |
+
+Why:
+
+- **Every pane earns its space.** Nine and ten stations split one job across
+  pages (Pilot, Navigation and Power for one flight) and repeated widgets
+  (master mode on four stations, status on five). Five stations hold the same
+  actions with no duplicates. A reading or control appears once per screen.
+- **Things used all the time are never a page away.** The quick bar (mobiGlas,
+  Star Map, chat, contacts, third person, lights, ATC, push-to-talk, the
+  operator mode and master mode; on foot the flashlight, helmet and inventory)
+  and the status strip (the ten warning lamps, hull, shields, hydrogen and the
+  location, said once) are on every station, drawn in each theme's own
+  material. Every action marked `common` in the catalog is one tap away
+  (`check-models.mjs` checks it).
+- **A lamp says where to go.** Tapping a warning lamp shows the station that
+  deals with it and lights those sections for a moment (PWR, THR and COOL go
+  to power; WPN to the weapons; SHLD and HIT to the shields; MISL to the
+  countermeasures; QDRV to the quantum drive; RADR to the scan; PROX to the
+  landing gear). It is navigation: it never presses anything.
+- **What isn't there isn't drawn.** A ship without a quantum drive has no
+  quantum section and no NAV mode; without shields, no shield section. A key
+  the game refuses here and now (emotes in a seat, a scan outside scan mode)
+  stays pressable and says why in one word.
+- **Only the game's word for a state.** An operator mode, a weapons mode or a
+  master mode shows as selected when the game says so, not when it was asked
+  for. A toggle the game doesn't report (helmet, flashlight) is a plain button;
+  only explicit On and Off actions show the state they set.
+- **Copy is labels, values and commands.** No sentences under controls, no
+  reassurance, no slogans; things are named by what they do.
+
 ## The four themes
 
 **Meridian**, the reference theme: a precision glass flight instrument. Deep

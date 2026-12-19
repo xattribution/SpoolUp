@@ -1,11 +1,15 @@
 // The widget model: theme-independent logic behind each widget kind.
 //
-// A kind is defined with defineWidget({kind, title, paths, actions, derive, describe, tick}):
+// A kind is defined with defineWidget({kind, title, paths, actions, derive, describe, tick, absent, why}):
 //   paths      state paths it reads (the model updates when any of them change)
 //   actions    (spec) → {key: actionId}   the actions it offers, by role
 //   derive     (get, spec, model) → plain object of derived values (the model's `value`)
 //   describe   (value, model) → generic description used by the base view (see base-views)
 //   tick       ms: also recompute on a timer (countdowns)
+//   absent     (get, spec) → true when the ship has no such thing (no quantum drive, no
+//              shields): the deck leaves the widget out. Unknown is never absent.
+//   why        (get, key, spec) → a reason word key ("seat", "scan") when the game refuses
+//              that action right now; the view shows the word (value.act[key].why)
 //
 // createModel(kind, spec, ctx) gives the object every view receives:
 //   model.kind, .spec, .title, .size, .prio
@@ -13,6 +17,8 @@
 //   model.value.act[key] {on, trans, assumed, known} live state of each offered action
 //   model.actions[key]   {id, label, short, icon, tone, mode, ms, keys, missing, guard}
 //   model.on(fn)         fn(value, prev) now and on every change; returns unsubscribe
+//   model.absent         the ship has no such thing (see `absent`)
+//   model.refresh()      recompute now (a view's own choice changed what derive returns)
 //   model.press(key, ph) one press of that action (key or raw action id)
 //   model.hold(key)      `down` now; returns release()
 //   model.commit(key)    one press for a confirm-style gesture (actions.commit: a hold action
@@ -47,7 +53,9 @@ export function createModel(kind, spec, ctx) {
     title: spec.title ? tr({ label: spec.title, i18n: spec.i18n }, "label") : t(def.title || "w." + def.kind),
     actions: handles,
     value: {},
+    absent: false,
     on(fn) { listeners.add(fn); try { fn(model.value, null); } catch (e) { console.error(e); } return () => listeners.delete(fn); },
+    refresh() { lastJson = ""; recompute(); },
     press(key, ph = "tap") { const id = handles[key]?.id || key; return actions.press(id, ph); },
     hold(key) { return actions.hold(handles[key]?.id || key); },
     commit(key) { return actions.commit(handles[key]?.id || key); },
@@ -61,8 +69,14 @@ export function createModel(kind, spec, ctx) {
     // live: the game's telemetry flows AND this deck hears the core (a dropped link is stale)
     v.live = get("link.telemetry") === "live" && (get("deck.link") ?? "open") === "open";
     v.act = {};
-    for (const key in handles) v.act[key] = actions.state(handles[key].id);
-    const json = JSON.stringify(v);
+    for (const key in handles) {
+      const st = actions.state(handles[key].id);
+      const why = def.why ? def.why(get, key, spec) : null;
+      v.act[key] = why ? { ...st, why: t("why." + why) } : st;
+    }
+    // a thing the ship doesn't have; while not live nothing is known, so nothing is absent
+    model.absent = !!(def.absent && v.live && def.absent(get, spec));
+    const json = JSON.stringify(v) + model.absent;
     if (json === lastJson) return;
     lastJson = json;
     const prev = model.value;

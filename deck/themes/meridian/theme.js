@@ -3,6 +3,7 @@
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
 import * as misc from "./views-misc.js";
+import { key } from "./parts.js";
 
 export const meta = {
   id: "meridian", name: "Meridian", version: 1, by: "SpoolUp",
@@ -45,7 +46,7 @@ export const strings = {
 
 export const views = {
   status: flight.status, annunciators: flight.annunciators, instruments: flight.instruments, gear: flight.gear,
-  mastermode: flight.mastermode, ifcs: flight.ifcs,
+  mastermode: flight.mastermode, ifcs: flight.ifcs, preflight: flight.preflight, work: misc.work,
   quantum: ship.quantum, power: ship.power, shields: ship.shields, doors: ship.doors, opmode: ship.opmode,
   emergency: ship.emergency, perf: ship.perf,
   countermeasures: misc.countermeasures, weapons: misc.weapons, vitals: misc.vitals, location: misc.location,
@@ -95,23 +96,25 @@ export function mountShell(root, api) {
     tabs.set(st.id, b); tabList.append(b);
   }
 
-  // Status row
+  // Status row: the link, the ship and where it is (shown once, here), the chips
   const linkDot = h("i", { class: "lk-dot" }), linkTxt = h("span", { class: "lk-txt" });
   const link = h("div", { class: "st-link" }, linkDot, linkTxt);
-  const shipName = h("b", { class: "st-ship" }), crumb = h("span", { class: "st-crumb" });
+  const shipName = h("b", { class: "st-ship" }), crumb = h("span", { class: "st-crumb" }), here = h("b", { class: "st-here" });
   const chips = h("div", { class: "st-chips" });
   const chArm = h("span", { class: "chip", data: { tone: "ok" } }), chCrime = h("span", { class: "chip", data: { tone: "danger", fill: "1" } }), chFocus = h("span", { class: "chip", data: { tone: "caution" } });
   chips.append(chFocus, chArm, chCrime);
-  const status = h("header", { class: "m-top" }, link, h("div", { class: "st-id" }, shipName, crumb), chips);
+  const status = h("header", { class: "m-top" }, link, h("div", { class: "st-id" }, shipName, h("span", { class: "st-where" }, crumb, here)), chips);
   if (api.demo) status.append(demoControl(api));
 
+  const strip = stripBar(api);
+  const quick = quickBar(api);
   const alertHost = h("div", { class: "m-alerts", "aria-live": "assertive" });
   const hint = h("div", { class: "m-hint" });
   const cols = h("div", { class: "m-cols" });
   const emptyHost = h("div", { class: "m-emptyhost" });
   const stage = h("div", { class: "m-stage" }, cols, emptyHost);
   const edge = h("div", { class: "m-edge", "aria-hidden": "true" });
-  const main = h("div", { class: "m-main" }, status, alertHost, hint, stage);
+  const main = h("div", { class: "m-main" }, status, strip.el, alertHost, hint, stage, quick.el);
   const app = h("div", { class: "m-app" }, rail, main, edge);
   root.append(app);
   api.swipe(stage, (d) => { api.sound("nav"); api.stations.step(d); });
@@ -137,14 +140,16 @@ export function mountShell(root, api) {
     let state, txt;
     if (l.conn === "lost" || l.conn === "connecting") { state = "off"; txt = t("link." + l.conn); }
     else if (l.game && l.game !== "ingame") { state = "off"; txt = t("link.offline"); }
+    else if (l.telemetry === "live" && l.actionsOff) { state = "keys"; txt = t("link.actionsOff"); }
     else if (l.telemetry === "live") { state = "live"; txt = l.demo ? t("link.demo") : t("link.live"); }
     else if (l.keys) { state = "keys"; txt = t("link.keys"); }
     else { state = "off"; txt = t("link.offline"); }
     setData(link, "s", state);
     setText(linkTxt, txt + (l.latency != null && state !== "off" && !l.demo ? `  ${l.latency} ms` : ""));
     setText(shipName, sh ? sh.name || sh.cls || "" : me ? (me.loco === "eva" ? "EVA" : t("scene.onfoot")) : "");
-    const path = me && me.loc && Array.isArray(me.loc.path) ? me.loc.path : [];
-    setText(crumb, path.join("\u2002›\u2002"));
+    const path = me && me.loc && Array.isArray(me.loc.path) ? me.loc.path.filter(Boolean) : [];
+    setText(crumb, path.slice(0, -1).join("\u2002›\u2002") + (path.length > 1 ? "\u2002›\u2002" : ""));
+    setText(here, path[path.length - 1] || "");
     const arm = me && me.loc ? me.loc.armistice : null;
     setText(chArm, arm ? t("loc.armistice") : ""); setData(chArm, "hide", arm ? null : "1");
     const cs = me ? me.crime : 0;
@@ -157,13 +162,20 @@ export function mountShell(root, api) {
     setData(app, "q", sh && sh.q ? sh.q.state : null);
   }
   for (const p of ["link", "deck", "me.loc", "me.crime", "me.loco", "ship.name", "ship.q.state", "ship"]) api.store.on(p, updateStatus);
+  // a lamp's shortcut lights the station's tab as it goes there
+  api.on("goto", () => updateTabs());
   updateStatus();
   updateTabs();
 
   let current = null;
   return {
     alertHost, edge, app,
+    highlight(els) {
+      els[0].scrollIntoView({ block: "nearest", behavior: api.reducedMotion() ? "auto" : "smooth" });
+      for (const el of els) { el.classList.remove("m-hl"); void el.offsetWidth; el.classList.add("m-hl"); clearTimeout(el.__hl); el.__hl = setTimeout(() => el.classList.remove("m-hl"), 1900); }
+    },
     showStation(station, items) {
+      strip.station(items.map((it) => it.spec.kind));
       const n = columnCount(api.size);
       cols.textContent = "";
       setData(app, "station", station.id);
@@ -179,7 +191,23 @@ export function mountShell(root, api) {
         const all = items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.spec.prio || 2) - (b.it.spec.prio || 2) || a.i - b.i).map((x) => x.it);
         groups = [{ id: 0, items: all, w: 1, wide: false }];
       }
-      const columns = partition(groups, n);
+      // a portrait tablet: the station's wide widget (the quantum drive, the power board) runs
+      // across the top, the rest in two columns under it
+      let host = cols, rest = groups;
+      setData(cols, "port", null);
+      if (n === 2 && api.size.cls === "tablet" && api.size.orient === "portrait") {
+        const wide = items.filter((it) => it.spec.wide);
+        if (wide.length && items.length > wide.length) {
+          setData(cols, "port", "1");
+          const top = h("div", { class: "m-col m-top-row" });
+          for (const it of wide) { it.el.style.flexGrow = "1"; top.append(it.el); }
+          host = h("div", { class: "m-port" });
+          cols.append(top, host);
+          rest = groups.map((g) => ({ ...g, items: g.items.filter((it) => !it.spec.wide) })).filter((g) => g.items.length);
+          rest.forEach((g) => { g.w = g.items.reduce((a, it) => a + (WEIGHT[it.spec.size] || 2), 0); g.wide = false; });
+        }
+      }
+      const columns = partition(rest, Math.min(n, rest.length || 1));
       for (const colGroups of columns) {
         const wide = colGroups.some((g) => g.wide);
         const col = h("div", { class: "m-col", style: { flexGrow: wide && columns.length > 1 ? (columns.length === 2 ? "1.2" : "1.45") : "1" } });
@@ -187,7 +215,7 @@ export function mountShell(root, api) {
           it.el.style.flexGrow = String(WEIGHT[it.spec.size] || 2);
           col.append(it.el);
         }
-        cols.append(col);
+        host.append(col);
       }
       if (current !== station.id) { stage.classList.remove("in"); void stage.offsetWidth; stage.classList.add("in"); stage.scrollTop = 0; }
       current = station.id;
@@ -200,6 +228,104 @@ export function mountShell(root, api) {
     },
     destroy() { app.remove(); },
   };
+}
+
+/**
+ * The status strip: the ten warning lamps (each opens the station that deals with it,
+ * api.goto: navigation only), hull, shields and hydrogen. A reading the station shows in
+ * full (the shields on FIGHT) leaves the strip. Without a ship the strip folds away.
+ */
+function stripBar(api) {
+  const { h, t, fmt, setData, setText } = api;
+  const m = api.chrome.strip;
+  const lamps = h("div", { class: "sb-lamps", role: "group", "aria-label": t("lamps") });
+  const lampEls = m.value.lamps.map((l) => {
+    const b = h("button", { class: "sb-l", type: "button", data: { k: l.key }, "aria-label": l.label }, h("b", { text: l.label }), h("i"));
+    api.bind(b, { mode: "tap", sound: "nav", haptic: "nav", onFire: () => api.goto(l.key) });
+    lamps.append(b);
+    return b;
+  });
+  const mini = (k, label) => { const n = h("b", { class: "sb-n" }), fill = h("i"); const el = h("span", { class: "sb-m", data: { k } }, h("span", { class: "sb-ml", text: label }), h("span", { class: "sb-bar" }, fill), n); return { el, n, fill }; };
+  const hull = mini("hull", t("hull")), shld = mini("shields", t("shields")), h2 = mini("h2", "H2");
+  const el = h("div", { class: "m-strip" }, lamps, h("div", { class: "sb-minis" }, hull.el, shld.el, h2.el));
+  const tone = (r, lo, mid) => (r == null ? null : r < lo ? "danger" : r < mid ? "caution" : null);
+  const set = (x, r, tn, off) => {
+    const known = r != null && !off;
+    setText(x.n, off ? t("off").toUpperCase() : known ? fmt.percent(r).v + "%" : "—");
+    api.setStyle(x.fill, "transform", `scaleX(${known ? Math.max(0, Math.min(1, r)).toFixed(3) : 0})`);
+    setData(x.el, "tone", known ? tn : null); setData(x.el, "unknown", known || off ? null : "1");
+  };
+  let kinds = [];
+  m.on((v) => {
+    setData(el, "none", v.has ? null : "1");
+    v.lamps.forEach((l, i) => { setData(lampEls[i], "level", v.live ? l.level : null); setData(lampEls[i], "flash", v.live && l.flash ? "1" : null); });
+    set(hull, v.live ? v.hull : null, tone(v.hull, 0.3, 0.5));
+    set(shld, v.live ? v.shields : null, tone(v.shields, 0.25, 0.4), v.live && v.shieldsOn === false);
+    setData(shld.el, "hide", v.hasShields === false || kinds.includes("shields") ? "1" : null);
+    set(h2, v.live ? v.h2 : null, tone(v.h2, 0.15, 0.3));
+  });
+  return { el, station(k) { kinds = k; m.refresh(); } };
+}
+
+/**
+ * The quick bar: a slim glass rail of what is used all the time (seated or on foot), the
+ * operator mode (tap it for the selector) and master mode. One row on a tablet; a row that
+ * scrolls sideways on a phone.
+ */
+function quickBar(api) {
+  const { h, t, setData, setText } = api;
+  const m = api.chrome.quick;
+  const row = h("div", { class: "qb-keys" });
+  const keys = new Map();
+  const opBtn = h("button", { class: "qb-op", type: "button", "aria-haspopup": "dialog" }, h("span", { class: "qb-cap", text: t("mode") }), h("b", { class: "qb-opv" }), api.icon("up", "qb-oi"));
+  const mmSeg = h("div", { class: "qb-mm" });
+  const mmKeys = new Map();
+  const el = h("nav", { class: "m-quick", "aria-label": t("w.quickbar") }, row, h("div", { class: "qb-side" }, opBtn, mmSeg));
+  let pop = null, dispose = null;
+  const closePop = () => { if (pop) { pop.remove(); pop = null; dispose && dispose(); dispose = null; api.setAttr(opBtn, "aria-expanded", "false"); } };
+  api.bind(opBtn, {
+    mode: "tap", sound: "nav", haptic: false,
+    onFire() {
+      if (pop) { closePop(); return; }
+      // the operator mode selector: the theme's opmode view, each mode one press
+      let sub;
+      const [view, done] = api.scoped(() => { sub = api.subModel("opmode", { modes: m.value.ops.map((o) => o.mode) }); return api.view(sub); });
+      dispose = done;
+      view.classList.add("qb-popview");
+      const scrim = h("div", { class: "su-pop-scrim" });
+      scrim.addEventListener("pointerdown", (e) => { e.preventDefault(); closePop(); });
+      pop = h("div", { class: "qb-pop", role: "dialog" }, scrim, view);
+      document.body.append(pop);
+      api.setAttr(opBtn, "aria-expanded", "true");
+      sub.on((v, prev) => { if (prev && v.op !== prev.op && v.op) setTimeout(closePop, 450); });
+    },
+  });
+  m.on((v) => {
+    const want = v.items;
+    if (row.dataset.sig !== want.join(",")) {
+      row.dataset.sig = want.join(",");
+      row.textContent = "";
+      for (const id of want) {
+        let x = keys.get(id);
+        if (!x) { x = key(api, m, id, { cls: "qb-k" }); keys.set(id, x); }
+        if (x) row.append(x.el);
+      }
+    }
+    for (const id of want) { const x = keys.get(id); x && x.update(v.act[id], ""); }
+    setData(opBtn, "hide", v.ops.length ? null : "1");
+    setText(opBtn.querySelector(".qb-opv"), v.op && v.live ? t("op." + v.op) : "—");
+    setData(mmSeg, "hide", v.mm ? null : "1");
+    if (v.mm) {
+      const sig = v.mm.options.map((o) => o.key).join(",");
+      if (mmSeg.dataset.sig !== sig) {
+        mmSeg.dataset.sig = sig; mmSeg.textContent = "";
+        for (const o of v.mm.options) { let x = mmKeys.get(o.key); if (!x) { x = key(api, m, o.key, { label: o.label, icon: false, cls: "mm-k" }); mmKeys.set(o.key, x); } mmSeg.append(x.el); }
+      }
+      for (const o of v.mm.options) { const x = mmKeys.get(o.key); x.update(null, ""); setData(x.el, "sel", v.live && v.mm.cur === o.mode ? "1" : null); setData(x.el, "spool", v.live && v.mm.cur === o.mode && v.mm.ready === false ? "1" : null); }
+    }
+    if (!v.ops.length) closePop();
+  });
+  return { el };
 }
 
 function demoControl(api) {

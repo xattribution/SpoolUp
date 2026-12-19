@@ -15,6 +15,10 @@ defineWidget({
       grav: n("grav"), pres: n("pres"), tox: n("tox"), dead: me ? bool(me.dead) : null, downed: me ? bool(me.downed) : null,
       loco: me ? me.loco || null : null,
       env: { temp: env ? num(env.temp) : null, rad: env ? num(env.rad) : null, air: env ? bool(env.air) : null },
+      // outside: in EVA, or where the air, the pressure or the gravity isn't a station's or a
+      // ship's (a planet or a moon): then pressure, outside temperature, air, radiation and
+      // gravity come first
+      exposed: !!me && (me.loco === "eva" || (env && env.air === false) || (num(me.pres) != null && me.pres < 0.9) || (num(me.grav) != null && me.grav > 0.02 && me.grav < 0.9) || (env && num(env.rad) > 0.05)),
     };
   },
   describe: (v) => ({
@@ -24,6 +28,7 @@ defineWidget({
       { label: t("v.water"), fmt: F.percent(v.water), ratio: v.water }, { label: t("v.bpm"), fmt: F.bpm(v.bpm) },
       { label: t("v.temp"), fmt: F.temp(v.temp) }, { label: t("env.temp"), fmt: F.temp(v.env.temp) },
       { label: t("env.air"), text: v.env.air == null ? "—" : v.env.air ? t("env.breathable") : t("env.unbreathable"), tone: v.env.air === false ? "caution" : null },
+      { label: t("v.pres"), fmt: F.pressure(v.pres) }, { label: t("v.grav"), fmt: F.gforce(v.grav) },
     ],
   }),
 });

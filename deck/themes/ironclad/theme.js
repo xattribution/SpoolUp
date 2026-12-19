@@ -5,7 +5,7 @@
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
 import * as misc from "./views-misc.js";
-import { tx } from "./parts.js";
+import { tx, push, seg, ladder } from "./parts.js";
 
 // Legends Ironclad adds to the deck's own strings, in the deck's four languages (api.tt).
 export const strings = {
@@ -66,7 +66,7 @@ export const haptics = {
 
 export const views = {
   status: flight.status, annunciators: flight.annunciators, instruments: flight.instruments, gear: flight.gear,
-  mastermode: flight.mastermode, ifcs: flight.ifcs,
+  mastermode: flight.mastermode, ifcs: flight.ifcs, preflight: flight.preflight, work: misc.work,
   quantum: ship.quantum, power: ship.power, shields: ship.shields, doors: ship.doors, opmode: ship.opmode,
   emergency: ship.emergency, perf: ship.perf,
   countermeasures: misc.countermeasures, weapons: misc.weapons, vitals: misc.vitals, location: misc.location,
@@ -158,7 +158,9 @@ export function mountShell(root, api) {
   more.addEventListener("click", () => { api.sound("nav"); setData(drawer, "on", drawer.dataset.on ? null : "1"); });
 
   const wash = h("div", { class: "ic-wash", "aria-hidden": "true" });
-  const app = h("div", { class: "ic-app" }, top, stage, nav, drawer, wash);
+  const strip = stripPanel(api);
+  const quick = quickPanel(api);
+  const app = h("div", { class: "ic-app" }, top, strip.el, stage, quick.el, nav, drawer, wash);
   root.append(app);
 
   function updateTabs() {
@@ -188,6 +190,7 @@ export function mountShell(root, api) {
     let state, txt;
     if (l.conn === "lost" || l.conn === "connecting") { state = "off"; txt = t("link." + l.conn); }
     else if (l.game && l.game !== "ingame") { state = "off"; txt = t("link.offline"); }
+    else if (l.telemetry === "live" && l.actionsOff) { state = "keys"; txt = t("link.actionsOff"); }
     else if (l.telemetry === "live") { state = "live"; txt = l.demo ? t("link.demo") : t("link.live"); }
     else if (l.keys) { state = "keys"; txt = t("link.keys"); }
     else { state = "off"; txt = t("link.offline"); }
@@ -195,7 +198,8 @@ export function mountShell(root, api) {
     setText(linkTxt, txt + (l.latency != null && state !== "off" && !l.demo ? ` ${l.latency}ms` : ""));
     const telOff = l.game === "ingame" && l.telemetry && l.telemetry !== "live" && l.conn === "open";
     setText(shipTxt, sh ? sh.name || sh.cls || "" : me ? (me.loco === "eva" ? "EVA" : t("scene.onfoot")) : telOff ? t("link.telemetryOff") : l.game && l.game !== "ingame" ? t("empty.waiting") : "");
-    const path = me && me.loc && Array.isArray(me.loc.path) ? me.loc.path : [];
+    // where the player is, once on the whole deck
+    const path = me && me.loc && Array.isArray(me.loc.path) ? me.loc.path.filter(Boolean) : [];
     setText(pathTxt, path.join(" › "));
     const arm = me && me.loc ? me.loc.armistice : null;
     setText(chArm, arm ? t("loc.armistice") : ""); setData(chArm, "hide", arm ? null : "1");
@@ -212,7 +216,12 @@ export function mountShell(root, api) {
   let current = null, layoutToken = 0;
   return {
     app, mc, mw, msg, alertTxt, alertN, alertLine, wash,
+    highlight(els) {
+      els[0].scrollIntoView({ block: "nearest", behavior: api.reducedMotion() ? "auto" : "smooth" });
+      for (const el of els) { el.classList.remove("ic-hl"); void el.offsetWidth; el.classList.add("ic-hl"); clearTimeout(el.__hl); el.__hl = setTimeout(() => el.classList.remove("ic-hl"), 1900); }
+    },
     showStation(station, items) {
+      strip.station(items.map((it) => it.spec.kind));
       const n = columnCount(api.size);
       cols.textContent = "";
       setData(app, "station", station.id);
@@ -265,6 +274,102 @@ export function mountShell(root, api) {
     },
     destroy() { app.remove(); html.style.removeProperty("--k"); },
   };
+}
+
+/**
+ * The status strip: the annunciator panel (ten lamps, each a button that opens the station
+ * that deals with it: navigation only) and seven-segment windows for hull, shields and
+ * hydrogen. A reading the station shows in full (the shields on FIGHT) leaves the strip.
+ */
+function stripPanel(api) {
+  const { h, t, fmt, setData } = api;
+  const m = api.chrome.strip;
+  const grid = h("div", { class: "is-ann", role: "group", "aria-label": t("lamps") });
+  const tiles = m.value.lamps.map((l) => {
+    const b = h("button", { class: "an-t is-t", type: "button", data: { k: l.key }, "aria-label": l.label }, h("b", { text: l.label }));
+    api.bind(b, { mode: "tap", sound: "detent", haptic: "nav", onFire: () => api.goto(l.key) });
+    grid.append(b);
+    return b;
+  });
+  const win = (k, label) => { const n = seg(api, 3, "is-sg"), lad = ladder(api, 8, "is-lad"); const el = h("div", { class: "is-w", data: { k } }, h("b", { class: "is-wl", text: label }), n.el, lad.el); return { el, n, lad }; };
+  const hull = win("hull", t("hull")), shld = win("shields", t("shields")), h2 = win("h2", tx(api, "h2"));
+  const el = h("div", { class: "ic-strip" }, grid, h("div", { class: "is-wins" }, hull.el, shld.el, h2.el));
+  let kinds = [];
+  const tone = (r, lo, mid) => (r == null ? null : r < lo ? "danger" : r < mid ? "caution" : null);
+  const set = (x, r, tn, off) => { x.n.update(off ? { v: "OFF", u: "", unknown: true } : fmt.percent(r), r == null || off ? null : tn); x.lad.set(off ? null : r, r == null ? null : tn); };
+  m.on((v) => {
+    const known = v.hasLamps && v.live;
+    setData(el, "none", v.has ? null : "1");
+    setData(grid, "unknown", known ? null : "1");
+    v.lamps.forEach((l, i) => { setData(tiles[i], "level", known ? l.level || "unk" : "unk"); setData(tiles[i], "flash", known && l.flash ? "1" : null); });
+    set(hull, v.live ? v.hull : null, tone(v.hull, 0.3, 0.5));
+    set(shld, v.live ? v.shields : null, tone(v.shields, 0.25, 0.4), v.live && v.shieldsOn === false);
+    setData(shld.el, "hide", v.hasShields === false || kinds.includes("shields") ? "1" : null);
+    set(h2, v.live ? v.h2 : null, tone(v.h2, 0.15, 0.3));
+  });
+  return { el, station(k) { kinds = k; m.refresh(); } };
+}
+
+/**
+ * The quick bar: a row of illuminated pushbuttons for what is used all the time (seated or
+ * on foot), the operator mode (an LCD button: press it for the selector) and master mode
+ * (NAV / SCM, interlocked).
+ */
+function quickPanel(api) {
+  const { h, t, setData, setText } = api;
+  const m = api.chrome.quick;
+  const row = h("div", { class: "qb-row" });
+  const keys = new Map();
+  const opLcd = h("b", { class: "qb-lcd" });
+  const opBtn = h("button", { class: "ic-pb qb-op", type: "button", "aria-haspopup": "dialog" }, h("span", { class: "pb-cap" }, h("span", { class: "qb-opk", text: t("mode") }), opLcd));
+  const mm = h("div", { class: "qb-mm" });
+  const mmKeys = new Map();
+  const el = h("nav", { class: "ic-quick", "aria-label": t("w.quickbar") }, row, h("div", { class: "qb-side" }, opBtn, mm));
+  let pop = null, dispose = null;
+  const close = () => { if (pop) { pop.remove(); pop = null; dispose && dispose(); dispose = null; } };
+  api.bind(opBtn, {
+    mode: "tap", sound: "detent", haptic: "toggle",
+    onFire() {
+      if (pop) { close(); return; }
+      let sub;
+      const [view, done] = api.scoped(() => { sub = api.subModel("opmode", { modes: m.value.ops.map((o) => o.mode) }); return api.view(sub); });
+      dispose = done;
+      const scrim = h("div", { class: "su-pop-scrim" });
+      scrim.addEventListener("pointerdown", (e) => { e.preventDefault(); close(); });
+      pop = h("div", { class: "ic-pop", role: "dialog" }, scrim, h("div", { class: "ic-popin" }, view));
+      document.body.append(pop);
+      sub.on((v, prev) => { if (prev && v.op && v.op !== prev.op) setTimeout(close, 500); });
+    },
+  });
+  m.on((v) => {
+    const sig = v.items.join(",");
+    if (row.dataset.sig !== sig) {
+      row.dataset.sig = sig; row.textContent = "";
+      for (const id of v.items) {
+        let x = keys.get(id);
+        if (!x) { const a = m.actions[id]; x = push(api, m, id, { icon: true, label: a && a.short, cls: "qb-k" }); keys.set(id, x); }
+        if (x) row.append(x.el);
+      }
+    }
+    for (const id of v.items) { const x = keys.get(id); x && x.update(v.act[id], ""); }
+    setData(opBtn, "hide", v.ops.length ? null : "1");
+    setText(opLcd, v.op && v.live ? t("op." + v.op) : "- - -");
+    setData(mm, "hide", v.mm ? null : "1");
+    if (v.mm) {
+      const sig2 = v.mm.options.map((o) => o.key).join(",");
+      if (mm.dataset.sig !== sig2) {
+        mm.dataset.sig = sig2; mm.textContent = "";
+        for (const o of v.mm.options) { let x = mmKeys.get(o.key); if (!x) { x = push(api, m, o.key, { label: o.label, cls: "qb-mmk" }); mmKeys.set(o.key, x); } mm.append(x.el); }
+      }
+      for (const o of v.mm.options) {
+        const x = mmKeys.get(o.key);
+        const sel = v.live && v.mm.cur === o.mode;
+        x.update({ on: v.mm.cur == null || !v.live ? null : sel, known: v.live && v.mm.cur != null }, sel ? (v.mm.ready === false ? "…" : api.t("on")) : "", sel && v.mm.ready === false ? "caution" : null);
+      }
+    }
+    if (!v.ops.length) close();
+  });
+  return { el };
 }
 
 function demoControl(api) {

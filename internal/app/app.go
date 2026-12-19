@@ -14,8 +14,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -33,6 +35,7 @@ import (
 	"spoolup/internal/scfiles"
 	"spoolup/internal/state"
 	"spoolup/internal/update"
+	"spoolup/internal/web"
 )
 
 // Version is the core's version, sent in `hello`. Release builds set it with
@@ -131,6 +134,7 @@ type App struct {
 	devices *auth.Store
 	deckFS  fs.FS
 	dataFS  fs.FS
+	build   string // web.TreeHash of the deck and data: hello's build
 	cat     *catalog.Catalog
 
 	store     *state.Store
@@ -149,7 +153,11 @@ type App struct {
 	hub  *hub.Hub
 	srv  *http.Server
 	ln   net.Listener
-	port int
+	errc chan error // the server failed
+	lnMu sync.Mutex // ln and loopback, once the core may move to the network
+	// loopback: listening on 127.0.0.1 only until a firewall rule lets decks in (quiet.go)
+	loopback bool
+	port     int
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -211,6 +219,7 @@ func New(o Options) (*App, error) {
 		a.deckFS, a.dataFS = spoolup.Deck(), spoolup.Data()
 	}
 	a.deckFS = devOnlyFS{a.deckFS}
+	a.build = web.TreeHash(a.deckFS, a.dataFS)
 
 	var err error
 	if a.cfg, err = config.Open(o.DataDir); err != nil {
@@ -247,6 +256,8 @@ func New(o Options) (*App, error) {
 		Focused: a.focused, GameRunning: a.gameRunning, OnPress: a.onPress, Logf: a.log.infof, Rate: o.rate,
 	})
 	a.disp.SetBinds(a.defaults, nil)
+	// the game's own Game Telemetry Actions option off (or on again): link.actionsOff
+	a.disp.OnActionsOff(func() { a.updateLink() })
 
 	a.hub = hub.New(hub.Options{
 		Authenticate: a.authenticate, OnOpen: a.onOpen, OnMessage: a.onMessage, OnClose: a.onClose,
@@ -260,7 +271,18 @@ func New(o Options) (*App, error) {
 	case port < 0:
 		port = 0 // any free port (tests)
 	}
-	a.ln, err = net.Listen("tcp", net.JoinHostPort(o.Listen, strconv.Itoa(port)))
+	// A quiet first start (quiet.go): no Windows prompt before the player asks for one.
+	exe, _ := os.Executable()
+	cached := exe != "" && strings.EqualFold(a.cfg.Get().FirewallRule, exe)
+	host, loopback, seen := quietListen(o.Listen, runtime.GOOS == "windows", cached, firewallFacts)
+	a.loopback = loopback
+	if seen {
+		a.rememberRule(exe)
+	}
+	if loopback {
+		a.log.infof("network: no firewall rule for SpoolUp yet: listening on this PC only until Network > Fix")
+	}
+	a.ln, err = net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err != nil {
 		return nil, fmt.Errorf("can't listen on port %d (is another program using it?): %w", port, err)
 	}
@@ -408,16 +430,16 @@ func (a *App) Run(ctx context.Context) error {
 			return err
 		}
 	}
-	if cfg.Discoverable && !a.o.NoDiscovery {
+	// discovery listens on the network too, so it waits as the server does (quiet.go)
+	if cfg.Discoverable && !a.o.NoDiscovery && !a.loopbackOnly() {
 		a.startDiscovery()
 	}
 
-	errc := make(chan error, 1)
-	go func() {
-		if err := a.srv.Serve(a.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errc <- err
-		}
-	}()
+	a.errc = make(chan error, 1)
+	a.lnMu.Lock()
+	go a.serve(a.ln)
+	a.lnMu.Unlock()
+	errc := a.errc
 	a.goSafe(a.superviseGame)
 	a.goSafe(a.watchFocus)
 	a.goSafe(a.alertClock)
@@ -440,6 +462,22 @@ func (a *App) Run(ctx context.Context) error {
 	a.shutdown()
 	<-shellDone
 	return err
+}
+
+// serve serves on ln until it closes. A listener closed to move to the network
+// (listenAll) is not an error.
+func (a *App) serve(ln net.Listener) {
+	if err := a.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		a.lnMu.Lock()
+		current := a.ln == ln
+		a.lnMu.Unlock()
+		if current {
+			select {
+			case a.errc <- err:
+			default:
+			}
+		}
+	}
 }
 
 // shutdown lets go of every key first, then says goodbye on the network and

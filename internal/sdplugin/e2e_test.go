@@ -185,14 +185,14 @@ func TestEndToEnd(t *testing.T) {
 	}
 
 	// key bounce on mining mode: exactly one act; following then moves the
-	// deck to the Mining page (4) as the game's context changes
+	// deck to the Work page (2) as the game's context changes
 	from = len(app.Messages())
 	app.Send(sdtest.Key("keyDown", actionUUID, "MINE", dev, nil, 2, 1))
 	app.Send(sdtest.Key("keyDown", actionUUID, "MINE", dev, nil, 2, 1))
 	app.Send(sdtest.Key("keyUp", actionUUID, "MINE", dev, nil, 2, 1))
-	m, _ := app.WaitFor("Follow game switching to Mining", from, 10*time.Second, func(m map[string]any) bool {
+	m, _ := app.WaitFor("Follow game switching to Work", from, 10*time.Second, func(m map[string]any) bool {
 		pl, _ := m["payload"].(map[string]any)
-		return m["event"] == "switchToProfile" && pl["page"] == 4.0
+		return m["event"] == "switchToProfile" && pl["page"] == 2.0
 	})
 	if pl := m["payload"].(map[string]any); pl["profile"] != "profiles/SpoolUp" || m["device"] != dev {
 		t.Fatalf("switch: %v", m)

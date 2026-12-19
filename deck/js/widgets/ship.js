@@ -3,10 +3,13 @@ import { defineWidget, num, bool } from "./base.js";
 import * as F from "../core/format.js";
 import { t } from "../core/i18n.js";
 
+// The star map and master mode sit in the quick bar, so the drive offers what it alone has.
 defineWidget({
   kind: "quantum", title: "w.quantum",
   paths: ["ship.q", "ship.qt", "ship.mm", "ship.mmReady", "me.op", "ship.speed"],
-  actions: () => ({ engage: "v_toggle_qdrive_engagement", mode: "v_set_quantum_mode", nav: "v_master_mode_set_nav", map: "v_starmap" }),
+  actions: () => ({ engage: "v_toggle_qdrive_engagement", mode: "v_set_quantum_mode" }),
+  // a ship without a quantum drive (the Pitbull) has no quantum widget
+  absent: (get) => get("ship") != null && get("ship.q") == null,
   derive(get) {
     const q = get("ship.q");
     const st = q ? q.state : null;
@@ -36,29 +39,38 @@ defineWidget({
   }),
 });
 
+const ASSIGN = ["wUp", "wDown", "wMax", "wMin", "eUp", "eDown", "eMax", "eMin", "sUp", "sDown", "sMax", "sMin", "reset"];
+
 // The three switches the game shows on its power screen, plus the rest of the toggle groups.
 const SYSTEMS = [["weapons", "weapons", "weapons"], ["engines", "engines", "engines"], ["shields", "shgen", "shields"]];
 defineWidget({
   kind: "power", title: "w.power",
   paths: ["ship.power"],
-  actions: () => ({
+  // spec.part "assign": only the assignment (FIGHT); otherwise the switches too (SYSTEMS)
+  actions: (spec) => {
+    const all = {
     all: "v_power_toggle", ready: "v_flightready",
     weapons: "v_power_toggle_weapons", engines: "v_power_toggle_thrusters", shields: "v_power_toggle_shields",
     wUp: "v_engineering_assignment_weapons_increase", wDown: "v_engineering_assignment_weapons_decrease", wMax: "v_engineering_assignment_weapons_max", wMin: "v_engineering_assignment_weapons_min",
     eUp: "v_engineering_assignment_engine_increase", eDown: "v_engineering_assignment_engine_decrease", eMax: "v_engineering_assignment_engine_max", eMin: "v_engineering_assignment_engine_min",
     sUp: "v_engineering_assignment_shields_increase", sDown: "v_engineering_assignment_shields_decrease", sMax: "v_engineering_assignment_shields_max", sMin: "v_engineering_assignment_shields_min",
     reset: "v_engineering_assignment_reset",
-  }),
-  derive(get) {
+    };
+    if (spec.part !== "assign") return all;
+    const o = {};
+    for (const k of ASSIGN) o[k] = all[k];
+    return o;
+  },
+  derive(get, spec) {
     const p = get("ship.power");
     const b = (k) => (p ? bool(p[k]) : null);
     return {
-      has: !!p, plants: b("plants"),
+      has: !!p, plants: b("plants"), part: spec.part || "all",
       systems: SYSTEMS.map(([key, path, label]) => ({ key, label: t("sys." + label), on: b(path) })),
       others: ["coolers", "life", "grav", "sensors"].map((k) => ({ key: k, label: t("sys." + k), on: b(k) })),
     };
   },
-  describe: (v) => ({
+  describe: (v) => (v.part === "assign" ? { buttons: ["wUp", "eUp", "sUp", "wDown", "eDown", "sDown", "wMax", "eMax", "sMax", "reset"] } : {
     readouts: v.others.map((o) => ({ label: o.label, text: o.on == null ? "—" : o.on ? t("on") : t("off"), tone: o.on ? "ok" : null })),
     toggles: ["all", "weapons", "engines", "shields"], buttons: ["wUp", "eUp", "sUp", "wDown", "eDown", "sDown", "reset"],
   }),
@@ -69,6 +81,7 @@ defineWidget({
   kind: "shields", title: "w.shields",
   paths: ["ship.shields", "ship.ann.hit", "ship.ann.shld", "ship.power.shgen"],
   actions: () => ({ ...FACE_ACTIONS, reset: "v_shield_reset_level", power: "v_power_toggle_shields" }),
+  absent: (get) => get("ship") != null && get("ship.shields") == null,
   derive(get, spec, model) {
     const sh = get("ship.shields");
     const faces = sh && Array.isArray(sh.faces) ? sh.faces.map(num) : null;
@@ -92,21 +105,25 @@ defineWidget({
   }),
 });
 
+// Doors, locks, port locks and light amplification. The ship's lights are in the quick bar.
+// The port locks' state isn't reported and a guess drifts, so they are a plain key.
 defineWidget({
   kind: "doors", title: "w.doors",
-  paths: ["ship.doors", "ship.lights", "ship.ifcs.lamp", "assumed.port-locks"],
-  actions: () => ({ doors: "v_toggle_all_doors", locks: "v_toggle_all_doorlocks", ports: "v_toggle_all_portlocks", lights: "v_lights", lamp: "v_light_amplification_toggle", open: "v_open_all_doors", close: "v_close_all_doors", lock: "v_lock_all_doors", unlock: "v_unlock_all_doors" }),
+  paths: ["ship.doors", "ship.ifcs.lamp"],
+  actions: () => ({ doors: "v_toggle_all_doors", locks: "v_toggle_all_doorlocks", ports: "v_toggle_all_portlocks", lamp: "v_light_amplification_toggle", open: "v_open_all_doors", close: "v_close_all_doors", lock: "v_lock_all_doors", unlock: "v_unlock_all_doors" }),
   derive(get) {
     const d = get("ship.doors");
     return {
       has: get("ship") != null, hasDoors: d != null, open: d ? bool(d.open) : null, locked: d ? bool(d.locked) : null,
-      lights: bool(get("ship.lights")), lamp: bool(get("ship.ifcs.lamp")), ports: bool(get("assumed.port-locks")),
+      lamp: bool(get("ship.ifcs.lamp")),
     };
   },
-  describe: () => ({ toggles: ["doors", "locks", "lights", "ports", "lamp"] }),
+  describe: () => ({ toggles: ["doors", "locks", "lamp"], buttons: ["ports", "open", "close", "lock", "unlock"] }),
 });
 
 const OPS = [["flight", "v_set_flight_mode"], ["combat", "v_set_guns_mode"], ["missile", "v_set_missile_mode"], ["qnav", "v_set_quantum_mode"], ["scan", "v_set_scan_mode"], ["mining", "v_set_mining_mode"], ["salvage", "v_set_salvage_mode"]];
+// The game sets a mode on its own time (and not at all while the engines are off), so a
+// mode is shown as current only once me.op says so; a view may mark the one asked for.
 defineWidget({
   kind: "opmode", title: "w.opmode",
   paths: ["me.op", "me.loco", "me.seat"],

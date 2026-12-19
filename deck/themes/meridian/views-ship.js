@@ -19,12 +19,10 @@ export function quantum(model, api) {
   const nDist = num(api), nEta = num(api), nFuel = num(api), fuelBar = bar(api);
   const cell = (label, n, extra) => h("div", { class: "q-cell" }, h("span", { class: "q-cap", text: label }), n.el, extra || null);
   const etaCell = cell(t("q.eta"), nEta);
-  const nav = key(api, model, "nav", { label: "NAV", icon: false, cls: "k-mini" });
+  // the star map and master mode are in the quick bar: the drive keeps its own mode key
   const qmode = key(api, model, "mode", { label: t("op.qnav") });
-  const map = key(api, model, "map");
   p.body.append(ring,
-    h("div", { class: "q-read" }, cell(t("q.dist"), nDist), etaCell, cell(t("qt"), nFuel, fuelBar.el)),
-    h("div", { class: "q-acts" }, qmode && qmode.el, map && map.el, nav && nav.el));
+    h("div", { class: "q-read" }, cell(t("q.dist"), nDist), etaCell, cell(t("qt"), nFuel, fuelBar.el)), qmode ? h("div", { class: "q-acts" }, qmode.el) : null);
 
   let phaseNow = "none", tripEta = null;
   // hold to fill, then commit: engage is a catalog hold action (the game wants the key held),
@@ -47,8 +45,7 @@ export function quantum(model, api) {
       big.update({ v: "", u: "" }); spool.set(0); cal.set(0);
       nDist.update(fmt.distance(null)); setText(etaCell.firstChild, t("q.eta")); nEta.update(fmt.duration(null));
       nFuel.update(fmt.percent(null)); fuelBar.update(null);
-      if (nav) { setData(nav.el, "hide", null); nav.update(null, ""); }
-      qmode && qmode.update(v.act.mode, ""); map && map.update(null, "");
+      qmode && qmode.update(v.act.mode, "");
       return;
     }
     phaseNow = v.phase;
@@ -74,14 +71,36 @@ export function quantum(model, api) {
     setText(etaCell.firstChild, v.phase === "travel" ? t("speed") : t("q.eta"));
     nEta.update(v.phase === "travel" ? fmt.speed(v.speed) : fmt.duration(v.eta));
     nFuel.update(fmt.percent(v.fuel), levelTone(v.fuel, 0.1, 0.25)); fuelBar.update(v.fuel, levelTone(v.fuel, 0.1, 0.25));
-    if (nav) { setData(nav.el, "hide", v.mm === "scm" && v.phase === "idle" ? null : "1"); nav.update(null, ""); }
     qmode && qmode.update(v.act.mode, v.inQnav ? t("on") : "");
-    map && map.update(null, "");
   });
   return p.el;
 }
 
+/** The assignment: one row per system (MIN, −, +, MAX) and reset. The game doesn't report the levels. */
+function assignRows(model, api, withMin) {
+  const { h, t } = api;
+  const rows = h("div", { class: "pa-rows" + (withMin ? " has-min" : "") });
+  for (const [pre, label] of [["w", t("sys.weapons")], ["e", t("sys.engines")], ["s", t("sys.shields")]]) {
+    const parts = [...(withMin ? [["Min", null, "MIN"]] : []), ["Down", "minus"], ["Up", "plus"], ["Max", null, "MAX"]];
+    const ks = parts.map(([suf, ic, word]) => key(api, model, pre + suf, ic ? { label: "", iconName: ic, cls: "k-sq" } : { label: word, icon: false, cls: "k-sq k-ext" })).filter(Boolean);
+    for (const k of ks) k.update(null, "");
+    rows.append(h("div", { class: "pa-r" }, h("span", { class: "pa-l", text: label }), ...ks.map((k) => k.el)));
+  }
+  const reset = key(api, model, "reset", { label: t("pw.reset"), iconName: "reset", cls: "k-mini pa-reset" });
+  reset && reset.update(null, "");
+  return h("div", { class: "pa-box" }, rows, reset && reset.el);
+}
+
+/** FIGHT's power: the assignment alone. */
+function assignOnly(model, api) {
+  const p = panel(api, model, "is-assign");
+  p.el.querySelector("h2").textContent = api.t("pw.assign");
+  p.body.append(assignRows(model, api, false));
+  return p.el;
+}
+
 export function power(model, api) {
+  if (model.spec.part === "assign") return assignOnly(model, api);
   const { h, s, t, setData, setText } = api;
   const p = panel(api, model);
   const sysRow = h("div", { class: "pw-sys" });
@@ -98,13 +117,8 @@ export function power(model, api) {
     box.append(row);
     return box;
   };
-  const tri = s("svg", { class: "pw-tri", viewBox: "0 0 120 104", "aria-hidden": "true" },
-    s("path", { d: "M60 6 L114 98 L6 98 Z", class: "tri-o" }), s("path", { d: "M60 40 L84 82 L36 82 Z", class: "tri-i" }), s("circle", { cx: 60, cy: 68, r: 4, class: "tri-c" }));
-  const reset = key(api, model, "reset", { label: t("pw.reset"), iconName: "reset", cls: "k-mini" });
-  reset && reset.update(null, "");
-  const assign = h("div", { class: "pw-assign" },
-    h("span", { class: "pw-title", text: t("pw.assign") }),
-    cluster("w", t("sys.weapons"), "n-w"), cluster("e", t("sys.engines"), "n-e"), h("div", { class: "pw-mid" }, tri, reset && reset.el), cluster("s", t("sys.shields"), "n-s"));
+  void cluster; void s;
+  const assign = h("div", { class: "pw-as" }, h("span", { class: "pw-title2", text: t("pw.assign") }), assignRows(model, api, true));
   const others = h("div", { class: "pw-others" });
   const oth = model.value.others.map((o) => { const el = h("span", { class: "pw-o", text: o.label }, h("i")); others.append(el); return el; });
   p.body.append(sysRow, h("div", { class: "pw-row" }, all && all.el, ready && ready.el), assign, others);
@@ -139,10 +153,15 @@ export function shields(model, api) {
     const k = key(api, model, a.k, { icon: false, label: t("face." + a.k), cls: "sh-k sh-" + a.k });
     return { ...a, key: k };
   });
-  const stage = h("div", { class: "sh-stage" }, svg, h("div", { class: "sh-center" }, total.el), ...faceKeys.map((f) => f.key && f.key.el));
-  const reset = key(api, model, "reset", { iconName: "reset", cls: "k-mini" });
+  // tap a face to raise it; tap the center to even them out again (reset)
+  const center = h("button", { class: "sh-center", type: "button", "aria-label": model.actions.reset ? model.actions.reset.label : t("pw.reset") }, total.el, h("span", { class: "sh-rst", text: t("pw.reset") }));
+  if (model.actions.reset) {
+    api.bind(center, { mode: "tap", onFire: () => model.press("reset") });
+    api.onAck(model.actions.reset.id, (r) => { setData(center, "ack", r.ok ? "ok" : "err"); clearTimeout(center.__t); center.__t = setTimeout(() => setData(center, "ack", null), r.ok ? 420 : 2400); });
+  }
+  const stage = h("div", { class: "sh-stage" }, svg, center, ...faceKeys.map((f) => f.key && f.key.el));
   const pow = key(api, model, "power", { label: t("sys.shields") });
-  p.body.append(stage, h("div", { class: "sh-row" }, pow && pow.el, reset && reset.el));
+  p.body.append(stage, h("div", { class: "sh-row" }, pow && pow.el));
   let hits = model.value.hits;
   // hit and face-drop flashes are motion and flashing: none with reduce motion or calm alerts
   const quiet = () => api.reducedMotion() || api.calm();
@@ -167,7 +186,6 @@ export function shields(model, api) {
     });
     if (v.hits !== hits && !quiet()) { hits = v.hits; p.el.classList.remove("is-hit"); void p.el.offsetWidth; p.el.classList.add("is-hit"); }
     pow && pow.update({ on: v.on, known: v.on != null }, v.on == null ? "" : v.on ? t("on") : t("off"));
-    reset && reset.update(null, "");
     setText(p.meta, v.fault ? "FAULT" : "");
     setData(p.meta, "tone", v.fault ? "danger" : null);
   });
@@ -179,9 +197,8 @@ export function doors(model, api) {
   const p = panel(api, model);
   const grid = h("div", { class: "dr-grid" });
   const ks = {
-    doors: key(api, model, "doors", { label: api.label("v_toggle_all_doors") || "Doors", cls: "k-big" }),
+    doors: key(api, model, "doors", { cls: "k-big" }),
     locks: key(api, model, "locks", { cls: "k-big", iconName: "lock" }),
-    lights: key(api, model, "lights", { cls: "k-big" }),
     ports: key(api, model, "ports", { cls: "k-big", iconName: "lock" }),
     lamp: key(api, model, "lamp", { cls: "k-big" }),
   };
@@ -193,8 +210,7 @@ export function doors(model, api) {
     const word = (on, a, b) => (on == null ? "" : on ? a : b);
     ks.doors && ks.doors.update({ on: v.open, known: v.open != null }, word(v.open, t("w.open"), t("w.closed")));
     ks.locks && ks.locks.update({ on: v.locked, known: v.locked != null }, word(v.locked, t("w.locked"), t("w.unlocked")));
-    ks.lights && ks.lights.update({ on: v.lights, known: v.lights != null }, word(v.lights, t("on"), t("off")));
-    ks.ports && ks.ports.update({ on: v.ports, known: v.ports != null, assumed: true }, word(v.ports, t("w.locked"), t("w.unlocked")));
+    ks.ports && ks.ports.update(v.act.ports, "");
     ks.lamp && ks.lamp.update({ on: v.lamp, known: v.lamp != null }, word(v.lamp, t("on"), t("off")));
   });
   return p.el;

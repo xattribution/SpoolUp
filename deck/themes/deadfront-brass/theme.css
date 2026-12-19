@@ -42,7 +42,7 @@ html[data-theme="deadfront-brass"][data-df-night] {
 html[data-theme="deadfront-brass"][data-df-night] .su-night-dim { opacity: calc(var(--night, 0) * .4); }
 
 /* gold rails round the brow, the wing, the dock */
-.df-b :is(.df-brow, .df-wing, .df-dock) { background: var(--surface); border-radius: 1.1rem;
+.df-b :is(.df-brow, .df-wing, .df-dock, .df-sill) { background: var(--surface); border-radius: 1.1rem;
   box-shadow: 0 0 0 .12rem var(--gold-lo), 0 0 0 .3rem var(--gold), 0 0 0 .38rem var(--gold-lo), 0 .5rem 1rem rgba(60, 40, 10, .3), inset 0 0 0 .22rem var(--surface-gap, transparent), inset 0 0 0 .32rem rgba(176, 138, 68, .55); }
 .df-b .df-brow { --brow-pad: .55rem .7rem; margin: .2rem; }
 

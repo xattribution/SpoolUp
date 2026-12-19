@@ -88,29 +88,60 @@ function flickOrTap(api, el, opts) {
   return o; // o.dir / o.dist may be changed later: the gesture reads them on every move
 }
 
+/** How long a switch waits, after the game took the press, for its state to come round. */
+export const SETTLE_MS = 1500;
+
 /**
  * The state of a two-position switch with a commanded position: after a throw the handle
- * shows where it was thrown until the game agrees, the press is refused or ~2 s pass; then it
- * shows the game's real position again (the spring-back).
+ * shows where it was thrown until the game's state agrees. It springs back only when the
+ * press is refused, or when the press went through and the state still hasn't changed
+ * SETTLE_MS after the ack (the game ignored it). A state that changes at any time, before
+ * or after the ack, ends the wait: the handle follows the game. Pressed by someone else (the
+ * game's own key), the handle simply follows the state.
  */
+export function pendingSwitch(api, id, onSettle) {
+  let pending = null, timer = 0, acked = false, real = null;
+  const clear = () => { pending = null; acked = false; clearTimeout(timer); };
+  api.onAck(id, (r) => {
+    if (pending == null) return;
+    if (!r.ok) { clear(); onSettle(true); return; }
+    acked = true;
+    clearTimeout(timer);
+    // the state may have come round already, or lag the ack by a few frames
+    timer = setTimeout(() => { if (pending != null) { clear(); onSettle(true); } }, SETTLE_MS);
+  });
+  return {
+    get pending() { return pending; },
+    set(target) {
+      pending = target; acked = false; clearTimeout(timer);
+      // no answer at all (the press timed out in actions.js after 4 s): give up after that
+      timer = setTimeout(() => { if (pending != null && !acked) { clear(); onSettle(true); } }, 5000);
+    },
+    /** The game's state now: true once it shows the target (the wait is over). */
+    state(on) {
+      const changed = on !== real;
+      real = on;
+      if (pending != null && on === pending) { clear(); onSettle(false); return true; }
+      void changed;
+      return false;
+    },
+  };
+}
+
 function switchState(api, model, k, el, draw) {
-  let real = { on: null }, pending = null, timer = 0, over = null;
-  const pos = () => (pending != null ? (pending ? "up" : "down") : real.on == null ? "mid" : real.on ? "up" : "down");
-  const lampOf = () => (pending != null || real.trans ? "caution" : real.on == null ? "unknown" : real.assumed ? (real.on ? "assumed" : "assumed-off") : over || (real.on ? "on" : "off"));
-  const redraw = () => draw(pos(), lampOf(), real);
+  let real = { on: null }, over = null;
   const spring = () => { el.classList.remove("is-spring"); void el.offsetWidth; el.classList.add("is-spring"); };
-  api.onAck(model.actions[k].id, (r) => { if (!r.ok && pending != null) { pending = null; clearTimeout(timer); spring(); redraw(); } });
+  const ps = pendingSwitch(api, model.actions[k].id, (sprang) => { if (sprang) spring(); redraw(); });
+  const pos = () => (ps.pending != null ? (ps.pending ? "up" : "down") : real.on == null ? "mid" : real.on ? "up" : "down");
+  const lampOf = () => (ps.pending != null || real.trans ? "caution" : real.on == null ? "unknown" : real.assumed ? (real.on ? "assumed" : "assumed-off") : over || (real.on ? "on" : "off"));
+  const redraw = () => draw(pos(), lampOf(), real);
   ackFx(api, el, model.actions[k].id);
   return {
     pos,
-    throwTo(target) {
-      pending = target; clearTimeout(timer);
-      timer = setTimeout(() => { if (pending != null) { pending = null; spring(); redraw(); } }, 2200);
-      redraw();
-    },
+    throwTo(target) { ps.set(target); redraw(); },
     update(st, lampOver) {
       real = st || { on: null }; over = lampOver || null;
-      if (pending != null && real.on === pending && !real.trans) { pending = null; clearTimeout(timer); }
+      if (!real.trans) ps.state(real.on);
       redraw();
     },
   };
@@ -213,7 +244,9 @@ export function push(api, model, k, o = {}) {
       setData(el, "assumed", st.assumed && known ? "1" : null);
       setData(el, "unknown", !known && st.known === false && !st.stateless ? "1" : null);
       setData(el, "itone", tone || null);
-      setText(ind, word != null ? word : known ? api.t(st.on ? "on" : "off") : "");
+      // the game refuses this action here and now: the window says why, in one word
+      setData(el, "why", st.why ? "1" : null);
+      setText(ind, st.why ? st.why : word != null ? word : known ? api.t(st.on ? "on" : "off") : "");
     },
   };
 }
@@ -261,8 +294,11 @@ export function rotary(api, pos, angles, onPick, cls = "") {
   });
   return {
     el,
+    // The knob points where the game says it is; a position asked for and not yet confirmed
+    // only blinks its legend (a mode set while the engines are off is answered OK and done
+    // never: it must not look selected).
     set(cur, pend) {
-      const i = pos.findIndex((p) => p.key === (pend || cur));
+      const i = pos.findIndex((p) => p.key === cur);
       setData(el, "unknown", i < 0 ? "1" : null);
       if (i >= 0) setStyle(knob, "transform", `rotate(${angles[i]}deg)`);
       for (const it of items) { setData(it.b, "cur", it.key === cur ? "1" : null); setData(it.b, "pend", pend && it.key === pend && pend !== cur ? "1" : null); }

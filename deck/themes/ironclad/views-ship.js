@@ -37,12 +37,11 @@ export function quantum(model, api) {
     api.bind(th, gest);
     api.onAck(model.actions.engage.id, (r) => { setData(th, "err", r.ok ? null : api.t("err." + (r.err || "unknown"))); if (!r.ok) setTimeout(() => setData(th, "err", null), 2600); });
   }
+  // the star map and master mode are in the quick bar: the drive keeps its own mode key
   const mode = push(api, model, "mode", { label: t("op.qnav") });
-  const map = push(api, model, "map");
-  const nav = push(api, model, "nav", { label: "NAV" });
   p.body.append(dest.el, h("div", { class: "q-phs" }, phL.map((x) => x.el)),
     h("div", { class: "q-mid" }, g.el, read), th,
-    h("div", { class: "q-acts" }, mode && mode.el, map && map.el, nav && nav.el));
+    h("div", { class: "q-acts" }, mode && mode.el));
 
   let phase = "none";
   model.on((v0) => {
@@ -66,22 +65,15 @@ export function quantum(model, api) {
     setAttr(th, "aria-disabled", can ? null : "true");
     setData(th, "next", v.next || "none");
     setText(grip.lastChild, v.next === "spool" ? tx(api, "spool") : v.next === "cancel" ? tx(api, "cancel") : v.next === "jump" ? tx(api, "engage") : v.next === "needNav" ? tx(api, "navFirst") : t("q." + v.phase));
-    if (nav) { setData(nav.el, "hide", v.mm === "scm" ? null : "1"); nav.update({ stateless: true }, ""); }
     mode && mode.update({ on: v.inQnav, known: v.inQnav != null }, v.inQnav ? t("on") : "");
-    map && map.update({ stateless: true }, "");
     p.tag(v.phase === "spooling" ? t("q.spooling") : v.phase === "ready" ? t("q.ready") : "", v.phase === "ready" ? "ok" : "caution");
   });
   return p.el;
 }
 
-export function power(model, api) {
+/** The assignment: a row per system (MIN, −, LED column, +, MAX) and RESET. The game doesn't report the levels, so the LEDs only echo a step that went through. */
+function assignBox(model, api) {
   const { h, t, setData } = api;
-  const p = panel(api, model);
-  const master = rocker(api, model, "all", { label: tx(api, "master"), cls: "rk-big" });
-  const ready = push(api, model, "ready", { label: t("pw.ready"), cls: "pb-wide" });
-  const sysRow = h("div", { class: "pw-sys" }, master && h("div", { class: "pw-mb" }, guard(api, master.el, { label: t("pw.all") })));
-  const sys = model.value.systems.map((x) => { const r = rocker(api, model, x.key, { label: x.label }); if (r) sysRow.append(r.el); return [x.key, r]; }).filter(([, r]) => r);
-  // assignment: the game does not report the levels, so the LED columns only echo a press
   const col = (pre, label) => {
     const leds = h("span", { class: "pa-leds" });
     for (let i = 0; i < 8; i++) leds.append(h("i", { style: { "--i": i } }));
@@ -99,9 +91,27 @@ export function power(model, api) {
   };
   const reset = push(api, model, "reset", { label: t("pw.reset"), cls: "pb-mini" });
   reset && reset.update({ stateless: true }, "");
-  const assign = box(api, t("pw.assign"), "pw-as",
-    h("div", { class: "pa-rows" }, col("w", t("sys.weapons")), col("e", t("sys.engines")), col("s", t("sys.shields"))),
-    h("div", { class: "pa-foot" }, h("span", { class: "pa-note", text: tx(api, "levels") }), reset && reset.el));
+  return { rows: h("div", { class: "pa-rows" }, col("w", t("sys.weapons")), col("e", t("sys.engines")), col("s", t("sys.shields"))), reset };
+}
+
+export function power(model, api) {
+  if (model.spec.part === "assign") {
+    // FIGHT: the assignment alone, RESET in the plate's header
+    const p = panel(api, model, "is-assign");
+    p.el.querySelector("h2").textContent = api.t("pw.assign");
+    const { rows, reset } = assignBox(model, api);
+    if (reset) p.el.firstChild.append(reset.el);
+    p.body.append(rows);
+    return p.el;
+  }
+  const { h, t, setData } = api;
+  const p = panel(api, model);
+  const master = rocker(api, model, "all", { label: tx(api, "master"), cls: "rk-big" });
+  const ready = push(api, model, "ready", { label: t("pw.ready"), cls: "pb-wide" });
+  const sysRow = h("div", { class: "pw-sys" }, master && h("div", { class: "pw-mb" }, guard(api, master.el, { label: t("pw.all") })));
+  const sys = model.value.systems.map((x) => { const r = rocker(api, model, x.key, { label: x.label }); if (r) sysRow.append(r.el); return [x.key, r]; }).filter(([, r]) => r);
+  const ab = assignBox(model, api);
+  const assign = box(api, t("pw.assign"), "pw-as", ab.rows, h("div", { class: "pa-foot" }, ab.reset && ab.reset.el));
   const others = h("div", { class: "pw-oth" });
   const oth = model.value.others.map((o) => { const l = lamp(api); others.append(h("span", { class: "pw-o" }, l.el, h("b", { text: o.label }))); return l; });
   p.body.append(sysRow, ready && ready.el, assign, others);
@@ -134,9 +144,16 @@ export function shields(model, api) {
     h("div", { class: "sh-tot" }));
   const total = seg(api, 3, "sh-total");
   plate.lastChild.append(total.el);
+  // the ship plate is a pushbutton: press it to even the faces out (reset); press a face to raise it
+  plate.append(h("span", { class: "sh-rst", text: t("pw.reset") }));
+  if (model.actions.reset) {
+    plate.setAttribute("role", "button"); plate.setAttribute("aria-label", model.actions.reset.label);
+    api.bind(plate, { mode: "tap", onFire: () => model.press("reset") });
+    api.onAck(model.actions.reset.id, (r) => { setData(plate, "ack", r.ok ? "ok" : "err"); clearTimeout(plate.__t); plate.__t = setTimeout(() => setData(plate, "ack", null), r.ok ? 380 : 2600); });
+  }
   const grid = h("div", { class: "sh-grid" }, faces[0].el, faces[2].el, plate, faces[3].el, faces[1].el);
   const pow = toggle(api, model, "power", { label: tx(api, "gen") });
-  const reset = push(api, model, "reset", { label: t("pw.reset"), cls: "pb-mini" });
+  const reset = null;
   const hitL = lamp(api), faultL = lamp(api);
   grid.append(h("span", { class: "sh-l sh-c1" }, hitL.el, h("b", { text: tx(api, "hit") })), h("span", { class: "sh-l sh-c2" }, faultL.el, h("b", { text: tx(api, "fault") })));
   if (pow) { pow.el.classList.add("sh-c3"); grid.append(pow.el); }
@@ -172,21 +189,20 @@ export function doors(model, api) {
   const sw = {
     doors: toggle(api, model, "doors", { on: t("w.open"), off: t("w.closed") }),
     locks: toggle(api, model, "locks", { on: t("w.locked"), off: t("w.unlocked") }),
-    ports: toggle(api, model, "ports", { on: t("w.locked"), off: t("w.unlocked") }),
-    lights: toggle(api, model, "lights"),
     lamp: toggle(api, model, "lamp"),
   };
   const row = h("div", { class: "dr-sw" });
   for (const k in sw) if (sw[k]) row.append(sw[k].el);
+  // the port locks' state isn't reported: a pushbutton, no position
+  const ports = push(api, model, "ports", { cls: "pb-mini" });
   const all = h("div", { class: "dr-all" });
+  if (ports) { ports.update({ stateless: true }, ""); all.append(ports.el); }
   for (const k of ["open", "close", "lock", "unlock"]) { const x = push(api, model, k, { cls: "pb-mini" }); if (x) { x.update({ stateless: true }, ""); all.append(x.el); } }
   p.body.append(row, box(api, "", "dr-box", all));
   model.on((v) => {
     const st = (on, extra) => shown(v, { on, known: on != null, trans: false, ...extra });
     sw.doors && sw.doors.update(st(v.open));
     sw.locks && sw.locks.update(st(v.locked));
-    sw.ports && sw.ports.update(st(v.ports, { assumed: true }));
-    sw.lights && sw.lights.update(st(v.lights));
     sw.lamp && sw.lamp.update(st(v.lamp));
     p.tag(v.has || !v.live ? (v.hasDoors === false && v.has ? "—" : "") : t("noShip"));
   });

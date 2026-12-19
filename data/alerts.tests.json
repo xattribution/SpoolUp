@@ -443,29 +443,30 @@
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "ship": { "shields": { "level": 0.2 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
-        { "t": 1999, "same": true, "expect": [] },
-        { "t": 2000, "same": true, "expect": [ { "id": "shields-low", "on": true, "sev": "warning" } ] },
-        { "t": 2100, "state": { "ship": { "shields": { "level": 0.3 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
-        { "t": 2200, "state": { "ship": { "shields": { "level": 0.45 }, "power": { "shgen": true }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
-        { "t": 2300, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
-        { "t": 3300, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
-        { "t": 3400, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": false }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
-        { "t": 3500, "state": { "ship": null }, "expect": [] } ] },
+        { "t": 2999, "same": true, "expect": [] },
+        { "t": 3000, "same": true, "expect": [ { "id": "shields-low", "on": true, "sev": "warning" } ] },
+        { "t": 3100, "state": { "ship": { "shields": { "level": 0.3 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 3200, "state": { "ship": { "shields": { "level": 0.45 }, "power": { "shgen": true }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
+        { "t": 3300, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 5300, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
+        { "t": 5400, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": false }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
+        { "t": 5500, "state": { "ship": null }, "expect": [] } ] },
 
     { "name": "alerts.json: shields low releases when the ship goes away",
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
-        { "t": 2000, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
-        { "t": 2100, "state": { "ship": null }, "expect": [ { "id": "shields-low", "on": false } ] } ] },
+        { "t": 3000, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
+        { "t": 3100, "state": { "ship": null }, "expect": [ { "id": "shields-low", "on": false } ] } ] },
 
     { "name": "alerts.json: gear up, low and slow",
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "ship": { "landed": false, "gear": "up", "alt": 500, "ralt": 40, "speed": 50, "vs": -2 } }, "expect": [] },
-        { "t": 1800, "same": true, "expect": [ { "id": "gear-up-low", "on": true, "text": "GEAR UP — LOW AND SLOW" } ] },
-        { "t": 1900, "state": { "ship": { "landed": false, "gear": "up", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [] },
-        { "t": 2000, "state": { "ship": { "landed": false, "gear": "lowering", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [ { "id": "gear-up-low", "on": false } ] } ] },
+        { "t": 2999, "same": true, "expect": [] },
+        { "t": 3000, "same": true, "expect": [ { "id": "gear-up-low", "on": true, "text": "GEAR UP — LOW AND SLOW" } ] },
+        { "t": 3100, "state": { "ship": { "landed": false, "gear": "up", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [] },
+        { "t": 3200, "state": { "ship": { "landed": false, "gear": "lowering", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [ { "id": "gear-up-low", "on": false } ] } ] },
 
     { "name": "alerts.json: quantum arrival edge with args",
       "ruleset": "alerts",
@@ -488,7 +489,8 @@
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "me": { "contract": { "title": "Delivery", "ends": 400000 } } }, "expect": [] },
-        { "t": 100000, "same": true, "expect": [ { "id": "contract-time", "on": true, "args": { "title": "Delivery" } } ] },
+        { "t": 100000, "same": true, "expect": [] },
+        { "t": 102000, "same": true, "expect": [ { "id": "contract-time", "on": true, "args": { "title": "Delivery" } } ] },
         { "t": 400000, "same": true, "expect": [] },
         { "t": 400001, "same": true, "expect": [ { "id": "contract-time", "on": false } ] } ] },
 
@@ -516,17 +518,19 @@
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "me": { "hp": 0.08, "downed": true, "dead": false } },
-          "expect": [ { "id": "health-low", "on": true }, { "id": "downed", "on": true, "text": "INCAPACITATED" } ] },
-        { "t": 1100, "state": { "me": { "hp": 0, "downed": false, "dead": true } },
+          "expect": [ { "id": "downed", "on": true, "text": "INCAPACITATED" } ] },
+        { "t": 3000, "same": true, "expect": [ { "id": "health-low", "on": true } ] },
+        { "t": 3100, "state": { "me": { "hp": 0, "downed": false, "dead": true } },
           "expect": [ { "id": "health-low", "on": false }, { "id": "dead", "on": true }, { "id": "downed", "on": false } ] } ] },
 
     { "name": "alerts.json: crimestat with its level",
       "ruleset": "alerts",
       "steps": [
         { "t": 1000, "state": { "me": { "crime": 0 } }, "expect": [] },
-        { "t": 1100, "state": { "me": { "crime": 2 } }, "expect": [ { "id": "crime", "on": true, "text": "CRIMESTAT 2", "args": { "level": 2 }, "ttl": 8000 } ] },
-        { "t": 9100, "same": true, "expect": [ { "id": "crime", "on": false, "text": "CRIMESTAT 2" } ] },
-        { "t": 9200, "state": { "me": { "crime": 3 } }, "expect": [] } ] },
+        { "t": 1100, "state": { "me": { "crime": 2 } }, "expect": [] },
+        { "t": 3100, "same": true, "expect": [ { "id": "crime", "on": true, "text": "CRIMESTAT 2", "args": { "level": 2 }, "ttl": 8000 } ] },
+        { "t": 11100, "same": true, "expect": [ { "id": "crime", "on": false, "text": "CRIMESTAT 2" } ] },
+        { "t": 11200, "state": { "me": { "crime": 3 } }, "expect": [] } ] },
 
     { "name": "alerts.json: armistice in and out",
       "ruleset": "alerts",
@@ -550,8 +554,29 @@
       "steps": [
         { "t": 1000, "state": { "me": { "loco": "seat", "env": { "air": false } } }, "expect": [] },
         { "t": 3000, "state": { "me": { "loco": "eva", "env": { "air": false } } }, "expect": [] },
-        { "t": 4500, "same": true, "expect": [ { "id": "no-air", "on": true, "ttl": 6000 } ] },
-        { "t": 10500, "same": true, "expect": [ { "id": "no-air", "on": false } ] },
-        { "t": 11000, "state": { "me": { "loco": "eva", "env": { "air": true } } }, "expect": [] } ] }
+        { "t": 4999, "same": true, "expect": [] },
+        { "t": 5000, "same": true, "expect": [ { "id": "no-air", "on": true, "ttl": 6000 } ] },
+        { "t": 11000, "same": true, "expect": [ { "id": "no-air", "on": false } ] },
+        { "t": 11100, "state": { "me": { "loco": "eva", "env": { "air": true } } }, "expect": [] } ] },
+
+    { "name": "alerts.json: a ship and a character appearing with zeros raise nothing",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": {}, "expect": [] },
+        { "t": 1100, "state": { "ship": { "h2": 0, "qt": 0, "hull": 0, "landed": false, "boost": { "crit": true }, "shields": { "level": 0 }, "power": { "shgen": true } },
+                                "me": { "loco": "foot", "hp": 0, "o2": 0, "food": 0, "water": 0, "env": { "air": false, "rad": 0 } } }, "expect": [] },
+        { "t": 2000, "same": true, "expect": [] },
+        { "t": 2500, "state": { "ship": { "h2": 0.94, "qt": 0.82, "hull": 1, "landed": true, "boost": { "crit": false }, "shields": { "level": 0.9 }, "power": { "shgen": true } },
+                                "me": { "loco": "foot", "hp": 1, "o2": 0.98, "food": 0.7, "water": 0.6, "env": { "air": true, "rad": 0 } } }, "expect": [] },
+        { "t": 9000, "same": true, "expect": [], "active": [] } ] },
+
+    { "name": "alerts.json: hydrogen low once it holds",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "h2": 0.5 } }, "expect": [] },
+        { "t": 1100, "state": { "ship": { "h2": 0.1 } }, "expect": [] },
+        { "t": 3099, "same": true, "expect": [] },
+        { "t": 3100, "same": true, "expect": [ { "id": "fuel-low", "on": true, "text": "HYDROGEN LOW" } ] },
+        { "t": 3200, "state": { "ship": { "h2": 0.25 } }, "expect": [ { "id": "fuel-low", "on": false } ] } ] }
   ]
 }

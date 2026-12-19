@@ -1,6 +1,10 @@
 // The Deadfront console, shared by Deadfront Steel and Deadfront Brass: one fixed console.
-//   brow   the dead-front lamp row (the ten annunciators) either side of the message window
+//   brow   the dead-front lamp row (the ten annunciators) either side of the message window;
+//          each lamp opens the station that deals with it (navigation only, no press). The
+//          window's base line carries the ship, hull / shields / hydrogen and where you are.
 //   bays   the station's instruments and controls, set into one continuous surface
+//   sill   the quick bar: what is used all the time, seated or on foot, the operator mode and
+//          master mode, one row of pushbuttons under the bays (it scrolls sideways on a phone)
 //   wing   the panel bus: the current station's window, the AUTO lamp, a legend plate with
 //          every station and the bus dial (turn it, or tap where you want it); link lamps,
 //          settings and the demo. On a phone the wing is a drawer opened from the dock at the
@@ -9,11 +13,12 @@
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
 import * as misc from "./views-misc.js";
-import { rotary, lamp, tx, fit, fitLater } from "./parts.js";
+import { rotary, lamp, key, tx, fit, fitLater } from "./parts.js";
 import { ART } from "./art.js";
 import { SK } from "./skin.js";
 
 export const views = {
+  preflight: flight.preflight, work: misc.work,
   status: flight.status, annunciators: flight.annunciators, instruments: flight.instruments, gear: flight.gear,
   mastermode: flight.mastermode, ifcs: flight.ifcs,
   quantum: ship.quantum, power: ship.power, shields: ship.shields, doors: ship.doors, opmode: ship.opmode,
@@ -27,18 +32,13 @@ export const views = {
 // Each station's arrangement on a landscape tablet: columns of bays, left to right, with their
 // relative widths. The annunciators always go to the brow.
 const PLAN = {
-  pilot: [[0.95, ["status"]], [1.65, ["instruments"]], [1.4, ["gear", "mastermode", "ifcs"]]],
-  combat: [[1.1, ["shields", "status"]], [1, ["weapons", "countermeasures"]], [1, ["targeting", "mastermode"]]],
-  power: [[1.5, ["power"]], [0.95, ["status", "mastermode"]], [1.1, ["ifcs"]]],
-  nav: [[1.7, ["quantum"]], [1, ["location", "contract", "mastermode"]]],
-  mining: [[1.35, ["mining"]], [1.05, ["instruments", "status"]], [0.95, ["opmode"]]],
-  salvage: [[1.4, ["salvage"]], [1, ["status", "mastermode"]], [0.95, ["opmode"]]],
-  scanning: [[1.1, ["scanning", "status"]], [1, ["targeting"]], [0.95, ["opmode"]]],
-  ship: [[1.25, ["doors", "actions"]], [1, ["opmode", "perf"]], [0.95, ["emergency"]]],
-  foot: [[1.3, ["vitals", "wallet"]], [1, ["location", "contract"]], [1.05, ["actions"]]],
-  social: [[2.4, ["emotes"]], [1, ["comms"]]],
+  fly: [[1, ["preflight", "gear"]], [1.3, ["quantum"]], [1.1, ["instruments", "ifcs"]]],
+  fight: [[1.1, ["shields", "countermeasures"]], [1.05, ["weapons", "scanning"]], [1, ["targeting", "power"]]],
+  work: [[1, ["instruments", "work"]]],
+  systems: [[1.45, ["power"]], [1.05, ["doors", "actions"]], [0.9, ["emergency", "perf"]]],
+  foot: [[1.05, ["vitals", "contract", "wallet"]], [0.95, ["actions", "comms"]], [1.2, ["emotes"]]],
 };
-const GROW = { instruments: 3, quantum: 3, power: 3, shields: 2.2, mining: 3, salvage: 3, scanning: 3, emotes: 3, vitals: 2, ifcs: 1.6, opmode: 1.5, doors: 2, actions: 2, targeting: 1.6, weapons: 1.6, emergency: 2, gear: 1.4 };
+const GROW = { quantum: 3, power: 3, shields: 2.2, work: 4, emotes: 3, vitals: 1.4, contract: 1.6, ifcs: 1.6, doors: 2, actions: 2, targeting: 1, weapons: 1.8, emergency: 2, gear: 1.6, preflight: 1.2, comms: 1.6 };
 const WEIGHT = { s: 1, m: 2, l: 3, xl: 4 };
 
 /** The console's scale: 1 at 1280×800 (or 800×1280), up to 1.7 on big screens. */
@@ -78,22 +78,41 @@ export function mountShell(root, api) {
   // ---- brow: lamps | message window | lamps ----
   const own = flight.lampRow(api);
   const lslot = h("div", { class: "df-lslot" }, own.el);
+  // each lamp is a shortcut to the station that deals with it: it shows, it never presses
+  const shortcut = (row) => { for (const el of row.querySelectorAll(".df-lamp[data-k]")) if (!el.__go) { el.__go = 1; setAttr(el, "role", "button"); api.bind(el, { mode: "tap", sound: "nav", haptic: "nav", onFire: () => api.goto(el.dataset.k) }); } };
+  shortcut(own.el);
   const ownUpd = () => {
     const ann = api.store.get("ship.ann"), l = api.link();
     const known = !!ann && l.telemetry === "live" && l.conn === "open";
-    own.set(flight.ANN.map((k) => api.lamp(ann ? ann[k] : null)), known);
+    // no ship: the lamps stay dark (nothing to warn about), not hatched
+    if (!ann && l.telemetry === "live" && !api.store.get("ship")) own.set(flight.ANN.map(() => ({ level: "ok" })), true);
+    else own.set(flight.ANN.map((k) => api.lamp(ann ? ann[k] : null)), known);
   };
-  for (const p of ["ship.ann", "link.telemetry", "deck.link"]) api.store.on(p, ownUpd);
+  for (const p of ["ship.ann", "ship", "link.telemetry", "deck.link"]) api.store.on(p, ownUpd);
   ownUpd();
   const msgSev = h("b", { class: "mg-sev" }), msgTxt = h("span", { class: "mg-t" }), msgN = h("span", { class: "mg-n" });
   const msgHint = h("span", { class: "mg-h" });
   const baseA = h("b", { class: "mg-a" }), baseB = h("span", { class: "mg-b" });
+  const mini = (k, label) => { const n = h("b", { class: "mm-n" }); const el = h("span", { class: "mg-m", data: { k } }, h("i", { text: label }), n); return { el, n }; };
+  const mHull = mini("hull", tx(api, "m.hull")), mShld = mini("shields", tx(api, "m.shld")), mH2 = mini("h2", tx(api, "m.h2"));
+  const minis = h("span", { class: "mg-minis" }, mHull.el, mShld.el, mH2.el);
   const msg = h("div", { class: "df-msg", role: "button", "aria-live": "polite" },
     h("i", { class: "mg-glass", "aria-hidden": "true" }),
-    h("span", { class: "mg-base" }, baseA, baseB),
+    h("span", { class: "mg-base" }, baseA, h("span", { class: "mg-low" }, minis, baseB)),
     h("span", { class: "mg-alert" }, msgSev, h("span", { class: "mg-tw" }, msgTxt, msgHint), msgN),
     h("i", { class: "mg-flag", "aria-hidden": "true" }));
   const brow = h("header", { class: "df-brow" }, lslot, msg);
+  let kinds = [];
+  const sm = api.chrome.strip;
+  sm.on((v) => {
+    const set = (x, r, lo, mid, off) => {
+      api.setText(x.n, off ? t("off").toUpperCase() : v.live && r != null ? Math.round(r * 100) + "%" : "—");
+      setData(x.el, "tone", v.live && r != null && !off ? (r < lo ? "danger" : r < mid ? "caution" : null) : null);
+    };
+    setData(minis, "hide", v.has ? null : "1");
+    set(mHull, v.hull, 0.3, 0.5); set(mShld, v.shields, 0.25, 0.4, v.live && v.shieldsOn === false); set(mH2, v.h2, 0.15, 0.3);
+    setData(mShld.el, "hide", v.hasShields === false || kinds.includes("shields") ? "1" : null);
+  });
 
   // ---- bays ----
   const cols = h("div", { class: "df-cols" });
@@ -140,8 +159,9 @@ export function mountShell(root, api) {
   scrim.addEventListener("click", () => closeSheet());
   const closeSheet = () => setData(app, "sheet", null);
 
+  const sill = quickSill(api);
   const wash = h("div", { class: "df-wash", "aria-hidden": "true" });
-  const app = h("div", { class: "df-app df-" + SK.id[0], data: { skin: SK.id } }, brow, bays, wing, dock, scrim, wash);
+  const app = h("div", { class: "df-app df-" + SK.id[0], data: { skin: SK.id } }, brow, bays, sill.el, wing, dock, scrim, wash);
   root.append(app);
 
   function pick(id) {
@@ -174,35 +194,45 @@ export function mountShell(root, api) {
     let state, txt;
     if (l.conn === "lost" || l.conn === "connecting") { state = "off"; txt = t("link." + l.conn); }
     else if (l.game && l.game !== "ingame") { state = "off"; txt = t("link.offline"); }
+    else if (l.telemetry === "live" && l.actionsOff) { state = "keys"; txt = t("link.actionsOff"); }
     else if (l.telemetry === "live") { state = "live"; txt = l.demo ? t("link.demo") : t("link.live"); }
     else if (l.keys) { state = "keys"; txt = t("link.keys"); }
     else { state = "off"; txt = t("link.offline"); }
     setData(app, "link", state);
     lLink.set(l.conn === "open" ? "green" : l.conn === "connecting" ? "amber" : "red", l.conn === "connecting");
-    lData.set(state === "live" ? "green" : state === "keys" ? "white" : "unknown");
+    lData.set(state === "live" ? "green" : l.telemetry === "live" ? "amber" : state === "keys" ? "white" : "unknown");
     const noFocus = l.game === "ingame" && l.keys && !l.actions && l.focus === false;
     lFocus.set(noFocus ? "amber" : l.game === "ingame" ? "off" : "unknown");
     const telOff = l.game === "ingame" && l.telemetry && l.telemetry !== "live" && l.conn === "open";
-    setText(baseA, sh ? sh.name || sh.cls || "" : me && state === "live" ? (me.loco === "eva" ? "EVA" : t("scene.onfoot")) : txt);
+    const tel = l.telemetry === "live";
+    setText(baseA, sh ? sh.name || sh.cls || "" : me && tel ? (me.loco === "eva" ? "EVA" : t("scene.onfoot")) : txt);
+    // where you are: said once on the whole deck, here
     const path = me && me.loc && Array.isArray(me.loc.path) ? me.loc.path : [];
-    setText(baseB, state === "live" ? [txt + (l.latency != null && !l.demo ? ` ${l.latency} ms` : ""), path.join(" › ")].filter(Boolean).join("  ·  ") : telOff ? t("link.telemetryOff") : noFocus ? t("link.focus") : l.game && l.game !== "ingame" ? t("empty.waiting") : "");
+    const law = me && me.crime > 0 ? `CrimeStat ${me.crime}` : me && me.loc && me.loc.armistice ? t("loc.armistice") : "";
+    setText(baseB, tel ? [l.actionsOff ? txt : "", path.slice(-2).join(" › "), law].filter(Boolean).join("  ·  ") : telOff ? t("link.telemetryOff") : noFocus ? t("link.focus") : l.game && l.game !== "ingame" ? t("empty.waiting") : txt);
+    setData(baseB, "warn", tel && (l.actionsOff || (me && me.crime > 0)) ? "1" : null);
     setData(app, "q", sh && sh.q ? sh.q.state : null);
   }
-  for (const p of ["link", "deck", "me.loc", "me.loco", "ship.name", "ship.q.state", "ship"]) api.store.on(p, updateStatus);
+  for (const p of ["link", "deck", "me.loc", "me.loco", "me.crime", "ship.name", "ship.q.state", "ship"]) api.store.on(p, updateStatus);
   updateStatus();
   updateBus();
 
   let current = null, layoutToken = 0;
   return {
     app, msg, msgSev, msgTxt, msgN, msgHint, wash, lamps: () => (lslot.firstChild && lslot.firstChild.querySelectorAll(".df-lamp")) || [],
+    highlight(els) {
+      els[0].scrollIntoView({ block: "nearest", behavior: api.reducedMotion() ? "auto" : "smooth" });
+      for (const el of els) { el.classList.remove("df-hl"); void el.offsetWidth; el.classList.add("df-hl"); clearTimeout(el.__hl); el.__hl = setTimeout(() => el.classList.remove("df-hl"), 1900); }
+    },
     showStation(station, items) {
+      kinds = items.map((it) => it.spec.kind); sm.refresh();
       const sz = api.size, phone = sz.cls === "phone", portrait = sz.orient === "portrait";
       const ncol = phone ? (portrait ? 1 : 2) : portrait ? 2 : 0;
       setData(app, "station", station.id);
       cols.textContent = "";
       // the station's lamp row goes up into the brow; without one the brow keeps its own
       const ann = items.find((it) => it.spec.kind === "annunciators");
-      lslot.textContent = ""; lslot.append(ann ? ann.el : own.el);
+      lslot.textContent = ""; lslot.append(ann ? ann.el : own.el); shortcut(lslot);
       const rest = items.filter((it) => it !== ann);
       const grow = (it) => GROW[it.spec.kind] || WEIGHT[it.spec.size] || 1;
       let plan;
@@ -211,6 +241,8 @@ export function mountShell(root, api) {
         const used = new Set();
         plan = PLAN[station.id].map(([w, kinds]) => [w, kinds.map((k) => rest.find((it) => it.spec.kind === k && !used.has(it) && used.add(it))).filter(Boolean)]);
         for (const it of rest) if (!used.has(it)) plan[plan.length - 1][1].push(it);
+        // a column whose widgets the ship hasn't (no quantum drive) closes up
+        plan = plan.filter(([, its]) => its.length);
       } else {
         const n2 = ncol || 3;
         const groups = [];
@@ -256,6 +288,71 @@ export function mountShell(root, api) {
     },
     destroy() { app.remove(); html.style.removeProperty("--k"); delete html.dataset.dfNight; },
   };
+}
+
+/**
+ * The sill: the quick bar as a row of pushbuttons under the bays. The operator mode key shows the
+ * mode the game reports and opens the selector (a rotary, one press per choice); NAV and SCM are
+ * interlocked pushbuttons, lit by the mode the game reports.
+ */
+function quickSill(api) {
+  const { h, t, setData, setText } = api;
+  const m = api.chrome.quick;
+  const row = h("div", { class: "sl-keys" });
+  const keys = new Map();
+  const opV = h("b", { class: "ky-w" });
+  const opBtn = h("button", { class: "df-key ky-s sl-op", type: "button", "aria-haspopup": "dialog", data: { s: "mom" } }, h("span", { class: "ky-cap" }, h("b", { class: "ky-l", text: t("mode") }), opV));
+  const mm = h("div", { class: "sl-mm" });
+  const mmKeys = new Map();
+  const el = h("nav", { class: "df-sill", "aria-label": t("w.quickbar") }, row, h("div", { class: "sl-side" }, opBtn, mm));
+
+  let pop = null, dispose = null;
+  const closePop = () => { if (pop) { pop.remove(); pop = null; dispose && dispose(); dispose = null; api.setAttr(opBtn, "aria-expanded", "false"); } };
+  api.bind(opBtn, {
+    mode: "tap", sound: "detent", haptic: false,
+    onFire() {
+      if (pop) { closePop(); return; }
+      let sub;
+      const [view, done] = api.scoped(() => { sub = api.subModel("opmode", { modes: m.value.ops.map((o) => o.mode) }); return api.view(sub); });
+      dispose = done;
+      view.classList.add("sl-popview");
+      const scrim = h("div", { class: "su-pop-scrim" });
+      scrim.addEventListener("pointerdown", (e) => { e.preventDefault(); closePop(); });
+      pop = h("div", { class: "df-pop", role: "dialog" }, scrim, view);
+      (document.querySelector(".df-app") || document.body).append(pop);
+      api.setAttr(opBtn, "aria-expanded", "true");
+      sub.on((v, prev) => { if (prev && v.op !== prev.op && v.op) setTimeout(closePop, 450); });
+    },
+  });
+  m.on((v) => {
+    if (row.dataset.sig !== v.items.join(",")) {
+      row.dataset.sig = v.items.join(",");
+      row.textContent = "";
+      for (const id of v.items) {
+        let x = keys.get(id);
+        if (!x) { x = key(api, m, id, { cls: "ky-s sl-k" }); keys.set(id, x); }
+        if (x) row.append(x.el);
+      }
+    }
+    for (const id of v.items) { const x = keys.get(id); x && x.update(v.act[id], ""); }
+    setData(opBtn, "hide", v.ops.length ? null : "1");
+    setText(opV, v.op && v.live ? t("op." + v.op) : "—");
+    setData(opBtn, "s", v.op && v.live ? "on" : "mom");
+    setData(mm, "hide", v.mm ? null : "1");
+    if (v.mm) {
+      const sig = v.mm.options.map((o) => o.key).join(",");
+      if (mm.dataset.sig !== sig) {
+        mm.dataset.sig = sig; mm.textContent = "";
+        for (const o of v.mm.options) { let x = mmKeys.get(o.key); if (!x) { x = key(api, m, o.key, { label: o.label, cls: "ky-s sl-mmk" }); mmKeys.set(o.key, x); } mm.append(x.el); }
+      }
+      for (const o of v.mm.options) {
+        const x = mmKeys.get(o.key), on = v.live && v.mm.cur === o.mode;
+        x.update({ on, known: v.live, trans: on && v.mm.ready === false }, on ? (v.mm.ready === false ? "…" : t("on")) : "", o.mode === "nav" ? "blue" : "amber");
+      }
+    }
+    if (!v.ops.length) closePop();
+  });
+  return { el };
 }
 
 function demoControl(api) {

@@ -1,6 +1,26 @@
 // Ironclad views: status (edgewise meters), annunciators (lamp matrix), instruments (round
 // dials and a heading drum), gear (the lever), mastermode (a rotary selector), ifcs (toggles).
-import { panel, box, seg, lamp, edge, dial, toggle, push, rotary, levelTone, tx, isLive, shown, fit } from "./parts.js";
+import { panel, box, seg, lamp, edge, dial, toggle, rocker, push, rotary, levelTone, tx, isLive, shown, fit, pendingSwitch } from "./parts.js";
+
+/** Preflight: the main power rocker, flight ready (lit by the engines it powers), the doors and their locks. */
+export function preflight(model, api) {
+  const { h, t } = api;
+  const p = panel(api, model);
+  const main = rocker(api, model, "power", { label: tx(api, "master") });
+  const ready = push(api, model, "ready", { label: t("pw.ready"), cls: "pb-wide" });
+  const doors = toggle(api, model, "doors", { on: t("w.open"), off: t("w.closed") });
+  const locks = toggle(api, model, "locks", { on: t("w.locked"), off: t("w.unlocked") });
+  p.body.append(h("div", { class: "pf-row" }, main && main.el, h("div", { class: "pf-mid" }, ready && ready.el), doors && doors.el, locks && locks.el));
+  model.on((v) => {
+    main && main.update(shown(v, { on: v.plants, known: v.plants != null }));
+    ready && ready.update(shown(v, { on: v.engines, known: v.engines != null }));
+    const st = (on) => shown(v, { on, known: on != null, trans: false });
+    if (doors) { api.setData(doors.el, "hide", v.hasDoors === false ? "1" : null); doors.update(st(v.open)); }
+    if (locks) { api.setData(locks.el, "hide", v.hasDoors === false ? "1" : null); locks.update(st(v.locked)); }
+    p.tag(v.has || !v.live ? "" : t("noShip"));
+  });
+  return p.el;
+}
 
 export function status(model, api) {
   const { h, t, fmt, setData } = api;
@@ -61,8 +81,50 @@ function hdgDrum(api) {
   return { el, set(v) { api.setData(el, "unknown", api.isNum(v) ? null : "1"); if (api.isNum(v)) sm.set(v); } };
 }
 
+/**
+ * The slim instrument strip: seven-segment windows for speed, altitude (radar altitude near
+ * the ground), vertical speed, heading and G. GAUGES opens the round dials under it (a choice
+ * this deck keeps; it presses nothing).
+ */
+function slimInstruments(model, api) {
+  const { h, t, fmt, setData } = api;
+  const p = panel(api, model, "is-slim");
+  const nS = seg(api, 4), nA = seg(api, 5), nV = seg(api, 4), nH = seg(api, 3), nG = seg(api, 3);
+  const altBox = box(api, t("alt"), "is-b", nA.el);
+  const more = h("button", { class: "ic-pb pb-mini is-more", type: "button", "aria-expanded": "false" }, h("span", { class: "pb-cap" }, h("b", { class: "pb-lgd", text: tx(api, "gauges") }), h("span", { class: "pb-ind" })));
+  const row = h("div", { class: "is-row" }, box(api, t("speed"), "is-b", nS.el), altBox, box(api, "V/S", "is-b", nV.el), box(api, t("hdg"), "is-b", nH.el), box(api, "G", "is-b", nG.el));
+  p.el.querySelector(".ic-ph").append(more);
+  p.body.append(row);
+  let big = null;
+  const setOpen = (on) => {
+    try { localStorage.setItem("spoolup.gauges", on ? "1" : "0"); } catch { /* private mode */ }
+    api.setAttr(more, "aria-expanded", String(on));
+    setData(more, "on", on ? "true" : "false");
+    api.setText(more.querySelector(".pb-ind"), on ? api.t("on") : api.t("off"));
+    setData(p.el, "open", on ? "1" : null);
+    if (on && !big) { big = instruments({ ...model, spec: { ...model.spec, slim: false } }, api); big.classList.add("is-big"); p.body.append(big); }
+    if (big) setData(big, "hide", on ? null : "1");
+  };
+  api.bind(more, { mode: "tap", sound: "detent", haptic: "toggle", onFire: () => setOpen(more.getAttribute("aria-expanded") !== "true") });
+  let open = false; try { open = localStorage.getItem("spoolup.gauges") === "1"; } catch { /* private mode */ }
+  setOpen(open);
+  model.on((v) => {
+    const live = v.has && isLive(v);
+    nS.update(fmt.speed(live ? v.speed : null));
+    const near = live && !v.space && v.ralt != null && v.ralt < 1000;
+    altBox.firstChild.textContent = near ? t("ralt") : t("alt");
+    nA.update(live && !v.space ? fmt.altitude(near ? v.ralt : v.alt) : { v: "--", u: "", unknown: true });
+    nV.update(fmt.vspeed(live ? v.vs : null), live && v.vs != null && v.vs < -12 && v.ralt < 200 ? "caution" : null);
+    nH.update(fmt.heading(live ? v.hdg : null));
+    nG.update(fmt.gforce(live ? v.g : null), !live ? null : v.g > 6 ? "danger" : v.g > 4 ? "caution" : null);
+    p.tag(live ? "" : v.live ? t("noShip") : tx(api, "noData"));
+  });
+  return p.el;
+}
+
 const RANGES = [300, 600, 1500];
 export function instruments(model, api) {
+  if (model.spec.slim) return slimInstruments(model, api);
   const { h, t, fmt, setData } = api;
   const p = panel(api, model);
   const compact = !!model.spec.compact;
@@ -141,12 +203,14 @@ export function gear(model, api) {
   const lamps = h("div", { class: "gr-lamps" }, h("div", { class: "gl-tri" }, nose.el, h("div", { class: "gl-pair" }, left.el, right.el)),
     h("span", { class: "gl-trans" }, trans.el, h("b", { text: tx(api, "transit") })));
   const vtol = toggle(api, model, "vtol", { label: "VTOL" });
-  const atc = push(api, model, "atc", { label: t("atc") }), dock = push(api, model, "dock", { label: t("dock") });
+  const dock = push(api, model, "dock", { label: t("dock") });
   const radBox = box(api, t("ralt"), "gr-radbox", rad.el);
-  p.body.append(h("div", { class: "gr-main" }, lever, h("div", { class: "gr-side" }, lamps, radBox), h("div", { class: "gr-row" }, vtol && vtol.el, atc && atc.el, dock && dock.el)));
+  p.body.append(h("div", { class: "gr-main" }, lever, h("div", { class: "gr-side" }, lamps, radBox), h("div", { class: "gr-row" }, vtol && vtol.el, dock && dock.el)));
 
-  let cur = null, pending = null, timer = 0;
-  const P = () => (pending != null ? pending : cur === "down" || cur === "lowering" ? 1 : cur === "up" || cur === "raising" ? 0 : 0.5);
+  let cur = null;
+  // the lever waits for the ack and for the gear to start moving (see pendingSwitch)
+  const ps = a ? pendingSwitch(api, a.id, (sprang) => { if (sprang) spring(); place(); }) : { pending: null, set() {}, state() {} };
+  const P = () => (ps.pending != null ? ps.pending : cur === "down" || cur === "lowering" ? 1 : cur === "up" || cur === "raising" ? 0 : 0.5);
   const place = () => { setStyle(lever, "--p", String(P())); setData(lever, "pos", P() === 1 ? "down" : P() === 0 ? "up" : "mid"); gest.dir = P() === 1 ? -1 : 1; };
   let gest = { dir: 1 };
   if (a) {
@@ -154,8 +218,7 @@ export function gear(model, api) {
       onProgress: (x) => { lever.classList.add("is-drag"); setStyle(lever, "--p", (P() + gest.dir * Math.min(1, x) * 0.8 * (P() === 0.5 ? 0.5 : 1)).toFixed(3)); },
       onFire: () => {
         lever.classList.remove("is-drag");
-        pending = gest.dir > 0 ? 1 : 0; clearTimeout(timer);
-        timer = setTimeout(() => { if (pending != null) { pending = null; spring(); place(); } }, 2400);
+        ps.set(gest.dir > 0 ? 1 : 0);
         place(); api.sound("lever"); api.haptic("lever");
         model.press("gear");
       },
@@ -163,14 +226,14 @@ export function gear(model, api) {
     };
     lever.addEventListener("pointerdown", () => { const r = lever.querySelector(".lv-slot").getBoundingClientRect(); gest.dist = Math.max(36, r.height * 0.42); });
     api.bind(lever, gest);
-    api.onAck(a.id, (r) => { if (!r.ok) { pending = null; clearTimeout(timer); spring(); place(); setData(lever, "err", api.t("err." + (r.err || "unknown"))); setTimeout(() => setData(lever, "err", null), 2600); } });
+    api.onAck(a.id, (r) => { if (!r.ok) { setData(lever, "err", api.t("err." + (r.err || "unknown"))); setTimeout(() => setData(lever, "err", null), 2600); } });
   } else lever.setAttribute("aria-disabled", "true");
   const spring = () => { lever.classList.remove("is-spring"); void lever.offsetWidth; lever.classList.add("is-spring"); };
 
   model.on((v) => {
     const g = isLive(v) ? v.gear : null;
     cur = g;
-    if (pending != null && ((pending === 1 && (g === "down" || g === "lowering")) || (pending === 0 && (g === "up" || g === "raising")))) { pending = null; clearTimeout(timer); }
+    ps.state(g === "down" || g === "lowering" ? 1 : g === "up" || g === "raising" ? 0 : null);
     place();
     const moving = g === "lowering" || g === "raising";
     for (const x of [nose, left, right]) x.l.set(g == null ? "unknown" : g === "down" ? "on" : "off");
@@ -180,7 +243,7 @@ export function gear(model, api) {
     rad.update(v.has && isLive(v) ? fmt.altitude(v.nearGround ? v.ralt : null) : { v: "—", u: "m", unknown: true });
     p.tag(!v.has ? (v.live ? t("noShip") : tx(api, "noData")) : v.landed ? t("landed") : "", v.landed ? "ok" : null);
     if (vtol) { setData(vtol.el, "hide", v.hasVtol === false ? "1" : null); vtol.update(shown(v, v.act.vtol)); }
-    atc && atc.update({ stateless: true }, ""); dock && dock.update({ stateless: true }, "");
+    dock && dock.update({ stateless: true }, "");
     setText(lever.querySelector(".lv-hint"), "⇅ " + tx(api, "drag"));
   });
   return p.el;
@@ -226,22 +289,30 @@ export function ifcs(model, api) {
   const reads = h("span", { class: "if-reads" });
   p.el.firstChild.insertBefore(reads, p.el.firstChild.lastChild);
   p.body.append(grid);
-  // the ifcs model also offers light amplification (key "lamp"): a switch at the end of the row
-  const amp = toggle(api, model, "lamp", {});
+  // the two a pilot reaches for show; MORE opens the rest (a view choice: no press)
+  const rest = h("div", { class: "if-grid if-rest" });
+  const more = h("button", { class: "ic-pb pb-mini if-more", type: "button", "aria-expanded": "false" }, h("span", { class: "pb-cap" }, h("b", { class: "pb-lgd", text: tx(api, "more") }), h("span", { class: "pb-ind" })));
+  const setOpen = (on) => { api.setAttr(more, "aria-expanded", String(on)); setData(more, "on", String(on)); api.setText(more.querySelector(".pb-ind"), on ? "▲" : "▼"); setData(p.el, "open", on ? "1" : null); try { localStorage.setItem("spoolup.assists", on ? "1" : "0"); } catch { /* private mode */ } };
+  api.bind(more, { mode: "tap", sound: "detent", haptic: "toggle", onFire: () => setOpen(more.getAttribute("aria-expanded") !== "true") });
+  let saved = null; try { saved = localStorage.getItem("spoolup.assists"); } catch { /* private mode */ }
+  setOpen(saved != null ? saved === "1" : api.size.cls === "tablet" && api.size.orient === "landscape");
+  p.el.firstChild.append(more);
+  p.body.append(rest);
   model.on((v) => {
+    setData(more, "hide", v.more.length ? null : "1");
     for (const it of v.items) {
       let x = items.get(it.key);
       if (!x) {
         if (it.action) x = toggle(api, model, it.key, { label: it.label });
         else { const l = lamp(api); x = { el: h("span", { class: "if-read" }, l.el, h("b", { text: it.label })), l, read: true }; }
-        items.set(it.key, x); (x.read ? reads : grid).append(x.el);
+        items.set(it.key, x); (x.read ? reads : v.more.includes(it.key) ? rest : grid).append(x.el);
       }
       const on = it.v == null || !isLive(v) ? null : it.v === 1;
       if (x.read) x.l.set(on == null ? "unknown" : on ? "on" : "off");
       else x.update({ on, known: on != null, trans: false, assumed: false }, it.key === "coupled" && on === false ? "caution" : null);
     }
-    if (amp) { if (!amp.el.isConnected) grid.append(amp.el); amp.update(shown(v, { on: v.lamp, known: v.lamp != null, trans: false })); }
-    setData(grid, "n", String(v.items.length + (amp ? 1 : 0)));
+    setData(grid, "n", String(grid.children.length));
+    setData(rest, "n", String(rest.children.length));
     p.tag(v.has || !v.live ? "" : t("noShip"));
   });
   return p.el;

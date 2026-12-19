@@ -51,6 +51,7 @@ type netStatus struct {
 	Name     string `json:"name"`     // the connected network's name ("Home Wi-Fi"), "" unknown
 	at       time.Time
 	running  bool
+	hasRule  bool // an inbound firewall rule names the executable
 }
 
 // codeLife: the code on show is replaced before auth.CodeTTL runs out, so a
@@ -272,6 +273,10 @@ func (a *App) status() *Status {
 	}
 	paused, _ := a.disp.Paused()
 	s.Telemetry.Detail = telemetryDetail(s.Telemetry.State, tstatus, facts, external, s.Telemetry.Triggerable, paused)
+	if s.Telemetry.State == "live" && a.disp.ActionsOff() != "" && (s.Telemetry.Detail == "" || s.Telemetry.Detail == "actions-paused") {
+		// the game answers every trigger FAILED: its Game Telemetry Actions option is off
+		s.Telemetry.Detail = "actions-off"
+	}
 	if a.mock != nil {
 		yes := true
 		s.Telemetry.Supported = &yes
@@ -330,6 +335,8 @@ func (a *App) status() *Status {
 //	unsupported      what answers on the port sent frames far bigger than the game's
 //	no-service       Game.log says this build of the game has no telemetry service
 //	external         the service accepts connections from the whole network
+//	actions-off      the game answers every trigger FAILED (its Game Telemetry Actions
+//	                 option is off); presses go by keys (set by Status, not here)
 //	actions-paused   the game left a press unanswered; presses go by keys for a while
 //	no-actions-yet   live, but the game lists no actions yet (not in the world)
 func telemetryDetail(state string, client telemetry.Status, facts scfiles.GameLogFacts, external bool, triggerable int, paused bool) string {
@@ -374,6 +381,22 @@ func (a *App) needProfile(tstate string, supported *bool, actionsInFile bool) in
 
 func (a *App) checkNetwork() {
 	ns := networkStatus()
+	if ns.hasRule {
+		if exe, err := os.Executable(); err == nil {
+			a.rememberRule(exe)
+		}
+	}
+	if a.loopbackOnly() {
+		// Listening on this PC only (a quiet first start): once a rule lets decks in,
+		// move to the network; until then decks can't reach it, whatever the profile.
+		if ns.Firewall == "ok" {
+			if err := a.listenAll(); err != nil {
+				a.log.warnf("network: %v", err)
+			}
+		} else if ns.Firewall != "blocked" {
+			ns.Firewall = "blocked"
+		}
+	}
 	a.bridge.mu.Lock()
 	old := a.bridge.net
 	changed := old.Public != ns.Public || old.Firewall != ns.Firewall || old.Name != ns.Name
@@ -706,7 +729,7 @@ func (a *App) bridgeSettings(w http.ResponseWriter, r *http.Request) {
 func (a *App) applySettings(old, cfg config.Config) {
 	if cfg.Discoverable != old.Discoverable || cfg.PCName != old.PCName {
 		a.stopDiscovery()
-		if cfg.Discoverable && !a.o.NoDiscovery {
+		if cfg.Discoverable && !a.o.NoDiscovery && !a.loopbackOnly() {
 			a.startDiscovery()
 		}
 	}

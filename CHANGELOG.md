@@ -49,12 +49,46 @@ reports from the real game are welcome.
   of the game has no telemetry service, and warns when the service is open to
   your whole network.
 - **Older game versions** work as before, by keys, with the live readouts dark.
+- **Game actions turned off in the game** are noticed: when three different
+  actions in a row fail and none has worked, SpoolUp goes by your keybinds,
+  the deck's link says so and the SpoolUp window shows **Game actions off**
+  with **Turn on**. SpoolUp tries the game again after a restart, and every few
+  minutes with one of your own presses.
+- **Mouse binds work:** an action bound to a mouse button (left, right,
+  middle, 4, 5) or the wheel is pressed with that button once.
+- Flight assists show what the game reports for each one, on or off, with
+  nothing special while the engines are off, and a switch no longer springs
+  back while the game catches up with it.
+- Weapons show by name with their count ("Laser Repeater S3 ×2") instead of
+  the game's class names.
+- Gauges no longer flicker their last digit: a reading is sent when it moves
+  by a percent.
 
 ### The new deck and themes
 
-- A new deck, written from scratch, with stations (Pilot, Combat, Power &
-  Systems, Navigation, Mining, Salvage, Scanning, Ship, On Foot, Social) that
-  follow what you're doing in the game.
+- A new deck, written from scratch, with **five stations** that follow what
+  you're doing: **FLY** (preflight, landing, quantum, flight assists and a
+  slim instrument strip), **FIGHT** (shields, countermeasures, weapons, power
+  assignment, targeting, a quick scan), **WORK** (mining, salvage and scanning
+  as tabs that follow the operator mode), **SYSTEMS** (power, doors, crew,
+  emergency) and **ON FOOT** (vitals, contract, wallet, comms and emotes in
+  groups). In a seat FIGHT also comes up while you're hit or a missile is
+  inbound.
+- **A quick bar on every station:** mobiGlas, Star Map, chat, contacts, third
+  person, lights, ATC and push-to-talk in a seat, with the operator mode and
+  master mode; on foot the flashlight, helmet and inventory instead.
+- **A status strip on every station:** the ten warning lamps, hull, shields
+  and hydrogen, and where you are, said once. Tap a lamp to go to what deals
+  with it (PWR to power, MISL to countermeasures…); it presses nothing.
+- What a ship hasn't is left out (no quantum drive: no quantum section), and a
+  button the game refuses here says why in a word (Seat, Scan mode).
+- Toggles the game doesn't report (helmet, flashlight, port locks) are plain
+  buttons now; only explicit On and Off actions show the state they set.
+- An operator mode shows as selected only once the game says so.
+- After SpoolUp is updated, an open deck loads itself again to match it. A
+  saved theme that no longer exists falls back to Meridian.
+- Stream Deck pages and saved stations from earlier 3.0 builds open the
+  station that replaced theirs.
 - **Four themes**, each with its own controls, not just colors: **Meridian**
   (glass instruments), **Ironclad** (switches, lamps and dials), **Deadfront
   Steel** (black glass in machined steel: dead-front lamps, faders and a
@@ -74,6 +108,8 @@ reports from the real game are welcome.
   incapacitation, system faults and a poor connection. Each device chooses, by
   severity, which alerts show, sound and vibrate. Alerts never cover controls and never press
   anything.
+- Low-level alerts wait two seconds, so a ship or character that appears with
+  empty readings for a moment raises nothing.
 
 ### Setup
 
@@ -105,6 +141,9 @@ reports from the real game are welcome.
   Windows' confirmation. **Copy diagnostics** and `SpoolUp.exe --diagnose`
   for bug reports, with no addresses, names or secrets.
 - **Start with Windows** is off until you turn it on.
+- **No firewall prompt on the first start:** until Windows Firewall has a rule
+  for SpoolUp, it listens on this PC only; **Fix it** adds the rule and opens
+  it to your network.
 - Settings now live in `%APPDATA%\SpoolUp`. SpoolUp 2's settings and paired
   tablets aren't carried over: pair your devices again.
 

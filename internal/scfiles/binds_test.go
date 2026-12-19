@@ -160,8 +160,8 @@ func TestResolve(t *testing.T) {
 		{"spaceship_general", "v_eject", "ralt+y", "", "cleared"},
 		{"spaceship_movement", "v_toggle_landing_system", "x", "np_8", "player"},
 		{"vehicle_general", "v_toggle_all_doors", "", "lalt+d", "player"},
-		{"spaceship_weapons", "v_attack1", "", "", "none"},             // mouse default: not pressable
-		{"spaceship_weapons", "v_attack1", "np_0", "np_0", "fallback"}, // ...so the fallback
+		{"spaceship_weapons", "v_attack1", "", "mouse1", "default"},    // a mouse default is pressed...
+		{"spaceship_weapons", "v_attack1", "np_0", "np_0", "fallback"}, // ...after a keyboard fallback
 		{"spaceship_general", "v_unknown", "LAlt+K", "lalt+k", "fallback"},
 		{"spaceship_general", "v_unknown", "", "", "none"},
 		// 5.0 removed duplicate entries: a bind in another map still counts.
@@ -201,5 +201,45 @@ func TestLoadDefaultsShippedData(t *testing.T) {
 	}
 	if def, ok := d.Lookup("seat_general", "v_eject"); !ok || def.Keys == "" {
 		t.Errorf("v_eject default = %+v %v", def, ok)
+	}
+}
+
+// The owner's missile mode on the middle mouse button: the keyboard bind is cleared and a
+// mouse bind is set. SpoolUp presses the mouse button; a keyboard key still wins when there
+// is one, and a double-click mouse bind is not a plain press.
+func TestResolveMouseBinds(t *testing.T) {
+	b, err := parseBinds([]byte(`<ActionMaps><ActionProfiles profileName="default">
+  <actionmap name="spaceship_weapons">
+   <action name="v_set_missile_mode"><rebind input="kb1_ "/><rebind input="mo1_mouse3"/></action>
+   <action name="v_weapon_launch_missile"><rebind input="mo1_mouse5"/></action>
+   <action name="v_weapon_pip_toggle_lead_lag"><rebind input="mo1_mouse4" multiTap="2"/></action>
+   <action name="v_weapon_gimbals_state_toggle"><rebind input="kb1_g"/><rebind input="mo1_mouse4"/></action>
+   <action name="v_weapon_cycle_fwd"><rebind input="mo1_maxis_z"/></action>
+  </actionmap>
+ </ActionProfiles></ActionMaps>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &Defaults{maps: map[string]map[string]DefaultBind{"spaceship_weapons": {
+		"v_set_missile_mode":      {Keys: "m"},
+		"v_weapon_launch_missile": {Keys: "mouse1"},
+		"v_weapon_zoom":           {Keys: "mouse2"},
+	}}}
+	cases := []struct{ action, combo, source string }{
+		{"v_set_missile_mode", "mouse3", "player"},       // cleared key, mouse bind
+		{"v_weapon_launch_missile", "mouse5", "player"},  // the player's mouse beats a mouse default
+		{"v_weapon_pip_toggle_lead_lag", "", "none"},     // double click only
+		{"v_weapon_gimbals_state_toggle", "g", "player"}, // a key wins over a button
+		{"v_weapon_cycle_fwd", "", "none"},               // an axis can't be pressed
+		{"v_weapon_zoom", "mouse2", "default"},           // a default mouse button
+	}
+	for _, c := range cases {
+		combo, source := Resolve(d, b, "spaceship_weapons", c.action, "")
+		if combo != c.combo || source != c.source {
+			t.Errorf("Resolve(%s) = %q %s, want %q %s", c.action, combo, source, c.combo, c.source)
+		}
+	}
+	if m := b.Mouse("", "v_set_missile_mode"); m != "mouse3" {
+		t.Errorf("Mouse(any map) = %q", m)
 	}
 }

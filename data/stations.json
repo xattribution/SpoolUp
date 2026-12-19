@@ -1,127 +1,92 @@
 {
-  "version": 1,
-  "about": "The deck's stations: ordered widget lists, theme-independent. size: s | m | l | xl (how much room the widget wants); prio: 1 most important (compact layouts keep these first and largest); group: widgets with the same group stay together where the theme has room for columns. context: when this matches the game state (rules.js conditions), a deck that follows the game shows this station; the highest prio wins. Following only changes what is shown; it never presses anything.",
+  "version": 2,
+  "about": "The deck's stations: ordered widget lists, theme-independent, one per thing the player is doing (fly, fight, work, systems, on foot). size: s | m | l | xl (how much room the widget wants); prio: 1 most important (compact layouts keep these first and largest); group: widgets with the same group stay together where the theme has room for columns. context: when this matches the game state (rules.js conditions), a deck that follows the game shows this station; the highest prio wins; hold (ms) keeps a station suggested that long after its context stops holding (a hit or a missile lamp keeps FIGHT up between hits). was: the ids this station replaced (decks and Stream Decks that saved one of them land here). quickbar: the actions every station shows in its quick bar, seated and on foot. shortcuts: what each warning lamp of the status strip opens (a station and the widget kinds to highlight); a shortcut only changes what is shown. Following and shortcuts never press anything.",
+  "quickbar": {
+    "seat": ["mobiglas", "v_starmap", "toggle_chat", "toggle_contact", "thirdperson", "v_lights", "v_atc_request", "foip_pushtotalk"],
+    "foot": ["mobiglas", "v_starmap", "toggle_chat", "toggle_contact", "thirdperson", "toggle_flashlight", "toggleEquipHelmet", "pc_pit_inventory", "foip_pushtotalk"]
+  },
+  "shortcuts": {
+    "pwr": { "station": "systems", "kinds": ["power"] },
+    "wpn": { "station": "fight", "kinds": ["weapons"] },
+    "thr": { "station": "systems", "kinds": ["power"] },
+    "shld": { "station": "fight", "kinds": ["shields"] },
+    "cool": { "station": "systems", "kinds": ["power"] },
+    "qdrv": { "station": "fly", "kinds": ["quantum"] },
+    "radr": { "station": "fight", "kinds": ["scanning"] },
+    "prox": { "station": "fly", "kinds": ["gear", "instruments"] },
+    "hit": { "station": "fight", "kinds": ["shields", "countermeasures"] },
+    "misl": { "station": "fight", "kinds": ["countermeasures", "weapons"] }
+  },
   "stations": [
     {
-      "id": "pilot", "label": "Pilot", "icon": "pilot",
-      "i18n": { "es": "Piloto", "fr": "Pilote", "de": "Pilot" },
+      "id": "fly", "label": "Fly", "icon": "pilot", "was": ["pilot", "nav"],
+      "i18n": { "es": "Vuelo", "fr": "Vol", "de": "Flug" },
       "context": { "all": [ { "path": "me.loco", "op": "eq", "value": "seat" }, { "path": "me.role", "op": "eq", "value": "pilot" } ] }, "prio": 10,
       "widgets": [
-        { "kind": "status", "size": "m", "prio": 1, "group": 1 },
-        { "kind": "annunciators", "size": "s", "prio": 2, "group": 1 },
-        { "kind": "instruments", "size": "l", "prio": 1, "group": 2, "wide": true },
-        { "kind": "gear", "size": "m", "prio": 1, "group": 3 },
-        { "kind": "mastermode", "size": "s", "prio": 2, "group": 3 },
-        { "kind": "ifcs", "size": "m", "prio": 3, "group": 3 }
+        { "kind": "preflight", "size": "s", "prio": 1, "group": 1 },
+        { "kind": "gear", "size": "m", "prio": 1, "group": 1 },
+        { "kind": "quantum", "size": "l", "prio": 1, "group": 2, "wide": true },
+        { "kind": "ifcs", "size": "m", "prio": 2, "group": 3, "items": ["limiter", "coupled", "esp", "gsafe", "prox", "gcomp", "cruise"], "lead": 2 },
+        { "kind": "instruments", "size": "s", "prio": 2, "group": 3, "slim": true }
       ]
     },
     {
-      "id": "combat", "label": "Combat", "icon": "combat",
+      "id": "fight", "label": "Fight", "icon": "combat", "was": ["combat"],
       "i18n": { "es": "Combate", "fr": "Combat", "de": "Kampf" },
-      "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "in", "value": ["combat", "missile", "turret"] } ] }, "prio": 20,
+      "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "in", "value": ["combat", "missile", "turret"] },
+        { "path": "ship.ann.hit", "op": "ge", "value": 2 }, { "path": "ship.ann.misl", "op": "ge", "value": 2 } ] }, "prio": 20, "hold": 20000,
       "widgets": [
         { "kind": "shields", "size": "l", "prio": 1, "group": 1 },
-        { "kind": "status", "size": "s", "prio": 2, "group": 1, "compact": true },
+        { "kind": "countermeasures", "size": "m", "prio": 1, "group": 1 },
         { "kind": "weapons", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "countermeasures", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "annunciators", "size": "s", "prio": 2, "group": 3 },
-        { "kind": "targeting", "size": "m", "prio": 2, "group": 3 },
-        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 }
+        { "kind": "power", "size": "m", "prio": 2, "group": 2, "part": "assign" },
+        { "kind": "targeting", "size": "m", "prio": 2, "group": 3,
+          "actions": ["v_target_cycle_hostile_fwd", "v_target_cycle_hostile_back", "v_target_cycle_attacker_fwd", "v_target_cycle_subitem_fwd", "v_target_cycle_friendly_fwd", "v_target_toggle_pin_index_1", "v_target_unlock"] },
+        { "kind": "scanning", "size": "s", "prio": 2, "group": 3, "compact": true }
       ]
     },
     {
-      "id": "power", "label": "Power & Systems", "short": "Power", "icon": "power",
-      "i18n": { "es": {"label": "Energía y sistemas", "short": "Energía"}, "fr": {"label": "Énergie et systèmes", "short": "Énergie"}, "de": {"label": "Energie & Systeme", "short": "Energie"} },
+      "id": "work", "label": "Work", "icon": "mining", "was": ["mining", "salvage", "scanning"],
+      "i18n": { "es": "Trabajo", "fr": "Travail", "de": "Arbeit" },
+      "context": { "path": "me.op", "op": "in", "value": ["mining", "salvage", "scan"] }, "prio": 25,
+      "widgets": [
+        { "kind": "instruments", "size": "s", "prio": 3, "group": 1, "slim": true },
+        { "kind": "work", "size": "xl", "prio": 1, "group": 1, "wide": true }
+      ]
+    },
+    {
+      "id": "systems", "label": "Systems", "icon": "power", "was": ["power", "ship"],
+      "i18n": { "es": "Sistemas", "fr": "Systèmes", "de": "Systeme" },
       "widgets": [
         { "kind": "power", "size": "l", "prio": 1, "group": 1, "wide": true },
-        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "annunciators", "size": "s", "prio": 2, "group": 2 },
-        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 },
-        { "kind": "ifcs", "size": "l", "prio": 2, "group": 3, "items": ["coupled", "esp", "gsafe", "limiter", "prox", "gcomp", "stability", "cruise", "wind", "core"] }
-      ]
-    },
-    {
-      "id": "nav", "label": "Navigation", "short": "Nav", "icon": "nav",
-      "i18n": { "es": {"label": "Navegación", "short": "Nav"}, "fr": {"label": "Navigation", "short": "Nav"}, "de": {"label": "Navigation", "short": "Nav"} },
-      "context": { "any": [ { "path": "ship.q.state", "op": "in", "value": ["align", "travel"] }, { "path": "me.op", "op": "eq", "value": "qnav" } ] }, "prio": 30,
-      "widgets": [
-        { "kind": "quantum", "size": "xl", "prio": 1, "group": 1, "wide": true },
-        { "kind": "location", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "contract", "size": "m", "prio": 2, "group": 2 },
-        { "kind": "mastermode", "size": "s", "prio": 2, "group": 2 }
-      ]
-    },
-    {
-      "id": "mining", "label": "Mining", "icon": "mining",
-      "i18n": { "es": "Minería", "fr": "Minage", "de": "Bergbau" },
-      "context": { "path": "me.op", "op": "eq", "value": "mining" }, "prio": 25,
-      "widgets": [
-        { "kind": "mining", "size": "l", "prio": 1, "group": 1, "wide": true },
-        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "instruments", "size": "m", "prio": 2, "group": 2, "compact": true },
-        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
-        { "kind": "annunciators", "size": "s", "prio": 3, "group": 3 }
-      ]
-    },
-    {
-      "id": "salvage", "label": "Salvage", "icon": "salvage",
-      "i18n": { "es": "Rescate", "fr": "Récupération", "de": "Bergung" },
-      "context": { "path": "me.op", "op": "eq", "value": "salvage" }, "prio": 25,
-      "widgets": [
-        { "kind": "salvage", "size": "l", "prio": 1, "group": 1, "wide": true },
-        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "annunciators", "size": "s", "prio": 3, "group": 2 },
-        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
-        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 }
-      ]
-    },
-    {
-      "id": "scanning", "label": "Scanning", "short": "Scan", "icon": "scan",
-      "i18n": { "es": {"label": "Escaneo", "short": "Escaneo"}, "fr": {"label": "Balayage", "short": "Balayage"}, "de": {"label": "Scannen", "short": "Scan"} },
-      "context": { "path": "me.op", "op": "eq", "value": "scan" }, "prio": 25,
-      "widgets": [
-        { "kind": "scanning", "size": "l", "prio": 1, "group": 1, "wide": true },
-        { "kind": "targeting", "size": "m", "prio": 2, "group": 2 },
-        { "kind": "status", "size": "m", "prio": 2, "group": 2, "compact": true },
-        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
-        { "kind": "annunciators", "size": "s", "prio": 3, "group": 3 }
-      ]
-    },
-    {
-      "id": "ship", "label": "Ship", "icon": "ship",
-      "i18n": { "es": "Nave", "fr": "Vaisseau", "de": "Schiff" },
-      "widgets": [
-        { "kind": "doors", "size": "l", "prio": 1, "group": 1 },
-        { "kind": "opmode", "size": "m", "prio": 2, "group": 2 },
-        { "kind": "actions", "size": "m", "prio": 2, "group": 2, "title": "Crew", "i18n": { "es": "Tripulación", "fr": "Équipage", "de": "Crew" },
+        { "kind": "doors", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "actions", "size": "s", "prio": 3, "group": 2, "title": "Crew", "i18n": { "es": "Tripulación", "fr": "Équipage", "de": "Crew" },
           "actions": ["v_enter_remote_turret_1", "v_enter_remote_turret_2", "v_enter_remote_turret_3", "pl_exit"] },
-        { "kind": "perf", "size": "s", "prio": 3, "group": 3 },
-        { "kind": "emergency", "size": "s", "prio": 3, "group": 3 }
+        { "kind": "emergency", "size": "s", "prio": 2, "group": 3 },
+        { "kind": "perf", "size": "s", "prio": 3, "group": 3 }
       ]
     },
     {
-      "id": "foot", "label": "On Foot", "short": "On Foot", "icon": "foot",
+      "id": "foot", "label": "On Foot", "short": "On Foot", "icon": "foot", "was": ["social"],
       "i18n": { "es": {"label": "A pie", "short": "A pie"}, "fr": {"label": "À pied", "short": "À pied"}, "de": {"label": "Zu Fuß", "short": "Zu Fuß"} },
       "context": { "path": "me.loco", "op": "in", "value": ["foot", "eva"] }, "prio": 40,
       "widgets": [
-        { "kind": "vitals", "size": "l", "prio": 1, "group": 1, "wide": true },
-        { "kind": "location", "size": "m", "prio": 1, "group": 2 },
-        { "kind": "contract", "size": "m", "prio": 2, "group": 2 },
-        { "kind": "wallet", "size": "s", "prio": 3, "group": 3 },
-        { "kind": "actions", "size": "l", "prio": 2, "group": 3, "title": "On foot", "i18n": { "es": "A pie", "fr": "À pied", "de": "Zu Fuß" },
-          "actions": ["mobiglas", "v_starmap", "pc_pit_inventory", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe", "thirdperson", "pc_personal_thought"] }
-      ]
-    },
-    {
-      "id": "social", "label": "Social", "icon": "social",
-      "i18n": { "es": "Social", "fr": "Social", "de": "Sozial" },
-      "widgets": [
-        { "kind": "emotes", "size": "xl", "prio": 1, "group": 1, "wide": true,
-          "actions": ["emote_wave", "emote_greet", "emote_salute", "emote_agree", "emote_disagree", "emote_point", "emote_come", "emote_wait",
-                      "emote_cheer", "emote_clap", "emote_laugh", "emote_dance", "emote_bow", "emote_flex", "emote_atease", "emote_attention",
-                      "emote_angry", "emote_bored", "emote_cry", "emote_gasp", "emote_taunt", "emote_threaten", "emote_rude", "emote_sit"] },
-        { "kind": "comms", "size": "m", "prio": 1, "group": 2,
-          "actions": ["foip_pushtotalk", "foip_pushtotalk_proximity", "foip_cyclechannel", "v_target_hail", "ui_notification_accept", "ui_notification_decline", "toggle_chat", "toggle_contact"] }
+        { "kind": "vitals", "size": "s", "prio": 1, "group": 1, "compact": true },
+        { "kind": "contract", "size": "l", "prio": 1, "group": 1 },
+        { "kind": "wallet", "size": "s", "prio": 2, "group": 2 },
+        { "kind": "actions", "size": "s", "prio": 2, "group": 2, "title": "On foot", "i18n": { "es": "A pie", "fr": "À pied", "de": "Zu Fuß" },
+          "actions": ["visor_wipe", "pc_personal_thought", "inspect", "walk"] },
+        { "kind": "comms", "size": "s", "prio": 2, "group": 2,
+          "actions": ["foip_pushtotalk_proximity", "foip_cyclechannel", "v_target_hail", "ui_notification_accept", "ui_notification_decline"] },
+        { "kind": "emotes", "size": "l", "prio": 2, "group": 3,
+          "groups": [
+            { "id": "greet", "label": "Greet", "i18n": { "es": "Saludar", "fr": "Saluer", "de": "Grüßen" },
+              "actions": ["emote_wave", "emote_greet", "emote_salute", "emote_bow", "emote_point", "emote_come", "emote_wait", "emote_attention"] },
+            { "id": "react", "label": "React", "i18n": { "es": "Reaccionar", "fr": "Réagir", "de": "Reagieren" },
+              "actions": ["emote_agree", "emote_disagree", "emote_cheer", "emote_clap", "emote_laugh", "emote_cry", "emote_gasp", "emote_bored"] },
+            { "id": "pose", "label": "Pose", "i18n": { "es": "Pose", "fr": "Pose", "de": "Pose" },
+              "actions": ["emote_dance", "emote_flex", "emote_atease", "emote_sit", "emote_taunt", "emote_threaten", "emote_angry", "emote_rude"] }
+          ] }
       ]
     }
   ]

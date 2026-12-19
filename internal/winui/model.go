@@ -156,6 +156,16 @@ func rows(st *app.Status, t tr) []rowView {
 	switch {
 	case !found:
 		r.State, r.Value = "off", t.T("tel.nogame")
+	case tel.State == "live" && tel.Detail == "actions-off":
+		// the game lists its actions but answers every one FAILED: its Game
+		// Telemetry Actions option is off (Turn on writes it; the game reads it
+		// when it starts)
+		r.State, r.Value = "warn", t.T("tel.actionsoff")
+		if tel.ActionsInFile {
+			r.Value += " · " + t.T("tel.restart")
+		} else {
+			r.Action = &act{"tel.on", t.T("tel.enable"), true}
+		}
 	case tel.State == "live":
 		r.State, r.Value = "done", t.T("tel.live")+" · "+t.T("actions", "n", tel.Triggerable)
 	case tel.State == "connecting":

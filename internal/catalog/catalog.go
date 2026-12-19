@@ -52,6 +52,9 @@ type Action struct {
 	Trigger bool       `json:"trigger"`
 	State   *StateSpec `json:"state"`
 	Pair    *Pair      `json:"pair"`
+	// Common marks an action players use all the time: the deck keeps every
+	// one within a tap (checked by the deck's reach check).
+	Common bool `json:"common"`
 }
 
 // StateSpec is how a client tells whether a toggle is on: a state path, or an
@@ -172,8 +175,12 @@ func Parse(actionsRaw, stationsRaw, triggerableRaw []byte) (*Catalog, error) {
 			Widgets []struct {
 				Kind    string          `json:"kind"`
 				Actions json.RawMessage `json:"actions"`
+				Groups  []struct {
+					Actions json.RawMessage `json:"actions"`
+				} `json:"groups"`
 			} `json:"widgets"`
 		} `json:"stations"`
+		Quickbar map[string][]string `json:"quickbar"`
 	}
 	if err := json.Unmarshal(stationsRaw, &sf); err != nil {
 		errs = append(errs, fmt.Errorf("%s: %w", StationsFile, err))
@@ -191,10 +198,23 @@ func Parse(actionsRaw, stationsRaw, triggerableRaw []byte) (*Catalog, error) {
 			if w.Kind == "" {
 				errs = append(errs, fmt.Errorf("station %s: a widget without a kind", st.ID))
 			}
-			for _, id := range widgetActions(w.Actions) {
-				if c.byID[id] == nil {
-					errs = append(errs, fmt.Errorf("station %s: widget %s names unknown action %q", st.ID, w.Kind, id))
+			lists := []json.RawMessage{w.Actions}
+			for _, g := range w.Groups {
+				lists = append(lists, g.Actions)
+			}
+			for _, l := range lists {
+				for _, id := range widgetActions(l) {
+					if c.byID[id] == nil {
+						errs = append(errs, fmt.Errorf("station %s: widget %s names unknown action %q", st.ID, w.Kind, id))
+					}
 				}
+			}
+		}
+	}
+	for where, ids := range sf.Quickbar {
+		for _, id := range ids {
+			if c.byID[id] == nil {
+				errs = append(errs, fmt.Errorf("%s: quickbar.%s names unknown action %q", StationsFile, where, id))
 			}
 		}
 	}
@@ -212,7 +232,9 @@ func Parse(actionsRaw, stationsRaw, triggerableRaw []byte) (*Catalog, error) {
 	c.rev = fmt.Sprintf("%d-%s", af.Rev, hex.EncodeToString(sum.Sum(nil)[:6]))
 
 	var stations struct {
-		Stations json.RawMessage `json:"stations"`
+		Stations  json.RawMessage `json:"stations"`
+		Quickbar  json.RawMessage `json:"quickbar"`
+		Shortcuts json.RawMessage `json:"shortcuts"`
 	}
 	_ = json.Unmarshal(stationsRaw, &stations)
 	actionsList, err := compact(actionsRaw, "actions")
@@ -223,12 +245,26 @@ func Parse(actionsRaw, stationsRaw, triggerableRaw []byte) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
+	// the quick bar and the lamp shortcuts travel beside the stations (PROTOCOL §3)
+	quickbar, shortcuts := json.RawMessage("null"), json.RawMessage("null")
+	if len(stations.Quickbar) > 0 {
+		if quickbar, err = compactRaw(stations.Quickbar); err != nil {
+			return nil, err
+		}
+	}
+	if len(stations.Shortcuts) > 0 {
+		if shortcuts, err = compactRaw(stations.Shortcuts); err != nil {
+			return nil, err
+		}
+	}
 	msg, err := json.Marshal(struct {
-		T        string          `json:"t"`
-		Actions  json.RawMessage `json:"actions"`
-		Stations json.RawMessage `json:"stations"`
-		Rev      string          `json:"rev"`
-	}{"catalog", actionsList, stationsList, c.rev})
+		T         string          `json:"t"`
+		Actions   json.RawMessage `json:"actions"`
+		Stations  json.RawMessage `json:"stations"`
+		Quickbar  json.RawMessage `json:"quickbar"`
+		Shortcuts json.RawMessage `json:"shortcuts"`
+		Rev       string          `json:"rev"`
+	}{"catalog", actionsList, stationsList, quickbar, shortcuts, c.rev})
 	if err != nil {
 		return nil, err
 	}
@@ -301,8 +337,11 @@ func (a *Action) check() error {
 		if strings.TrimSpace(k) == "" {
 			continue
 		}
-		if _, err := keys.ParseCombo(k); err != nil {
+		if combo, err := keys.ParseCombo(k); err != nil {
 			return bad("keys %q: %v", k, err)
+		} else if combo.IsMouse() {
+			// the catalog names keyboard keys; a mouse bind is the player's own
+			return bad("keys %q: a mouse button, not a key", k)
 		}
 	}
 	if s := a.State; s != nil {

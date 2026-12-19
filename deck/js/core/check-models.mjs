@@ -4,6 +4,7 @@
 //   - an assumed group a model or the demo reads that no catalog action keeps
 //   - a state path (model `paths`, catalog `state.path`) that isn't in PROTOCOL §4's tree
 //   - a widget kind in stations.json without a model
+//   - an action marked `common` that neither the quick bar nor a station offers (one tap away)
 // Prints a short summary; exits 1 on any problem.
 import fs from "node:fs";
 import path from "node:path";
@@ -114,6 +115,27 @@ for (const st of stationsJson.stations) {
   if (st.context) for (const p of JSON.stringify(st.context).match(/"path":"([^"]+)"/g) || []) { const x = p.slice(8, -1); if (!inTree(x)) bad(`station ${st.id}: context path ${x} is not in PROTOCOL §4`); }
 }
 
+// ---- reach: every action marked common is one tap away ----
+// On the quick bar (seated or on foot, master mode included), or on a station's widgets
+// (picking the station is the one tap; WORK's tools count, the tab follows the operator mode).
+const reach = new Set();
+const qb = stationsJson.quickbar || {};
+for (const id of [...(qb.seat || []), ...(qb.foot || [])]) { if (!catalog.has(id)) bad(`quickbar: ${id} is not in the catalog`); reach.add(id); }
+{
+  const m = createModel("quickbar", { kind: "quickbar", ...qb }, { store: fakeStore, actions: fakeActions });
+  // the operator modes sit behind the selector (two taps): they don't count here
+  for (const [k, a] of Object.entries(m.actions)) if (!k.startsWith("op.")) reach.add(a.id);
+  m.destroy();
+}
+for (const id of used.keys()) reach.add(id);
+for (const tab of ["mining", "salvage", "scanning"]) {
+  const m = createModel(tab, { kind: tab }, { store: fakeStore, actions: fakeActions });
+  for (const a of Object.values(m.actions)) reach.add(a.id);
+  m.destroy();
+}
+const common = [...catalog.values()].filter((a) => a.common).map((a) => a.id);
+for (const id of common) if (!reach.has(id)) bad(`reach: ${id} is marked common but no station or the quick bar offers it`);
+
 // ---- the demo's assumed groups ----
 const demo = fs.readFileSync(path.join(here, "demo.js"), "utf8");
 for (const m of demo.matchAll(/assumed(?:\["([^"]+)"\]|\.([a-zA-Z][\w]*))/g)) {
@@ -126,4 +148,4 @@ if (problems.length) {
   console.log(`${problems.length} problem(s)`);
   process.exit(1);
 }
-console.log(`ok: ${catalog.size} actions, ${groups.size} assumed groups, ${kinds.size} widget kinds, ${stationsJson.stations.length} stations / ${widgets} widgets, ${used.size} actions offered, ${tree.size} protocol paths`);
+console.log(`ok: ${catalog.size} actions, ${groups.size} assumed groups, ${kinds.size} widget kinds, ${stationsJson.stations.length} stations / ${widgets} widgets, ${used.size} actions offered, ${tree.size} protocol paths, ${common.length} common actions within a tap`);

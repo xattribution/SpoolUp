@@ -2,6 +2,7 @@ package state
 
 import (
 	"math"
+	"strings"
 	"time"
 
 	"spoolup/internal/telemetry"
@@ -609,7 +610,7 @@ func setWeapons(t *Table, list []telemetry.WeaponState) {
 		same := true
 		for i, w := range list {
 			c := cur.weap[i]
-			if c.Name != w.Name || c.Powered != w.Powered || c.Ready != w.Ready || c.InPreset != w.InPreset {
+			if c.Name != WeaponName(w.Name) || c.Powered != w.Powered || c.Ready != w.Ready || c.InPreset != w.InPreset {
 				same = false
 				break
 			}
@@ -620,7 +621,57 @@ func setWeapons(t *Table, list []telemetry.WeaponState) {
 	}
 	out := make([]Weapon, len(list))
 	for i, w := range list {
-		out[i] = Weapon{Name: w.Name, Powered: w.Powered, Ready: w.Ready, InPreset: w.InPreset}
+		out[i] = Weapon{Name: WeaponName(w.Name), Powered: w.Powered, Ready: w.Ready, InPreset: w.InPreset}
 	}
 	t.v[WeaponsList] = Value{k: vWeapons, weap: out}
+}
+
+// WeaponName turns the game's class name for a gun into what a player reads:
+// "KLWE_LaserRepeater_S1_1002346345188" → "KLWE Laser Repeater S1". The trailing
+// entity id goes, CamelCase words split, and the manufacturer code and size stay. A
+// name that is already readable (it has spaces) is kept as it is.
+func WeaponName(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || strings.Contains(s, " ") || !strings.Contains(s, "_") {
+		return s
+	}
+	parts := strings.Split(s, "_")
+	// the entity id: a long run of digits at the end
+	for len(parts) > 1 {
+		last := parts[len(parts)-1]
+		if len(last) >= 6 && strings.Trim(last, "0123456789") == "" {
+			parts = parts[:len(parts)-1]
+			continue
+		}
+		break
+	}
+	var words []string
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		words = append(words, splitCamel(p)...)
+	}
+	return strings.Join(words, " ")
+}
+
+// splitCamel splits "LaserRepeater" into "Laser", "Repeater"; an all-caps code ("KLWE"),
+// a size ("S1") or a number stays one word.
+func splitCamel(s string) []string {
+	if strings.ToUpper(s) == s {
+		return []string{s}
+	}
+	var out []string
+	start := 0
+	r := []rune(s)
+	for i := 1; i < len(r); i++ {
+		lower := func(c rune) bool { return c >= 'a' && c <= 'z' }
+		upper := func(c rune) bool { return c >= 'A' && c <= 'Z' }
+		if upper(r[i]) && (lower(r[i-1]) || (i+1 < len(r) && lower(r[i+1]) && upper(r[i-1]))) {
+			out = append(out, string(r[start:i]))
+			start = i
+		}
+	}
+	out = append(out, string(r[start:]))
+	return out
 }

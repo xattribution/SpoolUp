@@ -157,7 +157,10 @@ test("offline: a press is refused, nothing is queued", () => {
 
 test("assumed groups and explicit set actions", () => {
   const { a, store } = rig();
-  assert.deepEqual([a.state("v_toggle_all_portlocks").on, a.state("v_lock_all_ports").on, a.state("v_unlock_all_ports").on], [true, true, false]);
+  // a plain toggle of an assumed group is momentary (the game never says); only the explicit
+  // lock and unlock actions show the state they set
+  assert.deepEqual([a.state("v_toggle_all_portlocks").on, a.state("v_lock_all_ports").on, a.state("v_unlock_all_ports").on], [null, true, false]);
+  assert.equal(a.state("v_toggle_all_portlocks").stateless, true);
   assert.equal(a.state("v_lock_all_ports").assumed, true);
   store.state.assumed = {};
   assert.equal(a.state("v_lock_all_ports").on, null);

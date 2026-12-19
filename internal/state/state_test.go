@@ -319,7 +319,8 @@ func TestPatchesRebuildTheTree(t *testing.T) {
 	n := len(patches)
 	mu.Unlock()
 	want := decode(t, s.Snapshot())
-	if !reflect.DeepEqual(normalizeNulls(deck), normalizeNulls(want)) {
+	// ratios travel within a hundredth of the store (their band)
+	if !approxEqual(normalizeNulls(deck), normalizeNulls(want)) {
 		a, _ := json.Marshal(normalizeNulls(deck))
 		b, _ := json.Marshal(normalizeNulls(want))
 		t.Fatalf("patched deck tree differs from the store:\n deck %s\n want %s", a, b)
@@ -735,5 +736,99 @@ func TestSteadyStateAllocs(t *testing.T) {
 	})
 	if allocs > 0 {
 		t.Errorf("a steady frame allocates %v times", allocs)
+	}
+}
+
+// approxEqual is reflect.DeepEqual with numbers equal within a ratio's band.
+func approxEqual(a, b any) bool {
+	switch x := a.(type) {
+	case map[string]any:
+		y, ok := b.(map[string]any)
+		if !ok || len(x) != len(y) {
+			return false
+		}
+		for k := range x {
+			if !approxEqual(x[k], y[k]) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		y, ok := b.([]any)
+		if !ok || len(x) != len(y) {
+			return false
+		}
+		for i := range x {
+			if !approxEqual(x[i], y[i]) {
+				return false
+			}
+		}
+		return true
+	case float64:
+		y, ok := b.(float64)
+		return ok && math.Abs(x-y) < 0.0101
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+// A shield charging reports 0.003 steps many times a second: a ratio goes out once it has
+// moved a hundredth, and always when it reaches full or empty.
+func TestRatioDeadband(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	var mu sync.Mutex
+	var sent []float64
+	cancel := s.Subscribe(RootShip, func([]byte) {}, func(p []byte) {
+		m := decode(t, p)
+		if v, ok := m["d"].(map[string]any)["ship.shields.level"].(float64); ok {
+			mu.Lock()
+			sent = append(sent, v)
+			mu.Unlock()
+		}
+	})
+	defer cancel()
+	tab := s.cur
+	set := func(v float64) {
+		s.mu.Lock()
+		tab.setStr(ShipName, "Test")
+		tab.setNum(ShipShieldsLevel, v)
+		s.flushLocked()
+		s.mu.Unlock()
+		clk.add(150 * time.Millisecond)
+		s.onTimer()
+	}
+	set(0.5)
+	for v := 0.503; v < 0.52; v += 0.003 {
+		set(v)
+	}
+	set(0.995)
+	set(1)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sent) < 3 || sent[0] != 0.5 || sent[len(sent)-1] != 1 {
+		t.Fatalf("sent %v", sent)
+	}
+	for i := 1; i < len(sent); i++ {
+		if d := math.Abs(sent[i] - sent[i-1]); d < 0.0099 && sent[i] != 1 {
+			t.Fatalf("a step under the band went out: %v", sent)
+		}
+	}
+}
+
+func TestWeaponName(t *testing.T) {
+	cases := map[string]string{
+		"KLWE_LaserRepeater_S1_1002346345188": "KLWE Laser Repeater S1",
+		"BEHR_LaserCannon_S3":                 "BEHR Laser Cannon S3",
+		"AMRS_LaserCannon_S2_99999999":        "AMRS Laser Cannon S2",
+		"GATS_BallisticGatling_S3":            "GATS Ballistic Gatling S3",
+		"CF-337 Panther Repeater":             "CF-337 Panther Repeater",
+		"MXOX_NeutronRepeater_S1":             "MXOX Neutron Repeater S1",
+		"":                                    "",
+		"Missile":                             "Missile",
+	}
+	for in, want := range cases {
+		if got := WeaponName(in); got != want {
+			t.Errorf("WeaponName(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

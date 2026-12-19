@@ -49,6 +49,16 @@ func TestRowsAskOnlyForWhatNeedsDoing(t *testing.T) {
 		t.Errorf("live: %+v", r)
 	}
 
+	// the game answers every trigger FAILED: its Game Telemetry Actions option is off
+	st.Telemetry.Detail = "actions-off"
+	if r := row(rows(st, en), "telemetry"); r.State != "warn" || r.Value != "Game actions off" || r.Action == nil || r.Action.ID != "tel.on" {
+		t.Errorf("actions off: %+v", r)
+	}
+	st.Telemetry.ActionsInFile = true // turned on in user.cfg, the game hasn't read it yet
+	if r := row(rows(st, en), "telemetry"); r.Value != "Game actions off · Restart the game" || r.Action != nil {
+		t.Errorf("actions off, on in the file: %+v", r)
+	}
+
 	st = baseStatus()
 	st.Game.Running, st.Telemetry.EnabledInFile, st.Telemetry.NeedPassphrase = true, true, true
 	if r := row(rows(st, en), "telemetry"); !r.Pass || r.State != "warn" {

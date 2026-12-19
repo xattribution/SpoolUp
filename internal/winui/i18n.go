@@ -96,6 +96,8 @@ var words = map[string][4]string{
 	"tel.x.actions-paused": {"keys for a few minutes", "teclas durante unos minutos", "touches pendant quelques minutes", "Tasten für ein paar Minuten"},
 	"tel.x.no-actions-yet": {"actions once you're in the world", "acciones al entrar en el mundo", "actions une fois dans le monde", "Aktionen, sobald du in der Welt bist"},
 	"tel.enable":           {"Turn on", "Activar", "Activer", "Einschalten"},
+	"tel.actionsoff":       {"Game actions off", "Acciones del juego desactivadas", "Actions du jeu coupées", "Spielaktionen aus"},
+	"tel.restart":          {"Restart the game", "Reinicia el juego", "Relancez le jeu", "Spiel neu starten"},
 	"tel.undo":             {"Undo", "Deshacer", "Annuler", "Rückgängig"},
 	"tel.repair":           {"Repair", "Reparar", "Réparer", "Reparieren"},
 	"tel.paste":            {"Paste passphrase", "Pega la contraseña", "Collez la phrase secrète", "Passphrase einfügen"},

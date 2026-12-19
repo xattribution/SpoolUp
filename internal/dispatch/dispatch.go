@@ -84,6 +84,23 @@ const (
 	PauseMax   = 8 * time.Minute
 )
 
+// With the game's "Game Telemetry Actions" option off (user.cfg
+// server.game.telemetry.trigger.actions.enabled = 0), the game still lists its
+// actions but answers every TriggerGameAction FAILED. Once OffAfter different
+// actions have answered FAILED and none has answered OK this game session, the
+// game path is off ("off in game"): presses go by keys without asking the game
+// first. It is asked again when the game restarts, and at most every
+// ProbeEvery with the player's own next press of a plain action (never a press
+// SpoolUp makes up: the probe is the press the player asked for, and FAILED
+// proves the game did nothing, so its keys still go once).
+const (
+	OffAfter   = 3
+	ProbeEvery = 3 * time.Minute
+)
+
+// Why the game path is off, for link.actionsOff.
+const OffInGame = "game"
+
 // Trigger is the telemetry client's Trigger: one TriggerGameAction call.
 type Trigger func(ctx context.Context, name string, holdMs uint32) (telemetry.TriggerStatus, string, error)
 
@@ -152,6 +169,14 @@ type Dispatcher struct {
 	// pauseUntil: presses go by keys until then (see PauseFirst).
 	pauseUntil time.Time
 	pauseLen   time.Duration
+
+	// The game's trigger actions turned off in its settings (see OffAfter).
+	everOK    bool            // a trigger answered OK this game session
+	failedIDs map[string]bool // actions answered FAILED while none answered OK
+	offInGame bool
+	offAt     time.Time // when it went off, or the last probe
+	// OnOff is told when the game path turns off or on again (link.actionsOff).
+	onOff func()
 }
 
 // BindStats summarize the player's binds for the Bridge.
@@ -176,7 +201,7 @@ func New(o Options) *Dispatcher {
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	d := &Dispatcher{o: o, gameHolds: map[holdKey]time.Time{}, buckets: map[string]*bucket{}, byKeys: map[string]bool{}}
+	d := &Dispatcher{o: o, gameHolds: map[holdKey]time.Time{}, buckets: map[string]*bucket{}, byKeys: map[string]bool{}, failedIDs: map[string]bool{}}
 	d.SetBinds(nil, nil)
 	return d
 }
@@ -186,11 +211,39 @@ func New(o Options) *Dispatcher {
 // restart also ends a pause after an unclear answer.
 func (d *Dispatcher) NewSession(gameRestarted bool) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	clear(d.byKeys)
+	wasOff := false
 	if gameRestarted {
 		d.pauseUntil, d.pauseLen = time.Time{}, 0
+		// A restarted game has read its settings again: ask it afresh.
+		wasOff = d.offInGame
+		d.everOK, d.offInGame = false, false
+		clear(d.failedIDs)
 	}
+	notify := d.onOff
+	d.mu.Unlock()
+	if wasOff && notify != nil {
+		notify()
+	}
+}
+
+// OnActionsOff sets fn to be called when the game path turns off in the game's
+// settings or back on.
+func (d *Dispatcher) OnActionsOff(fn func()) {
+	d.mu.Lock()
+	d.onOff = fn
+	d.mu.Unlock()
+}
+
+// ActionsOff says why the game path is off when the game itself refuses it
+// (OffInGame), or "".
+func (d *Dispatcher) ActionsOff() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.offInGame {
+		return OffInGame
+	}
+	return ""
 }
 
 // Paused reports whether presses go by keys for now after an unclear answer
@@ -212,7 +265,26 @@ func (d *Dispatcher) ByKeys() int {
 // gameWay reports whether a press of a would go to the game now; d.mu held.
 func (d *Dispatcher) gameWay(id string) (gameAction, bool) {
 	ga, listed := d.triggerable[id]
-	return ga, listed && d.o.Trigger != nil && d.live && d.actionsOn && !d.byKeys[id] && !d.o.Now().Before(d.pauseUntil)
+	return ga, listed && d.o.Trigger != nil && d.live && d.actionsOn && !d.offInGame && !d.byKeys[id] && !d.o.Now().Before(d.pauseUntil)
+}
+
+// probeWay reports whether this press may go to the game as the probe while
+// the game path is off in the game: a plain tap of a listed action, at most
+// every ProbeEvery. It counts as the probe; d.mu held.
+func (d *Dispatcher) probeWay(a *catalog.Action, ph Phase) (gameAction, bool) {
+	if !d.offInGame || a.Focus || a.Tone == "danger" || a.Mode == catalog.ModeHold || ph != Tap {
+		return gameAction{}, false
+	}
+	if d.o.Now().Sub(d.offAt) < ProbeEvery {
+		return gameAction{}, false
+	}
+	d.offInGame = false
+	ga, ok := d.gameWay(a.ID)
+	d.offInGame = true
+	if ok {
+		d.offAt = d.o.Now()
+	}
+	return ga, ok
 }
 
 // gameFocus is the focus check for a focus action on the game path.
@@ -262,7 +334,7 @@ func (d *Dispatcher) Triggerable() int {
 func (d *Dispatcher) ActionsOn() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.live && d.actionsOn && len(d.triggerable) > 0
+	return d.live && d.actionsOn && !d.offInGame && len(d.triggerable) > 0
 }
 
 // SetBinds resolves every catalog action's key from the game's defaults and
@@ -278,7 +350,7 @@ func (d *Dispatcher) SetBinds(defaults *scfiles.Defaults, player *scfiles.Binds)
 		if text != "" {
 			c, err := keys.ParseCombo(text)
 			if err != nil {
-				// a mouse or joystick bind: not ours to press
+				// a joystick, gamepad or mouse-axis bind: not ours to press
 				b.source = "none"
 			} else {
 				b.combo = c
@@ -350,6 +422,9 @@ func (d *Dispatcher) Press(ctx context.Context, owner, id string, ph Phase) Resu
 
 	d.mu.Lock()
 	ga, useGame := d.gameWay(a.ID)
+	if !useGame {
+		ga, useGame = d.probeWay(a, ph)
+	}
 	d.mu.Unlock()
 
 	if useGame {
@@ -435,6 +510,7 @@ func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Actio
 	switch st {
 	case telemetry.TriggerOK:
 		d.clean()
+		d.answeredOK()
 		if d.o.OnPress != nil {
 			d.o.OnPress(owner, a)
 		}
@@ -452,6 +528,7 @@ func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Actio
 	case telemetry.TriggerFailed:
 		d.clean()
 		d.o.Logf("press: %s: the game answered FAILED %s", a.ID, msg)
+		d.answeredFailed(a.ID)
 		return Result{Via: ViaGame, Err: ErrUnknown}, true, true
 	case telemetry.TriggerUnknownAction:
 		// The game's list was out of date: it isn't listed any more.
@@ -472,6 +549,45 @@ func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Actio
 	}
 	d.unclear(a, "the game answered "+st.String()+" "+msg)
 	return Result{Via: ViaGame, Err: ErrUnknown}, false, false
+}
+
+// answeredOK notes that the game took a trigger: its actions are on.
+func (d *Dispatcher) answeredOK() {
+	d.mu.Lock()
+	d.everOK = true
+	clear(d.failedIDs)
+	was := d.offInGame
+	d.offInGame = false
+	notify := d.onOff
+	d.mu.Unlock()
+	if was {
+		d.o.Logf("press: the game takes trigger actions again")
+		if notify != nil {
+			notify()
+		}
+	}
+}
+
+// answeredFailed counts a FAILED answer toward "off in game" (see OffAfter).
+func (d *Dispatcher) answeredFailed(id string) {
+	d.mu.Lock()
+	if d.everOK || d.offInGame {
+		d.mu.Unlock()
+		return
+	}
+	d.failedIDs[id] = true
+	off := len(d.failedIDs) >= OffAfter
+	if off {
+		d.offInGame, d.offAt = true, d.o.Now()
+	}
+	notify := d.onOff
+	d.mu.Unlock()
+	if off {
+		d.o.Logf("press: the game answered FAILED to %d different actions and OK to none: its Game Telemetry Actions option looks off (user.cfg server.game.telemetry.trigger.actions.enabled = 1, then restart the game); presses go by keys", OffAfter)
+		if notify != nil {
+			notify()
+		}
+	}
 }
 
 // unclear starts or lengthens the pause after an answer that may hide a press.

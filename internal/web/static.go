@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"mime"
@@ -330,4 +331,27 @@ func WriteError(w http.ResponseWriter, err error) {
 		return
 	}
 	Error(w, http.StatusInternalServerError, err.Error())
+}
+
+// TreeHash is a short id of the files in the trees (their paths and contents): it
+// changes when any served file does. The deck compares the one in the core's hello with
+// the one it was loaded with, to reload itself after an update.
+func TreeHash(trees ...fs.FS) string {
+	h := sha256.New()
+	for i, t := range trees {
+		fmt.Fprintf(h, "tree %d\n", i)
+		_ = fs.WalkDir(t, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			body, err := fs.ReadFile(t, p)
+			if err != nil {
+				return nil
+			}
+			fmt.Fprintf(h, "%s %d\n", p, len(body))
+			h.Write(body)
+			return nil
+		})
+	}
+	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:9])
 }

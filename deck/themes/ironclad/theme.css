@@ -798,3 +798,227 @@ html.reduce-motion .vt-heart { animation: none !important; }
   .pa-row { grid-template-columns: auto auto minmax(3rem, 1fr) auto auto; row-gap: .3rem; }
   .pa-row .pa-lbl { grid-column: 1 / -1; }
 }
+
+/* ================= 3.0: the annunciator strip, the quick bar and the five stations ================= */
+.ic-app { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+
+/* the annunciator strip: a lamp panel (each lamp a button) and three seven-segment windows */
+.ic-strip { display: flex; align-items: center; gap: .7rem; padding: .35rem calc(.7rem + env(safe-area-inset-right)) .4rem calc(.7rem + env(safe-area-inset-left));
+  background: linear-gradient(180deg, #23261f, #1b1d18); box-shadow: 0 1px 0 #040504, inset 0 1px 0 rgba(255, 252, 235, .05); position: relative; z-index: 2; }
+.ic-strip[data-none] { display: none; }
+.is-ann { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .25rem; padding: .3rem; border-radius: .3rem; background: #050605;
+  box-shadow: inset 0 0 0 1px #000, 0 0 0 .16rem #363932, 0 .12rem 0 .16rem #111210; }
+.is-t { min-height: 2.35rem; cursor: pointer; transition: transform .06s; }
+.is-t b { font-size: .875rem; }
+.is-t.is-down { transform: translateY(.1rem); box-shadow: inset 0 0 0 1px #000, inset 0 0 .8rem rgba(255, 236, 203, .2); }
+.is-ann[data-unknown] .is-t { background: repeating-linear-gradient(135deg, rgba(255, 240, 210, .08) 0 .3rem, transparent .3rem .6rem), #121310; }
+.is-ann[data-unknown] .is-t b { color: rgba(255, 240, 210, .45); }
+.is-wins { flex: none; display: flex; gap: .55rem; }
+.is-w { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: .45rem; row-gap: .2rem; align-items: center; }
+.is-wl { grid-row: 1 / 3; font: 700 .875rem/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--legend-2); text-shadow: var(--engrave); writing-mode: vertical-rl; transform: rotate(180deg); }
+.is-sg .sg-w { font-size: 1.2rem; padding: .22rem .35rem; }
+.is-sg .sg-u { padding-bottom: .15rem; }
+.is-lad { height: .45rem; }
+
+/* the quick bar: a row of illuminated pushbuttons above the station tabs */
+.ic-quick { display: flex; align-items: stretch; gap: .45rem; padding: .4rem calc(.6rem + env(safe-area-inset-right)) .35rem calc(.6rem + env(safe-area-inset-left));
+  background: linear-gradient(180deg, #1d1f1a, #191b16); box-shadow: 0 -1px 0 #040504, inset 0 1px 0 rgba(255, 252, 235, .05); position: relative; z-index: 3; }
+.qb-row { flex: 1; min-width: 0; display: flex; gap: .4rem; }
+.qb-k { flex: 1 1 0; min-width: 0; --tap: 3.2rem; }
+.qb-k .pb-cap { flex-direction: row; gap: .45rem; padding: .2rem .45rem; }
+.qb-k .pb-ico { width: 1.2rem; height: 1.2rem; flex: none; }
+.qb-k .pb-lgd { font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb-k .pb-ind:empty { display: none; }
+.qb-k .pb-ind { min-width: 0; padding: .1rem .25rem; }
+.qb-side { flex: none; display: flex; gap: .4rem; }
+.qb-op { --tap: 3.2rem; width: 9rem; }
+.qb-op .pb-cap { align-items: stretch; gap: .1rem; padding: .2rem .4rem; }
+.qb-opk { font: 700 .6875rem/1 var(--font); letter-spacing: .18em; text-transform: uppercase; color: var(--legend-3); }
+.qb-lcd { position: relative; display: block; padding: .22rem .4rem; border-radius: .14rem; background: #080a07; color: var(--warm); font: 700 .95rem/1 var(--font); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 0 .4rem rgba(255, 220, 160, .35); box-shadow: inset 0 0 0 1px #000; }
+.qb-mm { display: flex; gap: .3rem; }
+.qb-mmk { --tap: 3.2rem; width: 4.2rem; }
+.qb-mmk .pb-lgd { font-size: 1.05rem; letter-spacing: .14em; }
+.qb-mmk .pb-ind { min-width: 1.6rem; }
+.ic-pop { position: fixed; inset: 0; z-index: 71; display: grid; place-items: end center; padding: 1rem 1rem 9.5rem; pointer-events: none; }
+.ic-pop .su-pop-scrim { pointer-events: auto; }
+.ic-popin { position: relative; z-index: 1; pointer-events: auto; width: min(30rem, 100%); animation: ic-in .2s ease-out; }
+.ic-popin .ic-panel { box-shadow: 0 0 0 1px #050605, 0 1.5rem 3rem rgba(0, 0, 0, .7); }
+
+/* a section a warning lamp opened: its plate's edge lights warm for a moment */
+.ic-hl { animation: ic-hl 1.8s ease-out both; }
+@keyframes ic-hl { 0%, 50% { box-shadow: 0 0 0 2px var(--warm), 0 0 1.6rem rgba(255, 220, 160, .45); } 100% { box-shadow: 0 0 0 1px #050605, 0 .35rem .8rem rgba(0, 0, 0, .35); } }
+html.reduce-motion .ic-hl, html.calm-alerts .ic-hl { animation: none; box-shadow: 0 0 0 2px var(--warm); }
+
+/* a control the game refuses here: its window says why, amber */
+.ic-pb[data-why] .pb-ind { color: var(--amb); background: rgba(255, 165, 31, .08); letter-spacing: .06em; }
+.ic-pb[data-why] .pb-lgd { opacity: .6; }
+
+/* preflight: main power rocker, flight ready, doors and locks */
+.pf-row { display: flex; align-items: center; justify-content: space-around; gap: .4rem; }
+.pf-mid { flex: 1 1 6rem; max-width: 9rem; }
+.pf-mid .ic-pb { --tap: 4rem; }
+
+/* slim instruments: seven-segment windows in a row, GAUGES opens the dials */
+.is-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: .45rem .4rem; }
+.is-b { flex: 1 1 5.5rem; padding-top: .8rem; display: grid; place-items: center; }
+.is-b .sg-w { font-size: 1.35rem; }
+.is-more { flex: 0 0 5rem; --tap: 3.4rem; }
+.is-big { box-shadow: none !important; background: none !important; padding: .3rem 0 0 !important; }
+.is-big::before { display: none; }
+.is-big > .ic-ph { display: none; }
+
+/* assists: the first two always, MORE folds out the rest */
+.if-more { margin-left: auto; --tap: 2.4rem; min-width: 4.4rem; }
+.if-more .pb-cap { flex-direction: row; gap: .35rem; }
+.ic-ifcs .if-rest { display: none; }
+.ic-ifcs[data-open] .if-rest { display: grid; }
+
+/* FIGHT's assignment */
+.is-assign .ic-ph .ic-pb { --tap: 2.4rem; }
+.is-assign .pa-rows { gap: .35rem; }
+
+/* shields: the ship plate is the reset button */
+.sh-plate[role="button"] { cursor: pointer; border-radius: .3rem; transition: transform .06s; }
+.sh-plate[role="button"].is-down { transform: translateY(.12rem); }
+.sh-rst { position: absolute; left: 50%; bottom: .3rem; transform: translateX(-50%); font: 700 .75rem/1 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--legend-3); text-shadow: var(--engrave); }
+.sh-plate[data-ack="ok"] .sh-rst { color: var(--g-on); text-shadow: 0 0 .4rem rgba(110, 255, 130, .6); }
+.sh-plate { position: relative; }
+
+/* weapons: GUNS / MISSILES */
+.wp-mode { display: grid; place-items: center; padding-top: .9rem; }
+.wp-rot { height: 5.2rem; }
+
+/* compact scan */
+.tl-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+
+/* ON FOOT vitals strip */
+.is-strip .vt-top { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+.vs-env { display: flex; flex-wrap: wrap; align-items: stretch; gap: .45rem; }
+.vs-env .vt-sb { flex: 1 1 5.5rem; }
+.vs-lamps { display: flex; flex-direction: column; justify-content: center; gap: .45rem; padding: 0 .3rem; }
+.vs-small { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.ic-vitals[data-exposed] .vs-env { order: -1; }
+.ic-vitals[data-exposed] .vt-env .sg-w { font-size: 1.9rem; }
+.ic-vitals[data-exposed] .vt-env .ic-boxl { color: var(--amb); }
+
+/* emotes in groups */
+.eg-sel { display: flex; gap: .4rem; }
+.eg-sel .ic-pb { flex: 1; --tap: 2.8rem; }
+
+/* WORK */
+.ic-work { flex: 4 1 0; min-height: 0; display: flex; flex-direction: column; gap: .45rem; }
+.wk-tabs { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.wk-tab { --tap: 3.3rem; }
+.wk-tab .pb-cap { flex-direction: row; gap: .6rem; }
+.wk-tab[aria-selected="true"] { transform: translateY(.2rem); box-shadow: 0 0 0 1px #060705, 0 .04rem 0 #0b0c0a, inset 0 1px 0 rgba(255, 252, 235, .08); }
+.wk-tab[aria-selected="true"] .pb-cap { box-shadow: inset 0 0 0 1px #000, inset 0 0 1.4rem rgba(255, 228, 180, .25); }
+.wk-tab[aria-selected="true"] .pb-lgd { color: var(--warm); text-shadow: 0 0 .5rem rgba(255, 220, 160, .55); }
+.wk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wk-body > .ic-panel { flex: 1 1 auto; }
+
+/* phones */
+html[data-size="phone"] .ic-strip { flex-wrap: wrap; row-gap: .35rem; }
+html[data-size="phone"] .is-ann { flex-basis: 100%; gap: .15rem; padding: .2rem; }
+html[data-size="phone"] .is-t { min-height: 2rem; } html[data-size="phone"] .is-t b { font-size: .6875rem; letter-spacing: 0; }
+html[data-size="phone"] .is-wins { flex-basis: 100%; justify-content: space-between; }
+html[data-size="phone"] .ic-quick { overflow-x: auto; scrollbar-width: none; }
+html[data-size="phone"] .ic-quick::-webkit-scrollbar { display: none; }
+html[data-size="phone"] .qb-row { flex: none; }
+html[data-size="phone"] .qb-k { flex: 0 0 4.4rem; }
+html[data-size="phone"] .qb-k .pb-cap { flex-direction: column; gap: .1rem; }
+html[data-size="phone"] .qb-k .pb-lgd { font-size: .6875rem; }
+html[data-size="phone"] .ic-pop { padding-bottom: 11rem; }
+html[data-size="phone"] .vs-small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.calm-alerts .is-t[data-flash] { animation: none; }
+
+/* ---- round 2: the chrome gives the stations room ---- */
+.ic-strip { padding-top: .28rem; padding-bottom: .3rem; }
+.is-t { min-height: 1.95rem; }
+.is-ann { padding: .22rem; gap: .2rem; }
+.is-sg .sg-w { font-size: 1.05rem; padding: .18rem .3rem; }
+.is-w { row-gap: .12rem; }
+.is-lad { height: .32rem; }
+.ic-quick { padding-top: .3rem; padding-bottom: .28rem; }
+.qb-k, .qb-op, .qb-mmk { --tap: 2.85rem; }
+.ic-nav { padding-top: .38rem; padding-bottom: calc(.45rem + env(safe-area-inset-bottom)); }
+html:not([data-size="phone"]) .ic-tab { height: 3.3rem; flex-direction: row; gap: .55rem; padding-top: .55rem; }
+html:not([data-size="phone"]) .ic-tab .tb-l { font-size: .9375rem; }
+/* weapons: the mode selector sits beside the switches */
+.wp-sw { flex-wrap: wrap; }
+.wp-mode { padding: .85rem .3rem .2rem; }
+.wp-rot { height: 4.4rem; transform: scale(.86); transform-origin: 50% 40%; margin: -.3rem auto -.5rem; }
+
+/* ---- round 3: fixed rows (a hidden strip must not shift the others); a slimmer strip ---- */
+.ic-top { grid-row: 1; } .ic-strip { grid-row: 2; } .ic-stage { grid-row: 3; } .ic-quick { grid-row: 4; } .ic-nav { grid-row: 5; }
+.is-w { grid-template-columns: auto; grid-template-rows: auto auto; justify-items: center; row-gap: .1rem; }
+.is-wl { grid-row: auto; writing-mode: horizontal-tb; transform: none; font-size: .6875rem; letter-spacing: .16em; }
+.is-lad { display: none; }
+.is-sg .sg-w { font-size: .95rem; padding: .14rem .28rem; }
+.is-sg .sg-u { font-size: .75rem; }
+.is-wins { gap: .7rem; }
+
+/* ---- round 4: FIGHT fits a 1280×800 stage ---- */
+.wp-side { gap: .35rem; padding-top: 0; }
+.wp-lamps { display: flex; gap: .8rem; }
+.wp-modes { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+.wp-mk { --tap: 2.9rem; min-width: 0; }
+.wp-mk .pb-lgd { font-size: .8125rem; letter-spacing: .04em; }
+.wp-side > .ic-pb.pb-mini { --tap: 2.7rem; }
+.sh-tot { bottom: 1.15rem; }
+.sh-rst { bottom: .25rem; }
+html:not([data-size="phone"]) .sh-plate { width: 6.8rem; height: 8rem; }
+html:not([data-size="phone"]) .sh-f-left .ic-lad, html:not([data-size="phone"]) .sh-f-right .ic-lad { height: 4.6rem; }
+html:not([data-size="phone"]) .sh-grid { gap: .3rem .55rem; }
+.cm-cnt { padding: .95rem .45rem .35rem; }
+.cm-n .sg-w { font-size: 1.9rem; }
+.cm-cols { gap: .5rem .8rem; }
+.ic-countermeasures .ic-body { gap: .45rem; }
+.ic-targeting .pbk { grid-auto-rows: minmax(3.2rem, auto); gap: .4rem; }
+html:not([data-size="phone"]) .ic-targeting .pbk { flex: none; }
+/* the assignment rows: legend inline, smaller keys */
+html:not([data-size="phone"]) .pa-row { display: grid; grid-template-columns: 6.2rem auto auto minmax(3rem, 1fr) auto auto; align-items: center; gap: .35rem; }
+html:not([data-size="phone"]) .pa-row .pa-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not([data-size="phone"]) .pa-row .ic-pb { --tap: 2.75rem; }
+html:not([data-size="phone"]) .pa-row .pb-mini { min-width: 3.2rem; }
+.wp-sw { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.75fr); }
+.wp-mk .pb-lgd { font-size: .75rem; letter-spacing: .03em; overflow-wrap: normal; hyphens: none; }
+.cm-col .ic-pb { --tap: 3.1rem; }
+.cm-foot .ic-pb { --tap: 3rem; }
+.is-assign .pa-row { grid-template-columns: 5.4rem auto auto minmax(1.6rem, 1fr) auto auto !important; gap: .3rem !important; }
+.is-assign .pa-row .pa-lbl { grid-column: auto !important; font-size: .875rem; letter-spacing: .06em; }
+.is-assign .pa-row .pb-mini { min-width: 2.9rem; }
+.is-assign .pa-row .pb-mini .pb-lgd { font-size: .75rem; }
+.ic-panel.is-slim:not([data-open]) { flex: none !important; }
+html:not([data-size="phone"]) .ic-shields .ic-body { gap: .3rem; justify-content: flex-start; }
+html:not([data-size="phone"]) .ic-shields .sh-f-front .ic-lad, html:not([data-size="phone"]) .ic-shields .sh-f-back .ic-lad { height: .95rem; }
+html:not([data-size="phone"]) .ic-countermeasures .cm-foot .ic-guarded { flex-direction: row; }
+html:not([data-size="phone"]) .ic-countermeasures .ic-ph { margin-bottom: .3rem; }
+html:not([data-size="phone"]) .ic-assign, html:not([data-size="phone"]) .is-assign .ic-ph { margin-bottom: .25rem; }
+
+/* FIGHT on a landscape tablet: everything in its column without scrolling */
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .sh-plate { width: 6.2rem; height: 7rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .sh-grid { gap: .15rem .55rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .ic-shields .ic-tgl { transform: scale(.88); margin: -.35rem 0; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .cm-cnt { padding: .8rem .4rem .25rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .cm-n .sg-w { font-size: 1.6rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .cm-col .ic-pb { --tap: 2.6rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .cm-foot .ic-pb { --tap: 2.5rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .is-assign .pa-rows { gap: .2rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .is-assign .ic-pb { --tap: 2.2rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .ic-weapons .ic-tgl { margin: -.2rem 0; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fight"] .ic-panel { padding-top: .45rem; padding-bottom: .5rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fly"] .ic-instruments .ic-body { gap: .3rem; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fly"] .ic-ifcs .ic-tgl { margin: -.15rem 0; }
+.ic-ph .is-more { margin-left: auto; --tap: 2.4rem; min-width: 5.6rem; }
+.ic-ph .is-more .pb-cap { flex-direction: row; gap: .35rem; }
+.ic-set { flex: 0 0 6.6rem; }
+.ic-ph .is-more { --tap: 2rem; min-width: 7rem; margin-top: -.3rem; margin-bottom: -.3rem; }
+.ic-ph .is-more .pb-lgd { white-space: nowrap; }
+html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fly"] .ic-instruments .ic-box { padding-top: .7rem; padding-bottom: .2rem; }
+/* one column that never grows past the screen; the quick bar scrolls sideways when it must */
+.ic-app { grid-template-columns: minmax(0, 1fr); }
+.ic-quick { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ic-quick::-webkit-scrollbar { display: none; }
+html[data-orient="portrait"] .ic-quick .qb-k { flex: 0 0 auto; min-width: 5.6rem; }
+html[data-orient="portrait"] .ic-quick .qb-row { flex: none; display: flex; } html[data-orient="portrait"] .ic-quick .qb-side { flex: none; }

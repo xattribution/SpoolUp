@@ -627,6 +627,7 @@ func (a *App) updateLink() {
 	}
 	g.mu.Unlock()
 	l.Actions = a.disp.ActionsOn()
+	l.ActionsOff = a.disp.ActionsOff()
 	l.Keys = a.keysOK && a.disp.BindStats().Loaded
 	g.mu.Lock()
 	changed := l != g.link

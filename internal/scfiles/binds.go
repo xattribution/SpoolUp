@@ -49,9 +49,11 @@ type Bind struct {
 }
 
 // Binds are the keyboard binds the player set, per action map: the same action name can
-// sit in several maps, with different keys.
+// sit in several maps, with different keys. mouse holds the mouse button and wheel binds
+// (mo1_mouse3), which SpoolUp presses when the action has no keyboard bind.
 type Binds struct {
-	maps map[string]map[string]Bind
+	maps  map[string]map[string]Bind
+	mouse map[string]map[string]string
 }
 
 // ReadBinds reads the keyboard binds from an actionmaps.xml (or a profile exported to
@@ -69,6 +71,7 @@ func parseBinds(raw []byte) (*Binds, error) {
 	dec := xml.NewDecoder(bytes.NewReader(trimBOM(raw)))
 	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	profiles := map[string]map[string]map[string]Bind{}
+	mice := map[string]map[string]map[string]string{}
 	var order []string
 	profile := ""
 	actionMap, action := "", ""
@@ -110,6 +113,24 @@ func parseBinds(raw []byte) (*Binds, error) {
 					continue
 				}
 				dev, combo, ok := strings.Cut(attr(t, "input"), "_")
+				if ok && isDevice(dev, "mo") {
+					// A mouse bind only counts when it names something: an empty one
+					// says nothing about the keyboard.
+					m := strings.ToLower(strings.TrimSpace(combo))
+					if m == "" || attr(t, "multiTap") != "" && attr(t, "multiTap") != "1" {
+						continue
+					}
+					if mice[profile] == nil {
+						mice[profile] = map[string]map[string]string{}
+					}
+					if mice[profile][actionMap] == nil {
+						mice[profile][actionMap] = map[string]string{}
+					}
+					if _, seen := mice[profile][actionMap][action]; !seen {
+						mice[profile][actionMap][action] = m
+					}
+					continue
+				}
 				if !ok || !isKeyboardDevice(dev) {
 					continue
 				}
@@ -139,17 +160,51 @@ func parseBinds(raw []byte) (*Binds, error) {
 	if maps == nil {
 		maps = map[string]map[string]Bind{}
 	}
-	return &Binds{maps: maps}, nil
+	if pick == "" && len(order) == 0 {
+		for p := range mice {
+			pick = p
+			break
+		}
+	}
+	mouse := mice[pick]
+	if mouse == nil {
+		mouse = map[string]map[string]string{}
+	}
+	return &Binds{maps: maps, mouse: mouse}, nil
 }
 
-// isKeyboardDevice: "kb1", "kb2"... Mouse (mo), joystick (js), gamepad (gp) binds are not
-// SpoolUp's to press.
-func isKeyboardDevice(dev string) bool {
-	if !strings.HasPrefix(dev, "kb") {
+// isKeyboardDevice: "kb1", "kb2"... Joystick (js) and gamepad (gp) binds are not SpoolUp's
+// to press; mouse (mo) binds are read separately.
+func isKeyboardDevice(dev string) bool { return isDevice(dev, "kb") }
+
+func isDevice(dev, kind string) bool {
+	if !strings.HasPrefix(dev, kind) {
 		return false
 	}
-	_, err := strconv.Atoi(dev[2:])
+	_, err := strconv.Atoi(dev[len(kind):])
 	return err == nil
+}
+
+// Mouse returns the player's mouse bind for an action ("mouse3", "lalt+mouse1"), or "".
+// With an empty actionMap, any map's (the first in name order).
+func (b *Binds) Mouse(actionMap, action string) string {
+	if b == nil {
+		return ""
+	}
+	if actionMap != "" {
+		return b.mouse[actionMap][action]
+	}
+	maps := make([]string, 0, len(b.mouse))
+	for m := range b.mouse {
+		maps = append(maps, m)
+	}
+	sort.Strings(maps)
+	for _, m := range maps {
+		if s := b.mouse[m][action]; s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 func attr(t xml.StartElement, name string) string {
@@ -314,39 +369,59 @@ func (d *Defaults) Lookup(actionMap, action string) (DefaultBind, bool) {
 
 // Resolve picks the key combo SpoolUp presses for an action, and says where it came from:
 //
-//   - "player": the player's own keyboard bind
-//   - "cleared": the player removed the bind; nothing is pressed, since the default key
-//     may do something else in the game now
-//   - "default": the game's default keyboard bind
+//   - "player": the player's own keyboard bind, or, when the action has no keyboard key
+//     (none by default, or the player cleared it), their mouse button bind
+//   - "cleared": the player removed the keyboard bind and set no mouse button; nothing is
+//     pressed, since the default key may do something else in the game now
+//   - "default": the game's default keyboard bind; when it has none, its default mouse button
+//     (after the player's own mouse bind and the catalog's keys)
 //   - "fallback": fallbackKeys (the action catalog's keys), when the game has no default
 //     keyboard bind for it
 //   - "none": nothing to press
 //
-// A default on a mouse button or axis can't be pressed, so it counts as no default.
-// d and b may be nil.
+// A keyboard key wins over a mouse button (no click lands under the cursor when a key does
+// the same). A bind on a mouse axis, a joystick or a gamepad can't be pressed, so it counts
+// as none. d and b may be nil.
 func Resolve(d *Defaults, b *Binds, actionMap, action, fallbackKeys string) (combo string, source string) {
 	player, state := b.Lookup(actionMap, action)
-	if state == Default && actionMap != "" && d.inSeveralMaps(action) {
+	mouse := b.Mouse(actionMap, action)
+	if actionMap != "" && d.inSeveralMaps(action) {
 		// Star Citizen 5.0 deleted the second copy of actions that used to be
 		// listed in two maps (door and port toggles were in both
 		// spaceship_general and vehicle_general). The catalog can name the map
 		// that is gone, so for those actions a bind the player set in another
 		// map still counts. Other actions stay tied to their own map.
-		player, state = b.Lookup("", action)
+		if state == Default {
+			player, state = b.Lookup("", action)
+		}
+		if mouse == "" {
+			mouse = b.Mouse("", action)
+		}
 	}
-	switch state {
-	case Custom:
+	pressable := func(s string) bool { _, err := keys.ParseCombo(s); return s != "" && err == nil }
+	if state == Custom {
 		return player, "player"
-	case Cleared:
+	}
+	if state == Cleared {
+		if pressable(mouse) {
+			return mouse, "player"
+		}
 		return "", "cleared"
 	}
-	if def, ok := d.Lookup(actionMap, action); ok && def.Keys != "" {
-		if _, err := keys.ParseCombo(def.Keys); !errors.Is(err, keys.ErrNotKeyboard) {
+	def, hasDef := d.Lookup(actionMap, action)
+	if hasDef && def.Keys != "" && pressable(def.Keys) {
+		if c, _ := keys.ParseCombo(def.Keys); !c.IsMouse() {
 			return def.Keys, "default"
 		}
 	}
+	if pressable(mouse) {
+		return mouse, "player"
+	}
 	if fb := strings.TrimSpace(fallbackKeys); fb != "" {
 		return strings.ToLower(fb), "fallback"
+	}
+	if hasDef && def.Keys != "" && pressable(def.Keys) {
+		return def.Keys, "default"
 	}
 	return "", "none"
 }

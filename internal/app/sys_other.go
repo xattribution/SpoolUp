@@ -10,5 +10,6 @@ import "errors"
 func openURL(string) error                      { return errors.New("only on Windows") }
 func setAutostart(bool) error                   { return errors.New("only on Windows") }
 func networkStatus() netStatus                  { return netStatus{Firewall: "unknown"} }
+func firewallFacts() fwFacts                    { return fwFacts{} }
 func fixFirewall() error                        { return errors.New("only on Windows") }
 func pickFolder(string, string) (string, error) { return "", errors.New("only on Windows") }

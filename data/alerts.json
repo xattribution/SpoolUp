@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Alert rules for the SpoolUp core and the deck's demo. Semantics: deck/js/core/rules.js. An alert never presses anything. Warning lights and flags hold 500 ms (for) before they raise anything: the ship tests some lamps at power-up, and one odd frame must not sound an alarm.",
+  "about": "Alert rules for the SpoolUp core and the deck's demo. Semantics: deck/js/core/rules.js. An alert never presses anything. Warning lights and flags hold 500 ms (for) before they raise anything: the ship tests some lamps at power-up, and one odd frame must not sound an alarm. Every level and threshold rule holds 2 s: a reading that has just appeared (the first values of a ship or a character arrive as zero or false) must stay before it can alert.",
   "rules": [
     { "key": "missile", "sev": "critical", "text": "MISSILE INBOUND", "for": 500,
       "i18n": { "es": "MISIL ENTRANTE", "fr": "MISSILE EN APPROCHE", "de": "RAKETE IM ANFLUG" },
@@ -10,7 +10,7 @@
       "i18n": { "es": "RECIBIENDO FUEGO", "fr": "SOUS LE FEU", "de": "UNTER BESCHUSS" },
       "when": { "path": "ship.ann.hit", "op": "ge", "value": 2 } },
 
-    { "key": "shields-low", "sev": "warning", "text": "SHIELDS LOW", "for": 1000,
+    { "key": "shields-low", "sev": "warning", "text": "SHIELDS LOW", "for": 2000,
       "i18n": { "es": "ESCUDOS BAJOS", "fr": "BOUCLIERS FAIBLES", "de": "SCHILDE SCHWACH" },
       "when": { "all": [
         { "path": "ship.shields.level", "op": "lt", "value": 0.25 },
@@ -22,26 +22,26 @@
         { "path": "ship.landed", "op": "truthy" },
         { "not": { "path": "ship.shields.level", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "hull-critical", "sev": "critical", "text": "HULL CRITICAL",
+    { "key": "hull-critical", "sev": "critical", "text": "HULL CRITICAL", "for": 2000,
       "i18n": { "es": "CASCO CRÍTICO", "fr": "COQUE CRITIQUE", "de": "RUMPF KRITISCH" },
       "when": { "path": "ship.hull", "op": "lt", "value": 0.3 },
       "clear": { "any": [ { "path": "ship.hull", "op": "ge", "value": 0.35 }, { "not": { "path": "ship.hull", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "fuel-low", "sev": "caution", "text": "HYDROGEN LOW",
+    { "key": "fuel-low", "sev": "caution", "text": "HYDROGEN LOW", "for": 2000,
       "i18n": { "es": "HIDRÓGENO BAJO", "fr": "HYDROGÈNE BAS", "de": "WASSERSTOFF NIEDRIG" },
       "when": { "path": "ship.h2", "op": "lt", "value": 0.15 },
       "clear": { "any": [ { "path": "ship.h2", "op": "gt", "value": 0.2 }, { "not": { "path": "ship.h2", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "qfuel-low", "sev": "caution", "text": "QUANTUM FUEL LOW",
+    { "key": "qfuel-low", "sev": "caution", "text": "QUANTUM FUEL LOW", "for": 2000,
       "i18n": { "es": "COMBUSTIBLE CUÁNTICO BAJO", "fr": "CARBURANT QUANTIQUE BAS", "de": "QUANTENTREIBSTOFF NIEDRIG" },
       "when": { "path": "ship.qt", "op": "lt", "value": 0.1 },
       "clear": { "any": [ { "path": "ship.qt", "op": "gt", "value": 0.15 }, { "not": { "path": "ship.qt", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "boost-critical", "sev": "caution", "text": "BOOST DEPLETED", "for": 500,
+    { "key": "boost-critical", "sev": "caution", "text": "BOOST DEPLETED", "for": 2000,
       "i18n": { "es": "IMPULSO AGOTADO", "fr": "POSTCOMBUSTION ÉPUISÉE", "de": "BOOST ERSCHÖPFT" },
       "when": { "path": "ship.boost.crit", "op": "truthy" } },
 
-    { "key": "gear-up-low", "sev": "warning", "text": "GEAR UP — LOW AND SLOW", "for": 800,
+    { "key": "gear-up-low", "sev": "warning", "text": "GEAR UP — LOW AND SLOW", "for": 2000,
       "i18n": { "es": "TREN ARRIBA — BAJO Y LENTO", "fr": "TRAIN RENTRÉ — BAS ET LENT", "de": "FAHRWERK EINGEFAHREN — TIEF UND LANGSAM" },
       "when": { "all": [
         { "path": "ship.landed", "op": "falsy" },
@@ -58,7 +58,7 @@
         { "path": "ship.vs", "op": "gt", "value": 1 },
         { "not": { "path": "ship.gear", "op": "in", "value": ["up", "down", "lowering", "raising"] } } ] } },
 
-    { "key": "gear-down-fast", "sev": "caution", "text": "GEAR DOWN — OVERSPEED", "for": 1000,
+    { "key": "gear-down-fast", "sev": "caution", "text": "GEAR DOWN — OVERSPEED", "for": 2000,
       "i18n": { "es": "TREN ABAJO — EXCESO DE VELOCIDAD", "fr": "TRAIN SORTI — SURVITESSE", "de": "FAHRWERK AUSGEFAHREN — ÜBERGESCHWINDIGKEIT" },
       "when": { "all": [
         { "path": "ship.landed", "op": "falsy" },
@@ -78,35 +78,35 @@
       "i18n": { "es": "SALIENDO DE ZONA DE ARMISTICIO", "fr": "SORTIE DE ZONE D'ARMISTICE", "de": "VERLASSE WAFFENSTILLSTANDSZONE" },
       "edge": { "path": "me.loc.armistice", "from": true, "to": false } },
 
-    { "key": "crime", "sev": "warning", "text": "CRIMESTAT {level}", "ttl": 8000, "args": { "level": "me.crime" },
+    { "key": "crime", "sev": "warning", "text": "CRIMESTAT {level}", "ttl": 8000, "for": 2000, "args": { "level": "me.crime" },
       "i18n": { "es": "CRIMESTAT {level}", "fr": "CRIMESTAT {level}", "de": "CRIMESTAT {level}" },
       "when": { "path": "me.crime", "op": "gt", "value": 0 } },
 
-    { "key": "o2-low", "sev": "warning", "text": "OXYGEN LOW",
+    { "key": "o2-low", "sev": "warning", "text": "OXYGEN LOW", "for": 2000,
       "i18n": { "es": "OXÍGENO BAJO", "fr": "OXYGÈNE BAS", "de": "SAUERSTOFF NIEDRIG" },
       "when": { "path": "me.o2", "op": "lt", "value": 0.3 },
       "clear": { "any": [ { "path": "me.o2", "op": "gt", "value": 0.4 }, { "not": { "path": "me.o2", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "health-low", "sev": "warning", "text": "HEALTH LOW",
+    { "key": "health-low", "sev": "warning", "text": "HEALTH LOW", "for": 2000,
       "i18n": { "es": "SALUD BAJA", "fr": "SANTÉ FAIBLE", "de": "GESUNDHEIT NIEDRIG" },
       "when": { "all": [ { "path": "me.hp", "op": "lt", "value": 0.35 }, { "path": "me.dead", "op": "falsy" } ] },
       "clear": { "any": [ { "path": "me.hp", "op": "gt", "value": 0.45 }, { "path": "me.dead", "op": "truthy" }, { "not": { "path": "me.hp", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "hunger", "sev": "caution", "text": "HUNGRY", "cooldown": 300000,
+    { "key": "hunger", "sev": "caution", "text": "HUNGRY", "for": 2000, "cooldown": 300000,
       "i18n": { "es": "HAMBRIENTO", "fr": "AFFAMÉ", "de": "HUNGRIG" },
       "when": { "path": "me.food", "op": "lt", "value": 0.15 },
       "clear": { "any": [ { "path": "me.food", "op": "gt", "value": 0.25 }, { "not": { "path": "me.food", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "thirst", "sev": "caution", "text": "THIRSTY", "cooldown": 300000,
+    { "key": "thirst", "sev": "caution", "text": "THIRSTY", "for": 2000, "cooldown": 300000,
       "i18n": { "es": "SEDIENTO", "fr": "ASSOIFFÉ", "de": "DURSTIG" },
       "when": { "path": "me.water", "op": "lt", "value": 0.15 },
       "clear": { "any": [ { "path": "me.water", "op": "gt", "value": 0.25 }, { "not": { "path": "me.water", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "no-air", "sev": "caution", "text": "UNBREATHABLE ATMOSPHERE", "ttl": 6000, "for": 1500,
+    { "key": "no-air", "sev": "caution", "text": "UNBREATHABLE ATMOSPHERE", "ttl": 6000, "for": 2000,
       "i18n": { "es": "ATMÓSFERA IRRESPIRABLE", "fr": "ATMOSPHÈRE IRRESPIRABLE", "de": "ATMOSPHÄRE NICHT ATEMBAR" },
       "when": { "all": [ { "path": "me.env.air", "op": "falsy" }, { "path": "me.loco", "op": "in", "value": ["foot", "eva"] } ] } },
 
-    { "key": "radiation", "sev": "warning", "text": "RADIATION", "for": 1000,
+    { "key": "radiation", "sev": "warning", "text": "RADIATION", "for": 2000,
       "i18n": { "es": "RADIACIÓN", "fr": "RADIATIONS", "de": "STRAHLUNG" },
       "when": { "path": "me.env.rad", "op": "gt", "value": 0.2 },
       "clear": { "any": [ { "path": "me.env.rad", "op": "lt", "value": 0.1 }, { "not": { "path": "me.env.rad", "op": "ge", "value": 0 } } ] } },
@@ -122,7 +122,7 @@
       "i18n": { "es": "LLEGADA", "fr": "ARRIVÉE", "de": "ANGEKOMMEN" },
       "edge": { "path": "ship.q.state", "from": "travel", "to": ["cool", "idle"] } },
 
-    { "key": "contract-time", "sev": "caution", "text": "CONTRACT ENDS SOON", "args": { "title": "me.contract.title" },
+    { "key": "contract-time", "sev": "caution", "text": "CONTRACT ENDS SOON", "for": 2000, "args": { "title": "me.contract.title" },
       "i18n": { "es": "EL CONTRATO TERMINA PRONTO", "fr": "LE CONTRAT EXPIRE BIENTÔT", "de": "AUFTRAG LÄUFT BALD AB" },
       "when": { "path": "me.contract.ends", "op": "soon", "value": 300000 } },
 

@@ -425,7 +425,7 @@ func TestFocusOfflineUnbound(t *testing.T) {
 	expect(t, r.press("a", "v_weapon_countermeasure_decoy_launch", Tap), false, "", ErrOffline)
 	r.running = true
 	// no default key, no player bind: unbound
-	expect(t, r.press("a", "v_ifcs_speed_limiter_decrement", Tap), false, ViaKeys, ErrUnbound)
+	expect(t, r.press("a", "v_ifcs_speed_limiter_down", Tap), false, ViaKeys, ErrUnbound)
 	expect(t, r.press("a", "no_such_action", Tap), false, "", ErrUnknown)
 	expect(t, r.press("a", "v_lights", "spin"), false, "", ErrUnknown)
 	if len(r.rec.Events()) != 0 {
@@ -643,3 +643,64 @@ func BenchmarkTriggerLoopback(b *testing.B) {
 }
 
 var _ = errors.New
+
+// The game's Game Telemetry Actions option off: it lists actions but answers every trigger
+// FAILED. After three different actions fail (and none worked) the game path is off: presses
+// go by keys straight away, link.actions is false with the reason "game". The player's own
+// next plain press probes the game again after ProbeEvery; a game restart asks afresh.
+func TestActionsOffInGame(t *testing.T) {
+	r := newRig(t, false)
+	list := append(append([]telemetry.Action(nil), gameList...), telemetry.Action{Name: "v_weapon_countermeasure_decoy_launch"}, telemetry.Action{Name: "v_weapon_countermeasure_noise_launch"})
+	r.live(list)
+	notified := 0
+	r.d.OnActionsOff(func() { notified++ })
+	r.game.status = telemetry.TriggerFailed
+	// each FAILED action falls back to its keys once (the game did nothing)
+	for _, id := range []string{"v_lights", "v_lights", "v_toggle_landing_system"} {
+		expect(t, r.press("a", id, Tap), true, ViaKeys, "")
+	}
+	if r.d.ActionsOff() != "" || !r.d.ActionsOn() {
+		t.Fatal("off after two different actions")
+	}
+	expect(t, r.press("a", "v_weapon_countermeasure_decoy_launch", Tap), true, ViaKeys, "")
+	if r.d.ActionsOff() != OffInGame || r.d.ActionsOn() || notified != 1 {
+		t.Fatalf("after three: off=%q on=%v notified=%d", r.d.ActionsOff(), r.d.ActionsOn(), notified)
+	}
+	calls := len(r.game.Calls())
+	// now straight to keys, the game isn't asked
+	expect(t, r.press("a", "v_weapon_countermeasure_noise_launch", Tap), true, ViaKeys, "")
+	if len(r.game.Calls()) != calls {
+		t.Fatal("asked the game while its actions are off")
+	}
+	// a probe: only the player's own plain press, only after ProbeEvery, never a danger action
+	r.clk.add(ProbeEvery)
+	r.game.status = telemetry.TriggerOK
+	expect(t, r.press("a", "v_eject", Tap), true, ViaKeys, "") // focus + danger: not a probe
+	if len(r.game.Calls()) != calls {
+		t.Fatal("probed with a danger action")
+	}
+	expect(t, r.press("a", "v_flightready", Tap), true, ViaGame, "")
+	if len(r.game.Calls()) != calls+1 || r.d.ActionsOff() != "" || notified != 2 {
+		t.Fatalf("probe: calls %d, off %q, notified %d", len(r.game.Calls())-calls, r.d.ActionsOff(), notified)
+	}
+	// once an action worked, FAILED answers no longer count toward "off"
+	r.game.status = telemetry.TriggerFailed
+	for _, id := range []string{"v_autoland", "foip_pushtotalk", "v_invoke_ping", "v_toggle_qdrive_engagement"} {
+		r.press("a", id, Tap)
+	}
+	if r.d.ActionsOff() != "" {
+		t.Fatal("off after an OK answer")
+	}
+	// a restarted game starts the count over
+	r.d.NewSession(true)
+	for _, id := range []string{"v_lights", "v_toggle_landing_system", "v_weapon_countermeasure_decoy_launch"} {
+		r.press("a", id, Tap)
+	}
+	if r.d.ActionsOff() != OffInGame {
+		t.Fatal("not off again after a restart")
+	}
+	r.d.NewSession(true)
+	if r.d.ActionsOff() != "" {
+		t.Fatal("a restart keeps the game path off")
+	}
+}

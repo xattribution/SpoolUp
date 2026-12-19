@@ -1,7 +1,7 @@
 // Deadfront views: quantum (the telegraph and its drums, hold-to-commit), power (system switches
 // and spring-return assignment faders), shields (the plan and face keys), doors, opmode (a rotary
 // selector), emergency (guarded pull handles), perf.
-import { bay, cap, lamp, key, fader, rotary, readout, meter, drum, guard, pullHandle, levelTone, tx, isLive, shown, fit } from "./parts.js";
+import { bay, cap, lamp, key, fader, rotary, readout, meter, drum, guard, pullHandle, levelTone, tx, isLive, shown, fit, ackFx } from "./parts.js";
 import { telegraph, shieldPlan } from "./art.js";
 import { SK } from "./skin.js";
 
@@ -30,7 +30,7 @@ export function quantum(model, api) {
     });
     api.onAck(model.actions.engage.id, (r) => { setData(eng, "err", r.ok ? null : "1"); if (!r.ok) setTimeout(() => setData(eng, "err", null), 2600); });
   }
-  const mode = key(api, model, "mode", { label: t("op.qnav") }), map = key(api, model, "map"), nav = key(api, model, "nav", { label: "NAV" });
+  const mode = key(api, model, "mode", { label: t("op.qnav") });
   b.body.append(
     h("div", { class: "q-head" }, h("span", { class: "q-dw" }, cap(api, t("q.dest")), dest), phase),
     h("div", { class: "q-mid" }, h("div", { class: "q-tg" }, tg.el, pct.el),
@@ -38,7 +38,7 @@ export function quantum(model, api) {
         h("span", { class: "q-box" }, cap(api, t("q.eta")), eta.el),
         h("span", { class: "q-box" }, cap(api, t("q.dist")), h("span", { class: "q-dr" }, dist.el, distU)),
         fuel.el)),
-    h("div", { class: "q-foot" }, eng, mode && mode.el, map && map.el, nav && nav.el));
+    h("div", { class: "q-foot" }, eng, mode && mode.el));
   let next = null;
   model.on((v0) => {
     const live = isLive(v0);
@@ -62,9 +62,7 @@ export function quantum(model, api) {
     setData(eng, "next", v.next || "none");
     setText(word, v.next === "spool" ? tx(api, "spool") : v.next === "cancel" ? tx(api, "cancel") : v.next === "jump" ? tx(api, "engage") : v.next === "needNav" ? tx(api, "navFirst") : live ? t("q." + v.phase) : tx(api, "engage"));
     setText(sub, can || !live ? tx(api, "holdIt") : "");
-    if (nav) { setData(nav.el, "hide", v.mm === "scm" ? null : "1"); nav.update({ stateless: true }, ""); }
     mode && mode.update({ on: v.inQnav, known: v.inQnav != null }, v.inQnav ? t("on") : "");
-    map && map.update({ stateless: true }, "");
     b.tag("");
   });
   return b.el;
@@ -73,26 +71,29 @@ export function quantum(model, api) {
 /**
  * Power: MAIN POWER and FLIGHT READY, then a column per system: its switch over its assignment
  * fader (one detent up or down is one step; MAX and MIN at the ends of the slot). The game does
- * not report the assignment, so the fader only echoes the step it sent.
+ * not report the assignment, so the fader only echoes the step it sent. As a part (FIGHT) only
+ * the assignment faders and RESET are there: the switches live on SYSTEMS.
  */
 export function power(model, api) {
   const { h, t } = api;
-  const b = bay(api, model, "df-pw");
-  const main = key(api, model, "all", { label: tx(api, "mainPower"), cls: "ky-big" });
-  const ready = key(api, model, "ready", { label: t("pw.ready"), cls: "ky-big" });
+  const assign = model.value.part === "assign";
+  const b = bay(api, model, "df-pw" + (assign ? " is-assign" : ""));
+  const main = assign ? null : key(api, model, "all", { label: tx(api, "mainPower"), cls: "ky-big" });
+  const ready = assign ? null : key(api, model, "ready", { label: t("pw.ready"), cls: "ky-big" });
   const cols = h("div", { class: "pw-cols" });
   const sys = model.value.systems.map((x) => {
-    const sw = key(api, model, x.key, { label: x.label });
+    const sw = assign ? null : key(api, model, x.key, { label: x.label });
     const pre = x.key[0];
     const fd = fader(api, model, pre + "Up", pre + "Down", { max: pre + "Max", min: pre + "Min", label: x.label });
     cols.append(h("div", { class: "pw-col" }, sw && sw.el, fd && fd.el));
     return { k: x.key, sw, fd };
   });
-  const reset = key(api, model, "reset", { label: t("pw.reset"), cls: "ky-s" });
+  const reset = key(api, model, "reset", { label: t("pw.reset"), cls: "ky-xs" });
   const others = h("div", { class: "pw-oth" });
   const oth = model.value.others.map((o) => { const l = lamp(api, o.label, "pw-o"); others.append(l.el); return l; });
-  b.body.append(h("div", { class: "pw-top" }, main && main.el, ready && ready.el), cols,
-    h("div", { class: "pw-foot" }, h("span", { class: "pw-note", text: tx(api, "levels") }), reset && reset.el), others);
+  if (reset) b.el.querySelector(".df-bh").append(reset.el);
+  if (assign) b.body.append(cols);
+  else b.body.append(h("div", { class: "pw-top" }, main && main.el, ready && ready.el), cols, others);
   model.on((v) => {
     for (const x of sys) {
       const st = v.systems.find((y) => y.key === x.k);
@@ -122,10 +123,13 @@ export function shields(model, api) {
     return { k, n, kk, el };
   });
   const gen = key(api, model, "power", { label: tx(api, "gen") });
-  const reset = key(api, model, "reset", { label: t("pw.reset"), cls: "ky-s" });
+  // the plan in the middle is the RESET key: press the ship to even the faces out
+  const ra = model.actions.reset;
+  const mid = h(ra ? "button" : "div", { class: "sh-mid" + (ra ? " sh-reset" : ""), type: ra ? "button" : null, "aria-label": ra ? ra.label : null }, plan.el, total.el, ra ? h("b", { class: "sh-rl", text: t("pw.reset") }) : null);
+  if (ra) { api.bind(mid, { mode: "tap", onFire: () => model.press("reset") }); ackFx(api, mid, ra.id); }
   const hitL = lamp(api, tx(api, "hit"), "sh-l"), faultL = lamp(api, tx(api, "fault"), "sh-l");
-  b.body.append(h("div", { class: "sh-grid" }, faces[0].el, faces[2].el, h("div", { class: "sh-mid" }, plan.el, total.el), faces[3].el, faces[1].el),
-    h("div", { class: "sh-foot" }, gen && gen.el, reset && reset.el, hitL.el, faultL.el));
+  b.body.append(h("div", { class: "sh-grid" }, faces[0].el, faces[2].el, mid, faces[3].el, faces[1].el),
+    h("div", { class: "sh-foot" }, gen && gen.el, hitL.el, faultL.el));
   model.on((v0) => {
     const live = isLive(v0);
     const v = live ? v0 : { ...v0, level: null, faces: (v0.faces || []).map(() => null), hit: false, fault: false, on: null, drop: [] };
@@ -142,7 +146,6 @@ export function shields(model, api) {
     hitL.set(v.has && live ? (v.hit ? "red" : "off") : "unknown", v.hit);
     faultL.set(v.has && live ? (v.fault ? "red" : "off") : "unknown");
     gen && gen.update({ on: v.on, known: v.on != null });
-    reset && reset.update({ stateless: true }, "");
     b.tag(v.on === false ? t("off") : v.has || !v.live ? "" : t("noShip"), v.on === false ? "caution" : null);
   });
   return b.el;
@@ -152,8 +155,7 @@ export function doors(model, api) {
   const { h, t } = api;
   const b = bay(api, model);
   const sw = {
-    doors: key(api, model, "doors"), locks: key(api, model, "locks"), ports: key(api, model, "ports"),
-    lights: key(api, model, "lights"), lamp: key(api, model, "lamp"),
+    doors: key(api, model, "doors"), locks: key(api, model, "locks"), ports: key(api, model, "ports"), lamp: key(api, model, "lamp"),
   };
   const row = h("div", { class: "df-kgrid dr-sw" });
   for (const k in sw) if (sw[k]) row.append(sw[k].el);
@@ -165,9 +167,8 @@ export function doors(model, api) {
     const st = (on, extra) => shown(v, { on, known: on != null, trans: false, ...extra });
     sw.doors && sw.doors.update(st(v.open), v.open == null ? undefined : t(v.open ? "w.open" : "w.closed"), v.open ? "amber" : null);
     sw.locks && sw.locks.update(st(v.locked), v.locked == null ? undefined : t(v.locked ? "w.locked" : "w.unlocked"));
-    sw.ports && sw.ports.update(st(v.ports, { assumed: v.ports != null }), v.ports == null ? undefined : t(v.ports ? "w.locked" : "w.unlocked"));
-    sw.lights && sw.lights.update(st(v.lights), undefined, "white");
-    sw.lamp && sw.lamp.update(st(v.lamp));
+    sw.ports && sw.ports.update(shown(v, v.act.ports), "");
+    sw.lamp && sw.lamp.update(shown(v, v.act.lamp || { on: v.lamp, known: v.lamp != null }));
     for (const x of mom) x.update({ stateless: true }, "");
     b.tag(v.has || !v.live ? (v.hasDoors === false && v.has ? "—" : "") : t("noShip"));
   });

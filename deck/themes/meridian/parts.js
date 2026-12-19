@@ -67,7 +67,9 @@ export function key(api, model, k, opts = {}) {
       setData(el, "assumed", st.assumed && known ? "1" : null);
       setData(el, "unknown", !known && st.known === false && !st.stateless ? "1" : null);
       setData(el, "stone", tone || null);
-      setText(stateEl, text != null ? text : known ? api.t(st.on ? "on" : "off") : st.known === false ? "" : "");
+      // the game refuses this action here and now: the key says why, in one word
+      setData(el, "why", st.why ? "1" : null);
+      setText(stateEl, st.why ? st.why : text != null ? text : known ? api.t(st.on ? "on" : "off") : st.known === false ? "" : "");
     },
   };
 }

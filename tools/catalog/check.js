@@ -64,7 +64,7 @@ const MODES = ['tap', 'hold', 'timed'];
 const TONES = ['neutral', 'go', 'caution', 'danger'];
 const LANGS = ['es', 'fr', 'de'];
 const FIELDS = ['id', 'label', 'short', 'i18n', 'icon', 'cat', 'mode', 'ms', 'tone', 'focus', 'keys', 'profileKey', 'map', 'trigger',
-  'state', 'pair', 'voice'];
+  'state', 'pair', 'voice', 'common'];
 const LABEL_MAX = 18, SHORT_MAX = 8;
 const KEYS = /^[a-z0-9_]+(\+[a-z0-9_]+)*$/;
 
@@ -147,6 +147,7 @@ for (const a of actions) {
       if (kind) for (const v of [...(s.on || []), ...(s.na || [])]) if (!fits(kind, v)) err(`${at}: ${s.path} never holds ${JSON.stringify(v)}`);
     }
   }
+  if (a.common !== undefined && a.common !== true) err(`${at}: common is true or absent`);
   if (a.voice !== undefined) {
     if (!Array.isArray(a.voice) || !a.voice.length) err(`${at}: voice must be a non-empty array`);
     else for (const v of a.voice) {

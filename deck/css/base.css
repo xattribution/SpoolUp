@@ -216,3 +216,12 @@ html[data-size="phone"] .su-card { padding: calc(var(--u) * 3); }
 html[data-size="phone"] .su-pin span { width: 60px; height: 80px; font-size: 46px; }
 html[data-size="phone"] .su-row:has(.su-seg) { flex-direction: column; align-items: stretch; gap: var(--u); padding: var(--u) 0; }
 html[data-size="phone"] .su-seg { justify-content: stretch; } html[data-size="phone"] .su-seg button { flex: 1; }
+
+/* A section a warning lamp's shortcut opened: lit briefly in the theme's accent (themes may
+   draw their own). Steady with Calm alerts, no fade with Reduce motion. */
+.su-hl { outline: 3px solid var(--accent); outline-offset: 2px; animation: su-hl 1.8s ease-out both; }
+@keyframes su-hl { 0%, 55% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
+html.reduce-motion .su-hl, html.calm-alerts .su-hl { animation: none; }
+@media (prefers-reduced-motion: reduce) { .su-hl { animation: none; } }
+/* a popover a shell opens over the deck (the operator mode selector): it covers nothing for good */
+.su-pop-scrim { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .35); }

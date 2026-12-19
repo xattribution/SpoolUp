@@ -275,7 +275,8 @@ func (a *App) hello(s *session, m *inMsg) {
 		Core   string `json:"core"`
 		PC     idName `json:"pc"`
 		Device idName `json:"device"`
-	}{"hello", ProtocolVersion, Version, idName{cfg.PCID, cfg.PCName}, idName{s.dev.ID, s.dev.Name}})
+		Build  string `json:"build"`
+	}{"hello", ProtocolVersion, Version, idName{cfg.PCID, cfg.PCName}, idName{s.dev.ID, s.dev.Name}, a.build})
 	_ = s.c.SendRaw(h)
 	if m.Catalog {
 		_ = s.c.SendRaw(a.cat.Message())

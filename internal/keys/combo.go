@@ -11,19 +11,50 @@ import (
 
 // Key is one physical key: a set-1 scancode and whether it carries the E0 (extended)
 // prefix. Games such as Star Citizen read scancodes, not virtual keys, so this is what
-// gets sent.
+// gets sent. A mouse button or a wheel notch is a Key too (Mouse set, Scan 0): the player
+// may bind an action to one, and it goes down and up like a key, through the same counts.
 type Key struct {
-	Name     string // Star Citizen's name for it, e.g. "lalt", "np_8"
+	Name     string // Star Citizen's name for it, e.g. "lalt", "np_8", "mouse3"
 	Scan     uint16
 	Extended bool
+	Mouse    MouseButton // 0 for a keyboard key
 }
+
+// MouseButton is a mouse input SpoolUp can press: a button, or one notch of the wheel.
+type MouseButton uint8
+
+const (
+	MouseLeft      MouseButton = 1 + iota // mouse1
+	MouseRight                            // mouse2
+	MouseMiddle                           // mouse3
+	MouseX1                               // mouse4
+	MouseX2                               // mouse5
+	MouseWheelUp                          // mwheel_up: one notch, sent when it goes down
+	MouseWheelDown                        // mwheel_down
+)
+
+// Wheel reports whether the input is a wheel notch: it has no "up", so only its press sends.
+func (m MouseButton) Wheel() bool { return m == MouseWheelUp || m == MouseWheelDown }
 
 // id identifies the physical key. Two names can share one (num1 and np_1).
 func (k Key) id() uint32 {
+	if k.Mouse != 0 {
+		return 1<<20 | uint32(k.Mouse)
+	}
 	if k.Extended {
 		return uint32(k.Scan) | 1<<16
 	}
 	return uint32(k.Scan)
+}
+
+// IsMouse reports whether the combo presses a mouse button or the wheel.
+func (c Combo) IsMouse() bool {
+	for _, k := range c.Keys {
+		if k.Mouse != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // Modifier reports whether the key is one of the six modifier keys Star Citizen combines
@@ -79,6 +110,13 @@ func init() {
 	for name, sc := range extended {
 		scancodes[name] = Key{Name: name, Scan: sc, Extended: true}
 	}
+	mouse := map[string]MouseButton{
+		"mouse1": MouseLeft, "mouse2": MouseRight, "mouse3": MouseMiddle, "mouse4": MouseX1, "mouse5": MouseX2,
+		"mwheel_up": MouseWheelUp, "mwheel_down": MouseWheelDown,
+	}
+	for name, b := range mouse {
+		scancodes[name] = Key{Name: name, Mouse: b}
+	}
 }
 
 // aliases are other spellings found in Star Citizen profiles, mapped to the name the game
@@ -89,18 +127,19 @@ var aliases = map[string]string{
 	"pageup": "pgup", "pagedown": "pgdn", "esc": "escape", "return": "enter",
 }
 
-// notKeyboard are the prefixes of Star Citizen's names for mouse, wheel, axis, joystick,
-// gamepad and headset inputs.
+// notKeyboard are the prefixes of Star Citizen's names for the inputs SpoolUp can't press:
+// mouse axes and other mouse names, joystick, gamepad and headset inputs. (mouse1–mouse5
+// and the wheel notches are in scancodes and parse.)
 var notKeyboard = []string{"mouse", "mwheel", "maxis", "hmd", "js", "gp", "xi_", "mo"}
 
-// ParseCombo reads a Star Citizen bind such as "n", "lalt+n", "ralt+np_8" or "f6+lalt".
-// The game writes some binds modifier last; the combo still presses the modifiers first,
-// or the game would see the key alone. A leading device prefix ("kb1_") is accepted.
-// Mouse, joystick and other non-keyboard inputs are rejected with an error wrapping
-// ErrNotKeyboard.
+// ParseCombo reads a Star Citizen bind such as "n", "lalt+n", "ralt+np_8", "f6+lalt" or
+// "mouse3". The game writes some binds modifier last; the combo still presses the
+// modifiers first, or the game would see the key alone. A leading device prefix ("kb1_",
+// "mo1_") is accepted. Mouse axes, joystick and other inputs are rejected with an error
+// wrapping ErrNotKeyboard.
 func ParseCombo(s string) (Combo, error) {
 	text := strings.ToLower(strings.TrimSpace(s))
-	if i := strings.IndexByte(text, '_'); i > 2 && strings.HasPrefix(text, "kb") && isDigits(text[2:i]) {
+	if i := strings.IndexByte(text, '_'); i > 2 && (strings.HasPrefix(text, "kb") || strings.HasPrefix(text, "mo")) && isDigits(text[2:i]) {
 		text = text[i+1:]
 	}
 	if strings.TrimSpace(text) == "" {

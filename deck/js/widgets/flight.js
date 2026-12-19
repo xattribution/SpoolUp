@@ -1,4 +1,4 @@
-// Flight widgets: gear, mastermode, instruments, ifcs, status, annunciators.
+// Flight widgets: preflight, gear, mastermode, instruments, ifcs, status, annunciators.
 import { defineWidget, num, bool } from "./base.js";
 import * as F from "../core/format.js";
 import { t } from "../core/i18n.js";
@@ -6,10 +6,27 @@ import { t } from "../core/i18n.js";
 const DEPLOY = new Set(["up", "down", "lowering", "raising"]);
 const dep = (v) => (DEPLOY.has(v) ? v : null);
 
+// Before and after a flight: main power, flight ready, the doors. Flight ready's own state
+// isn't reported; the engines' power is, and that is what it switches.
+defineWidget({
+  kind: "preflight", title: "w.preflight",
+  paths: ["ship.power", "ship.doors"],
+  actions: () => ({ power: "v_power_toggle", ready: "v_flightready", doors: "v_toggle_all_doors", locks: "v_toggle_all_doorlocks" }),
+  derive(get) {
+    const p = get("ship.power"), d = get("ship.doors");
+    return {
+      has: get("ship") != null, plants: p ? bool(p.plants) : null, engines: p ? bool(p.engines) : null,
+      hasDoors: get("ship") != null ? d != null : null, open: d ? bool(d.open) : null, locked: d ? bool(d.locked) : null,
+    };
+  },
+  describe: (v) => ({ toggles: ["power", "ready", ...(v.hasDoors === false ? [] : ["doors", "locks"])] }),
+});
+
+// The landing request lives in the quick bar (stations.json), so the gear offers what it alone has.
 defineWidget({
   kind: "gear", title: "w.gear",
   paths: ["ship.gear", "ship.vtol", "ship.landed", "ship.ralt", "ship.speed", "ship.alt"],
-  actions: () => ({ gear: "v_toggle_landing_system", vtol: "v_vtol_toggle", atc: "v_atc_request", dock: "v_toggle_docking_request" }),
+  actions: () => ({ gear: "v_toggle_landing_system", vtol: "v_vtol_toggle", dock: "v_toggle_docking_request" }),
   derive(get) {
     const ship = get("ship");
     return {
@@ -23,16 +40,28 @@ defineWidget({
       ...(v.hasVtol ? [{ label: "VTOL", text: v.vtol ? t("dep." + v.vtol) : "—" }] : []),
       { label: t("ralt"), fmt: F.altitude(v.ralt) },
     ],
-    toggles: ["gear", ...(v.hasVtol === false ? [] : ["vtol"])], buttons: ["atc", "dock"],
+    toggles: ["gear", ...(v.hasVtol === false ? [] : ["vtol"])], buttons: ["dock"],
   }),
 });
 
+/**
+ * Master mode positions the ship has: NAV is for quantum travel, so a ship without a quantum
+ * drive shows SCM alone (and NAV only while it is in NAV, to get back). null: not known.
+ */
+export function mmOptions(get) {
+  const ship = get("ship");
+  if (!ship || ship.mm === undefined) return null;
+  const live = get("link.telemetry") === "live";
+  const noQuantum = live && ship.q == null;
+  return noQuantum && ship.mm !== "nav" ? ["scm"] : ["nav", "scm"];
+}
+
 defineWidget({
   kind: "mastermode", title: "w.mastermode",
-  paths: ["ship.mm", "ship.mmReady"],
+  paths: ["ship.mm", "ship.mmReady", "ship.q"],
   actions: () => ({ nav: "v_master_mode_set_nav", scm: "v_master_mode_set_scm" }),
-  derive: (get) => ({ has: get("ship") != null && get("ship.mm") !== undefined, mm: get("ship.mm") ?? null, ready: bool(get("ship.mmReady")) }),
-  describe: (v) => ({ readouts: [{ label: t("mode"), text: v.mm ? v.mm.toUpperCase() + (v.ready === false ? " …" : "") : "—" }], toggles: ["nav", "scm"] }),
+  derive: (get) => ({ has: get("ship") != null && get("ship.mm") !== undefined, mm: get("ship.mm") ?? null, ready: bool(get("ship.mmReady")), options: mmOptions(get) || ["nav", "scm"] }),
+  describe: (v) => ({ readouts: [{ label: t("mode"), text: v.mm ? v.mm.toUpperCase() + (v.ready === false ? " …" : "") : "—" }], toggles: v.options }),
 });
 
 defineWidget({
@@ -57,7 +86,9 @@ defineWidget({
   }),
 });
 
-// IFCS: tri-state (-1 not fitted, 0 off, 1 on). Each item names its toggle action.
+// IFCS: tri-state (-1 not reported, 0 off, 1 on: the pilot's switch, also while the engines
+// are off). Each item names its toggle action. spec.lead: how many items always show; the
+// rest sit in a group the view folds (value.more).
 const IFCS = [
   ["coupled", "v_ifcs_vector_decoupling_toggle"], ["esp", "v_ifcs_toggle_esp"], ["gsafe", "v_ifcs_toggle_gforce_safety"],
   ["limiter", "v_ifcs_speed_limiter_toggle"], ["prox", "v_ifcs_proximity_assist_toggle"], ["gcomp", "v_ifcs_gravity_compensation_toggle"],
@@ -72,20 +103,18 @@ defineWidget({
     const o = {};
     const want = spec.items || IFCS_DEFAULT; // offer what it shows, nothing hidden
     for (const [k, id] of IFCS) if (id && want.includes(k)) o[k] = id;
-    o.lamp = "v_light_amplification_toggle";
     return o;
   },
   derive(get, spec) {
     const ifcs = get("ship.ifcs");
     const want = spec.items || IFCS_DEFAULT;
-    return {
-      has: !!ifcs,
-      items: IFCS.filter(([k]) => want.includes(k)).map(([k, id]) => {
-        const v = ifcs ? ifcs[k] : null;
-        return { key: k, label: t("ifcs." + k), v: v === -1 || v === 0 || v === 1 ? v : null, action: id ? k : null };
-      }).filter((i) => i.v !== -1),
-      lamp: ifcs ? bool(ifcs.lamp) : null,
-    };
+    // in the spec's order: the first `lead` are the ones a pilot reaches for
+    const items = want.map((k) => IFCS.find(([x]) => x === k)).filter(Boolean).map(([k, id]) => {
+      const v = ifcs ? ifcs[k] : null;
+      return { key: k, label: t("ifcs." + k), v: v === -1 || v === 0 || v === 1 ? v : null, action: id ? k : null };
+    }).filter((i) => i.v !== -1);
+    const lead = spec.lead ?? items.length;
+    return { has: !!ifcs, items, lead: items.slice(0, lead).map((i) => i.key), more: items.slice(lead).map((i) => i.key) };
   },
   describe: (v) => ({ readouts: v.items.filter((i) => !i.action).map((i) => ({ label: i.label, text: i.v == null ? "—" : i.v ? t("on") : t("off") })), toggles: v.items.filter((i) => i.action).map((i) => i.key) }),
 });
@@ -114,6 +143,7 @@ defineWidget({
 });
 
 export const LAMPS = ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"];
+export { bool, num };
 /** Annunciator value → {level: "ok"|"off"|"minor"|"major", flash} (PROTOCOL §4). */
 export function lamp(v) {
   if (v == null) return { level: null, flash: false };

@@ -60,9 +60,13 @@ export function createActions({ send, store, feedback, timers = { set: (fn, ms) 
     const spec = a && a.state;
     if (!spec) return { on: null, trans: false, assumed: false, known: false, stateless: true };
     if (spec.assumed) {
+      // A toggle the game doesn't report (helmet, flashlight, port locks): SpoolUp's guess after
+      // a flip drifts from the game (the player uses the key too, the game resets it), so it is
+      // a plain key, with no on/off. Only an explicit action ("lock all ports", set: true) shows
+      // its guess: after SpoolUp's own press of it the group is where it put it.
+      if (!("set" in spec)) return { on: null, trans: false, assumed: false, known: false, stateless: true };
       const v = getPath(store.state, "assumed." + spec.assumed);
-      // an explicit action ("lock all ports", set: true) is "on" when the group is where it sets it
-      const on = v == null ? null : "set" in spec ? !!v === !!spec.set : !!v;
+      const on = v == null ? null : !!v === !!spec.set;
       return { on, trans: false, assumed: true, known: v != null };
     }
     const v = getPath(store.state, spec.path);

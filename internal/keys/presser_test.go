@@ -704,3 +704,56 @@ func TestConcurrentPressesStayClean(t *testing.T) {
 		}
 	}
 }
+
+// A mouse button bound to an action is tapped, held and let go like a key, with the same
+// focus rule and the same counts: a mouse button that went down comes up.
+func TestMouseButtonTapAndHold(t *testing.T) {
+	r := newRig(t, true, PresserOptions{})
+	done := r.tap("deck", "missile-mode", "mo1_mouse3", 0)
+	r.events(1)
+	r.timers(2) // the tap and the focus poll
+	r.clock.advance(60 * time.Millisecond)
+	if err := result(t, done); err != nil {
+		t.Fatal(err)
+	}
+	checkLog(t, r.rec, "+mouse3", "-mouse3")
+
+	r.rec.Reset()
+	if err := r.p.Hold("deck", "fire", MustParseCombo("lalt+mouse1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := HeldSorted(r.rec); !reflect.DeepEqual(got, []string{"lalt", "mouse1"}) {
+		t.Fatalf("Held = %v", got)
+	}
+	r.p.ReleaseOwner("deck", "gone")
+	checkLog(t, r.rec, "+lalt", "+mouse1", "-mouse1", "-lalt")
+	if len(r.rec.Held()) != 0 {
+		t.Fatalf("still held: %v", r.rec.Held())
+	}
+
+	// not in front: nothing goes down
+	r.rec.Reset()
+	r.focus.Store(false)
+	if err := result(t, r.tap("deck", "missile-mode", "mouse3", 0)); !errors.Is(err, ErrNotFocused) {
+		t.Fatalf("tap without focus = %v", err)
+	}
+	if n := len(r.rec.Events()); n != 0 {
+		t.Fatalf("pressed without focus: %v", r.rec.Log())
+	}
+}
+
+// A wheel notch is one event on the way down; its release counts but sends nothing real
+// (the Recorder still lists it, as the counter hands it over).
+func TestMouseWheelNotch(t *testing.T) {
+	r := newRig(t, false, PresserOptions{})
+	done := r.tap("deck", "zoom", "mwheel_up", 0)
+	r.events(1)
+	r.timers(1)
+	r.clock.advance(60 * time.Millisecond)
+	if err := result(t, done); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.rec.Held()) != 0 {
+		t.Fatalf("wheel still counted as held: %v", r.rec.Held())
+	}
+}

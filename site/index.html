@@ -93,15 +93,15 @@
     <header class="sec-head">
       <p class="kicker">Live state</p>
       <h2>It knows what your ship is doing.</h2>
-      <p class="sec-lede">SpoolUp reads Star Citizen's official Game Telemetry, the game's own local data service. Gear, shields, fuel, quantum, master mode and your location show up on the deck as they change, and the deck moves to the station you need: Pilot on the pad, Combat when weapons go hot, Nav in quantum, On Foot when you stand up.</p>
+      <p class="sec-lede">SpoolUp reads Star Citizen's official Game Telemetry, the game's own local data service. Gear, shields, fuel, quantum, master mode and your location show up on the deck as they change, and the deck moves to the station you need: FLY on the pad and in quantum, FIGHT when weapons go hot or you take fire, WORK when you mine, salvage or scan, ON FOOT when you stand up.</p>
     </header>
     <div class="story" data-story>
       <div class="dev tablet story-frame">
         <div class="screen">
-          <img class="on" src="img/story-hangar.webp" width="1280" height="800" alt="In the hangar: armistice zone, gear down, landed, Pilot station" loading="lazy">
-          <img data-src="img/story-takeoff.webp" width="1280" height="800" alt="Take off: speed and altitude tapes climbing, gear coming up" loading="lazy">
-          <img data-src="img/story-combat.webp" width="1280" height="800" alt="Combat: the deck switched to Combat, front shield face low" loading="lazy">
-          <img data-src="img/deck-meridian.webp" width="1280" height="800" alt="A missile alert across the top of the Combat station" loading="lazy">
+          <img class="on" src="img/story-hangar.webp" width="1280" height="800" alt="In the hangar: armistice zone, gear down, landed, the FLY station" loading="lazy">
+          <img data-src="img/story-takeoff.webp" width="1280" height="800" alt="Take off: preflight, the landing gear and the flight assists on FLY" loading="lazy">
+          <img data-src="img/story-combat.webp" width="1280" height="800" alt="Combat: the deck switched to FIGHT, front shield face low" loading="lazy">
+          <img data-src="img/deck-meridian.webp" width="1280" height="800" alt="A missile alert across the top of the FIGHT station" loading="lazy">
           <img data-src="img/story-travel.webp" width="1280" height="800" alt="Quantum travel: destination Seraphim Station, a countdown and quantum fuel" loading="lazy">
           <img data-src="img/story-landing.webp" width="1280" height="800" alt="Landing: radar altitude and gear on approach" loading="lazy">
           <img data-src="img/story-onfoot.webp" width="1280" height="800" alt="On foot: health, oxygen, food, water and the wallet" loading="lazy">
@@ -110,7 +110,7 @@
       <ol class="story-steps" role="list">
         <li class="on"><button type="button"><b>Hangar</b><span>Armistice, gear down, ready to go.</span></button></li>
         <li><button type="button"><b>Take off</b><span>Speed, altitude and gear follow the ship.</span></button></li>
-        <li><button type="button"><b>Combat</b><span>Weapons hot: the deck moves to Combat.</span></button></li>
+        <li><button type="button"><b>Combat</b><span>Weapons hot: the deck moves to FIGHT.</span></button></li>
         <li><button type="button"><b>Missile</b><span>Alerts take the top of the screen.</span></button></li>
         <li><button type="button"><b>Quantum</b><span>Destination, countdown and fuel.</span></button></li>
         <li><button type="button"><b>Landing</b><span>Radar altitude on approach.</span></button></li>
@@ -191,18 +191,18 @@
     </header>
     <div class="themes" data-themes>
       <div class="theme-tabs" role="tablist" aria-label="Themes">
-        <button role="tab" id="tab-meridian" aria-controls="panel-themes" aria-selected="true" data-theme="meridian" data-img="img/story-travel.webp" data-alt="Meridian: the Nav station in quantum travel, with a countdown ring">
+        <button role="tab" id="tab-meridian" aria-controls="panel-themes" aria-selected="true" data-theme="meridian" data-img="img/story-travel.webp" data-alt="Meridian: the FLY station in quantum travel, with a countdown ring">
           <b>Meridian</b><span>A precision glass instrument. Clean panels, crisp numbers, cyan light.</span></button>
-        <button role="tab" id="tab-ironclad" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="ironclad" data-img="img/deck-ironclad.webp" data-alt="Ironclad: round gauges, a gear lever, toggle switches and warning lamps on the Pilot station">
+        <button role="tab" id="tab-ironclad" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="ironclad" data-img="img/deck-ironclad.webp" data-alt="Ironclad: a gear lever, toggle switches, the quantum dial and warning lamps on the FLY station">
           <b>Ironclad</b><span>Physical switches, levers, dials and warning lamps. Flip the gear lever.</span></button>
-        <button role="tab" id="tab-deadfront-steel" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-steel" data-img="img/deck-deadfront-steel.webp" data-alt="Deadfront Steel: black glass in machined steel, with power faders, slot meters and a panel-bus dial">
+        <button role="tab" id="tab-deadfront-steel" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-steel" data-img="img/deck-deadfront-steel.webp" data-alt="Deadfront Steel: black glass in machined steel, with shield faces, power faders and a panel-bus dial on FIGHT">
           <b>Deadfront Steel</b><span>Black glass in machined steel. Legends dark until lit, faders and a bus dial.</span></button>
         <button role="tab" id="tab-deadfront-brass" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-brass" data-img="img/deck-deadfront-brass.webp" data-alt="Deadfront Brass: cream enamel and brass, with a quantum telegraph ready to jump">
           <b>Deadfront Brass</b><span>Cream enamel and engraved brass. Guilloché dials and a quantum telegraph.</span></button>
       </div>
       <div class="theme-view" id="panel-themes" role="tabpanel" aria-labelledby="tab-meridian">
         <div class="dev tablet">
-          <div class="screen"><img src="img/story-travel.webp" width="1280" height="800" alt="Meridian: the Nav station in quantum travel, with a countdown ring" loading="lazy" data-theme-img></div>
+          <div class="screen"><img src="img/story-travel.webp" width="1280" height="800" alt="Meridian: the FLY station in quantum travel, with a countdown ring" loading="lazy" data-theme-img></div>
         </div>
         <a class="btn btn-ghost btn-sm" href="#demo" data-try-theme>Try Meridian live</a>
       </div>

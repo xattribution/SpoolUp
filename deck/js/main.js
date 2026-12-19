@@ -101,14 +101,34 @@ async function start() {
   }
   if (!preview) createWake(settings);
 
+  // The core was updated since this page loaded (its hello names another build of the deck's
+  // files): load the page again, once per build, so the deck, its themes and its data match.
+  function newBuild(build) {
+    if (!build) return false;
+    const was = kv.get("build", null);
+    kv.set("build", build);
+    if (!was || was === build) return false;
+    let tried = null;
+    try { tried = sessionStorage.getItem("spoolup.reloadedFor"); } catch { /* private mode */ }
+    if (tried === build) return false;
+    try { sessionStorage.setItem("spoolup.reloadedFor", build); } catch { /* private mode */ }
+    console.info("SpoolUp was updated: reloading the deck");
+    location.reload();
+    return true;
+  }
+
   // Messages from the core (or the demo)
   conn.on("msg", (m) => {
     switch (m.t) {
       case "hello":
         store.patch({ "deck.pc": m.pc || null, "deck.core": m.core || null });
         if (m.v > 3) console.warn(`SpoolUp core speaks protocol ${m.v}; this deck knows 3.`);
+        if (!wantDemo && newBuild(m.build)) return;
         break;
-      case "catalog": if (m.actions) actions.load(m.actions); if (m.stations) stations.load({ stations: m.stations }); break;
+      case "catalog":
+        if (m.actions) actions.load(m.actions);
+        if (m.stations) stations.load({ ...(stationsJson || {}), stations: m.stations, ...(m.quickbar ? { quickbar: m.quickbar } : {}), ...(m.shortcuts ? { shortcuts: m.shortcuts } : {}) });
+        break;
       case "snap": {
         const keepDeck = store.get("deck");
         store.snap({ ...(m.s || {}), deck: keepDeck });
@@ -144,7 +164,8 @@ async function start() {
   if (params.get("theme") && known(params.get("theme"))) settings.override("theme", params.get("theme"));
   async function mount(id) {
     let theme;
-    if (!known(id)) id = "meridian";
+    // a saved theme that is gone (removed in an update) falls back, and the setting with it
+    if (!known(id)) { id = "meridian"; if (!params.get("theme") && settings.get("theme") !== id && !deck) settings.set("theme", id); }
     try { theme = await loadTheme(id); } catch (e) { console.error(e); id = "meridian"; theme = await loadTheme(id); }
     if (deck) deck.destroy();
     root.textContent = "";

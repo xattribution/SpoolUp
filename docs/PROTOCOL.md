@@ -60,8 +60,8 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 
 | `t` | fields | meaning |
 |---|---|---|
-| `hello` | `v`, `core` (version), `pc` `{id, name}`, `device` `{id, name}` | Sent once. |
-| `catalog` | `actions`, `stations`, `rev` (string) | The action catalog and stations (section 5), as in `data/actions.json` and `data/stations.json`. Sent on request; `rev` changes with any of the catalog files. |
+| `hello` | `v`, `core` (version), `build`, `pc` `{id, name}`, `device` `{id, name}` | Sent once. `build` names this build of the deck's files (a hash of the files the core serves): a deck that sees another build than the one it was loaded with loads the page again, once per build, so a core update never leaves an old deck talking to a new core. |
+| `catalog` | `actions`, `stations`, `quickbar`, `shortcuts`, `rev` (string) | The action catalog, the stations, the quick bar and the warning lamps' shortcuts (section 5), as in `data/actions.json` and `data/stations.json`. Sent on request; `rev` changes with any of the catalog files. |
 | `snap` | `s` (the whole state, section 4), `alerts` (active alerts) | Sent after `hello` and after a reconnect. A root that is not known is `null`; inside a known object, unknown members are left out. |
 | `p` | `d` (object of changed paths → new value) | State patch, one message per change batch. A path is dotted (`"ship.gear"`); a value of `null` removes that subtree (`"ship": null` when the player leaves the ship). Lists (`me.loc.path`, `ship.shields.faces`, `weapons.list`) travel whole at their own path. Analog values are rounded (see section 4) and each is sent at most 10 times a second; discrete changes at once. Patches never overtake the `snap`. |
 | `ack` | `n`, `ok`, `via` (`game`, `keys`), `err` | Answer to `act`, in the order the connection sent its acts. `via` is left out when the press never reached a path (`unknown`, `offline`, `rate` from the core's own guard); `err` is left out when `ok`. `via` is `keys` when the game answered that it did nothing and the press went by keys instead (section 5). `err`: `offline` (no way to reach the game), `unbound` (no bind and not triggerable), `focus` (Star Citizen is not in front: on the keys path, or for a `focus` action on the game path), `filtered` (the game refused: menu open, incapacitated…), `inactive` (the action's map is not active, wrong seat or mode, and the player has no key for it), `rate` (the game's or the core's limit, or the key sender is busy), `unknown` (no such action, the game answered FAILED and the player has no key for it, or the game's answer was unclear). |
@@ -81,6 +81,7 @@ link
   telemetry   "off" (game not running) | "disabled" (game runs, telemetry not turned on)
               | "denied" (wrong passphrase) | "connecting" | "live" | "stale"
   actions     true when the game accepts TriggerGameAction
+  actionsOff  "game" when the game's actions look turned off in the game (below), else ""
   keys        true when the key sender works and binds are loaded
   focus       true when Star Citizen is the foreground window
   channel     "LIVE" | "PTU" | ...     version  "4.10.3"
@@ -155,6 +156,14 @@ How the core fills the tree:
   to 0..1. A gauge sent without a maximum is read against the game's scale:
   `me.hp` as a percentage, `me.o2` as a fraction; `food` and `water` are then
   unknown.
+- `link.actionsOff` is `"game"` after three different actions in a row were
+  answered FAILED with none answered OK since the stream went live: the
+  game's trigger actions are off (`user.cfg`), so `link.actions` is `false` and
+  every press goes by keys. The core tries the game again with one of the
+  player's own plain taps every 3 minutes, and from scratch when the game
+  restarts; an OK clears it. Nothing is pressed for the probe itself.
+- Ratios are sent only when they move by 0.01 or more (or reach 0 or 1), so a
+  gauge's last digit doesn't flicker.
 - In a manned turret `ship.ifcs.lamp` is the turret's light amplification
   (when the game sends the vehicle part too; without it there is no `ship`).
 - Analog values are rounded before they are sent: `ship.speed`, `alt`, `ralt`,
@@ -180,7 +189,8 @@ action name where one exists.
   "map": "spaceship_movement",      // action map, for reading the player's binds
   "state": {"path": "ship.gear", "on": ["down", "lowering"]} | {"assumed": "esp"},
   "pair": {"on": "v_deploy_landing_system", "off": "v_retract_landing_system"},
-  "voice": ["gear", "gear up", "gear down"] }
+  "voice": ["gear", "gear up", "gear down"],
+  "common": true }                  // used all the time: the deck keeps it within one tap
 ```
 
 How a press reaches the game (the one press path):
@@ -229,8 +239,9 @@ How a press reaches the game (the one press path):
      the count over and a game restart ends it.
 2. Otherwise the core presses the player's own bind for the action once
    (their `actionmaps.xml`, read for the action's `map`, else the game's
-   default key, else the catalog's `keys`) with `SendInput`, and only while
-   Star Citizen is the foreground window. A bind the player cleared is
+   default key, else the catalog's `keys`; a mouse button or wheel bind,
+   `mo1_mouse3`, the player's or the game's default, when there is no key) with
+   `SendInput`, and only while Star Citizen is the foreground window. A bind the player cleared is
    `unbound`, even if the action has a default. `profileKey` is only used once
    the player's binds have it (the optional SpoolUp profile is installed). The
    binds are read again when `actionmaps.xml` changes and when the running
@@ -245,11 +256,19 @@ overtakes its `down`); up to 64 may wait, and a press past that is answered
 `rate` (a release waits for room instead). One connection's slow press holds
 up no other connection.
 
-`data/stations.json` describes the deck's stations (Pilot, Combat, Power,
-Navigation, Mining, Salvage, Scanning, On foot, Social) as ordered lists of
-widgets. A widget names a kind (`gear`, `power`, `shields`, `quantum`,
-`actions`, …) and the actions or state it uses; each deck theme decides how
-that widget looks and is operated.
+`data/stations.json` describes the deck's five stations (FLY, FIGHT, WORK,
+SYSTEMS, ON FOOT) as ordered lists of widgets. A widget names a kind
+(`gear`, `power`, `shields`, `quantum`, `actions`, …) and the actions or state
+it uses; each deck theme decides how that widget looks and is operated. A
+station's `was` lists the ids it replaced (`pilot`, `combat`, …): a saved
+station, a Stream Deck page or a link with an old id opens the new one. A
+station's `context` says when following picks it (FIGHT also follows a `hit`
+or `missile` lamp and holds 20 s after it goes dark). `quickbar` lists the
+actions on the quick bar every station shows, `seat` and `foot`; the bar adds
+the operator mode selector and master mode when the ship has them.
+`shortcuts` maps each warning lamp (`pwr`, `wpn`, … `misl`) to the station and
+widget kinds that deal with it: tapping a lamp shows them and presses
+nothing.
 
 ## 6. Alerts
 
@@ -276,8 +295,11 @@ implementations must pass (`go test ./internal/rules` and
 `node deck/js/core/rules.test.mjs`). The core evaluates the rules after
 frames, at most 20 times a second, and four times a second while telemetry is
 up or an alert is on. Rules on warning lamps and flags (`missile`, `hit`,
-`ann-major`, `boost-critical`) have `for: 500`: the condition must hold half a
-second before the alert turns on.
+`ann-major`) have `for: 500`: the condition must hold half a second before
+the alert turns on. Rules on a level or a threshold (`shields-low`,
+`hull-critical`, the fuel, boost, gear, health, oxygen, hunger, thirst, air,
+radiation, CrimeStat and contract rules) have `for: 2000`: a ship or a
+character that appears reads zero for a moment, and that raises nothing.
 
 ## 7. Rules for plugins
 
@@ -354,8 +376,9 @@ Notes on the fields:
   `Game.log` says `<GRPC Server> No services configured`: this build of the
   game has no telemetry service), `external` (the service accepts connections
   from the whole network: `grpc.client.server.external` in `user.cfg`, or the
-  log says it listens on every interface), `actions-paused` (the game left a
-  press unanswered and presses go by keys for a while, section 5),
+  log says it listens on every interface), `actions-off` (the game's actions
+  look turned off in the game, `link.actionsOff`), `actions-paused` (the game
+  left a press unanswered and presses go by keys for a while, section 5),
   `no-actions-yet` (live, but the game lists no actions yet). The Bridge
   translates them. `telemetry.service` is what this session's `Game.log` says
   about the service: `""` (nothing yet), `running`, `none` or `stopped`.

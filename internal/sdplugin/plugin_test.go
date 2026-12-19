@@ -237,7 +237,7 @@ func TestStationsAndFollow(t *testing.T) {
 	// a key of the SpoolUp profile's Pilot page (page 0) is on screen
 	r.app.Send(sdtest.Key("willAppear", stationUUID, "F", dev, map[string]any{"station": "follow", "page": 0}, 2, 2))
 	r.app.Send(sdtest.Key("willAppear", stationUUID, "N", dev, map[string]any{"station": "combat", "page": 0}, 3, 2))
-	r.image("N", 0, "COMBAT")
+	r.image("N", 0, "FIGHT") // a key saved with the old Combat station shows Fight
 	from := len(r.app.Messages())
 	r.app.Send(sdtest.Key("keyDown", stationUUID, "N", dev, nil, 3, 2))
 	m, _ := r.app.WaitFor("switchToProfile", from, 2*time.Second, sdtest.Is("switchToProfile", sdtest.PluginUUID))
@@ -246,11 +246,11 @@ func TestStationsAndFollow(t *testing.T) {
 		t.Fatalf("switch: %v", m)
 	}
 	r.app.Send(sdtest.Key("keyUp", stationUUID, "N", dev, nil, 3, 2))
-	// following: the game's context changes to mining → the Mining page (4)
+	// following: the game's context changes to mining: the Work page (2)
 	from = len(r.app.Messages())
 	r.patch(map[string]any{"me.op": "mining"})
 	m, _ = r.app.WaitFor("a follow switch", from, 2*time.Second, sdtest.Is("switchToProfile", ""))
-	if m["payload"].(map[string]any)["page"] != 4.0 {
+	if m["payload"].(map[string]any)["page"] != 2.0 { // Work
 		t.Fatalf("follow: %v", m)
 	}
 	// Follow off: a context change no longer moves the deck
@@ -300,7 +300,7 @@ func TestPropertyInspectorGetsTheCatalog(t *testing.T) {
 	r.app.Send(map[string]any{"event": "sendToPlugin", "action": actionUUID, "context": "K", "payload": map[string]any{"t": "catalog"}})
 	m, _ := r.app.WaitFor("the catalog", 0, 2*time.Second, sdtest.Is("sendToPropertyInspector", "K"))
 	pl := m["payload"].(map[string]any)
-	if acts, _ := pl["actions"].([]any); len(acts) < 200 || len(pl["stations"].([]any)) != 10 || len(pl["lamps"].([]any)) != 10 {
+	if acts, _ := pl["actions"].([]any); len(acts) < 200 || len(pl["stations"].([]any)) != 5 || len(pl["lamps"].([]any)) != 10 {
 		t.Fatalf("catalog for the inspector: %d actions", len(acts))
 	}
 }

@@ -67,16 +67,27 @@ const networkScript = `& {
 // firewall lets decks reach SpoolUp ("ok", "blocked" or "unknown"), and the
 // network's name as Windows shows it.
 func networkStatus() netStatus {
+	ns, _ := networkCheck()
+	return ns
+}
+
+// firewallFacts is the start-up check for a quiet first start (quiet.go).
+func firewallFacts() fwFacts {
+	_, f := networkCheck()
+	return f
+}
+
+func networkCheck() (netStatus, fwFacts) {
 	unknown := netStatus{Firewall: "unknown"}
 	exe, err := os.Executable()
 	if err != nil {
-		return unknown
+		return unknown, fwFacts{}
 	}
 	quoted := "'" + strings.ReplaceAll(exe, "'", "''") + "'"
 	out, err := hidden(exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
 		"-Command", networkScript+" "+quoted)).Output()
 	if err != nil {
-		return unknown
+		return unknown, fwFacts{}
 	}
 	var r struct {
 		Categories []string `json:"categories"`
@@ -88,10 +99,11 @@ func networkStatus() netStatus {
 		} `json:"rules"`
 	}
 	if json.Unmarshal(out, &r) != nil {
-		return unknown
+		return unknown, fwFacts{}
 	}
 	public, fw := judgeNetwork(r.Categories, r.Enabled, ruleList(r.Rules))
-	return netStatus{Public: public, Firewall: fw, Name: networkName(r.Categories, r.Names)}
+	return netStatus{Public: public, Firewall: fw, Name: networkName(r.Categories, r.Names), hasRule: len(r.Rules) > 0},
+		fwFacts{Known: true, On: len(r.Enabled) > 0, Rule: len(r.Rules) > 0}
 }
 
 func ruleList(in []struct {

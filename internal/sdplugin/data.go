@@ -41,6 +41,8 @@ type Station struct {
 	I18n    json.RawMessage `json:"i18n"`
 	Context json.RawMessage `json:"context"`
 	Prio    int             `json:"prio"`
+	// Was lists the station ids this one replaced: a key saved with one of them shows this one.
+	Was []string `json:"was"`
 
 	when *cond
 }
@@ -71,10 +73,18 @@ func (c *Catalog) Get(id string) *Action {
 }
 
 // StationIndex is the station's page in the SpoolUp profile, or -1.
+// An id a station replaced (its `was`) finds that station.
 func (c *Catalog) StationIndex(id string) int {
 	for i, s := range c.Stations {
 		if s.ID == id {
 			return i
+		}
+	}
+	for i, s := range c.Stations {
+		for _, old := range s.Was {
+			if old == id {
+				return i
+			}
 		}
 	}
 	return -1
