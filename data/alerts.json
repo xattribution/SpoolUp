@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "about": "Alert rules for the SpoolUp core and the deck's demo. Semantics: deck/js/core/rules.js. An alert never presses anything.",
+  "rules": [
+    { "key": "missile", "sev": "critical", "text": "MISSILE INBOUND",
+      "i18n": { "es": "MISIL ENTRANTE", "fr": "MISSILE EN APPROCHE", "de": "RAKETE IM ANFLUG" },
+      "when": { "path": "ship.ann.misl", "op": "ge", "value": 2 } },
+
+    { "key": "hit", "sev": "warning", "text": "TAKING FIRE", "cooldown": 1500,
+      "i18n": { "es": "RECIBIENDO FUEGO", "fr": "SOUS LE FEU", "de": "UNTER BESCHUSS" },
+      "when": { "path": "ship.ann.hit", "op": "ge", "value": 2 } },
+
+    { "key": "shields-low", "sev": "warning", "text": "SHIELDS LOW", "for": 1000,
+      "i18n": { "es": "ESCUDOS BAJOS", "fr": "BOUCLIERS FAIBLES", "de": "SCHILDE SCHWACH" },
+      "when": { "all": [
+        { "path": "ship.shields.level", "op": "lt", "value": 0.25 },
+        { "path": "ship.power.shgen", "op": "truthy" },
+        { "path": "ship.landed", "op": "falsy" } ] },
+      "clear": { "any": [
+        { "path": "ship.shields.level", "op": "gt", "value": 0.4 },
+        { "path": "ship.power.shgen", "op": "falsy" },
+        { "path": "ship.landed", "op": "truthy" },
+        { "not": { "path": "ship.shields.level", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "hull-critical", "sev": "critical", "text": "HULL CRITICAL",
+      "i18n": { "es": "CASCO CRÍTICO", "fr": "COQUE CRITIQUE", "de": "RUMPF KRITISCH" },
+      "when": { "path": "ship.hull", "op": "lt", "value": 0.3 },
+      "clear": { "any": [ { "path": "ship.hull", "op": "ge", "value": 0.35 }, { "not": { "path": "ship.hull", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "fuel-low", "sev": "caution", "text": "HYDROGEN LOW",
+      "i18n": { "es": "HIDRÓGENO BAJO", "fr": "HYDROGÈNE BAS", "de": "WASSERSTOFF NIEDRIG" },
+      "when": { "path": "ship.h2", "op": "lt", "value": 0.15 },
+      "clear": { "any": [ { "path": "ship.h2", "op": "gt", "value": 0.2 }, { "not": { "path": "ship.h2", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "qfuel-low", "sev": "caution", "text": "QUANTUM FUEL LOW",
+      "i18n": { "es": "COMBUSTIBLE CUÁNTICO BAJO", "fr": "CARBURANT QUANTIQUE BAS", "de": "QUANTENTREIBSTOFF NIEDRIG" },
+      "when": { "path": "ship.qt", "op": "lt", "value": 0.1 },
+      "clear": { "any": [ { "path": "ship.qt", "op": "gt", "value": 0.15 }, { "not": { "path": "ship.qt", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "boost-critical", "sev": "caution", "text": "BOOST DEPLETED",
+      "i18n": { "es": "IMPULSO AGOTADO", "fr": "POSTCOMBUSTION ÉPUISÉE", "de": "BOOST ERSCHÖPFT" },
+      "when": { "path": "ship.boost.crit", "op": "truthy" } },
+
+    { "key": "gear-up-low", "sev": "warning", "text": "GEAR UP — LOW AND SLOW", "for": 800,
+      "i18n": { "es": "TREN ARRIBA — BAJO Y LENTO", "fr": "TRAIN RENTRÉ — BAS ET LENT", "de": "FAHRWERK EINGEFAHREN — TIEF UND LANGSAM" },
+      "when": { "all": [
+        { "path": "ship.landed", "op": "falsy" },
+        { "path": "ship.gear", "op": "eq", "value": "up" },
+        { "path": "ship.alt", "op": "ge", "value": -100000 },
+        { "path": "ship.ralt", "op": "lt", "value": 60 },
+        { "path": "ship.speed", "op": "lt", "value": 80 },
+        { "path": "ship.vs", "op": "lt", "value": -0.5 } ] },
+      "clear": { "any": [
+        { "path": "ship.landed", "op": "truthy" },
+        { "path": "ship.gear", "op": "ne", "value": "up" },
+        { "path": "ship.ralt", "op": "gt", "value": 90 },
+        { "path": "ship.speed", "op": "gt", "value": 100 },
+        { "path": "ship.vs", "op": "gt", "value": 1 },
+        { "not": { "path": "ship.gear", "op": "in", "value": ["up", "down", "lowering", "raising"] } } ] } },
+
+    { "key": "gear-down-fast", "sev": "caution", "text": "GEAR DOWN — OVERSPEED", "for": 1000,
+      "i18n": { "es": "TREN ABAJO — EXCESO DE VELOCIDAD", "fr": "TRAIN SORTI — SURVITESSE", "de": "FAHRWERK AUSGEFAHREN — ÜBERGESCHWINDIGKEIT" },
+      "when": { "all": [
+        { "path": "ship.landed", "op": "falsy" },
+        { "path": "ship.gear", "op": "eq", "value": "down" },
+        { "path": "ship.speed", "op": "gt", "value": 250 } ] },
+      "clear": { "any": [
+        { "path": "ship.gear", "op": "ne", "value": "down" },
+        { "path": "ship.speed", "op": "lt", "value": 200 },
+        { "path": "ship.landed", "op": "truthy" },
+        { "not": { "path": "ship.speed", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "armistice-in", "sev": "info", "text": "ENTERING ARMISTICE ZONE", "ttl": 5000,
+      "i18n": { "es": "ENTRANDO EN ZONA DE ARMISTICIO", "fr": "ENTRÉE EN ZONE D'ARMISTICE", "de": "BETRETE WAFFENSTILLSTANDSZONE" },
+      "edge": { "path": "me.loc.armistice", "from": false, "to": true } },
+
+    { "key": "armistice-out", "sev": "caution", "text": "LEAVING ARMISTICE ZONE", "ttl": 6000,
+      "i18n": { "es": "SALIENDO DE ZONA DE ARMISTICIO", "fr": "SORTIE DE ZONE D'ARMISTICE", "de": "VERLASSE WAFFENSTILLSTANDSZONE" },
+      "edge": { "path": "me.loc.armistice", "from": true, "to": false } },
+
+    { "key": "crime", "sev": "warning", "text": "CRIMESTAT {level}", "ttl": 8000, "args": { "level": "me.crime" },
+      "i18n": { "es": "CRIMESTAT {level}", "fr": "CRIMESTAT {level}", "de": "CRIMESTAT {level}" },
+      "when": { "path": "me.crime", "op": "gt", "value": 0 } },
+
+    { "key": "o2-low", "sev": "warning", "text": "OXYGEN LOW",
+      "i18n": { "es": "OXÍGENO BAJO", "fr": "OXYGÈNE BAS", "de": "SAUERSTOFF NIEDRIG" },
+      "when": { "path": "me.o2", "op": "lt", "value": 0.3 },
+      "clear": { "any": [ { "path": "me.o2", "op": "gt", "value": 0.4 }, { "not": { "path": "me.o2", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "health-low", "sev": "warning", "text": "HEALTH LOW",
+      "i18n": { "es": "SALUD BAJA", "fr": "SANTÉ FAIBLE", "de": "GESUNDHEIT NIEDRIG" },
+      "when": { "all": [ { "path": "me.hp", "op": "lt", "value": 0.35 }, { "path": "me.dead", "op": "falsy" } ] },
+      "clear": { "any": [ { "path": "me.hp", "op": "gt", "value": 0.45 }, { "path": "me.dead", "op": "truthy" }, { "not": { "path": "me.hp", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "hunger", "sev": "caution", "text": "HUNGRY", "cooldown": 300000,
+      "i18n": { "es": "HAMBRIENTO", "fr": "AFFAMÉ", "de": "HUNGRIG" },
+      "when": { "path": "me.food", "op": "lt", "value": 0.15 },
+      "clear": { "any": [ { "path": "me.food", "op": "gt", "value": 0.25 }, { "not": { "path": "me.food", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "thirst", "sev": "caution", "text": "THIRSTY", "cooldown": 300000,
+      "i18n": { "es": "SEDIENTO", "fr": "ASSOIFFÉ", "de": "DURSTIG" },
+      "when": { "path": "me.water", "op": "lt", "value": 0.15 },
+      "clear": { "any": [ { "path": "me.water", "op": "gt", "value": 0.25 }, { "not": { "path": "me.water", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "no-air", "sev": "caution", "text": "UNBREATHABLE ATMOSPHERE", "ttl": 6000, "for": 1500,
+      "i18n": { "es": "ATMÓSFERA IRRESPIRABLE", "fr": "ATMOSPHÈRE IRRESPIRABLE", "de": "ATMOSPHÄRE NICHT ATEMBAR" },
+      "when": { "all": [ { "path": "me.env.air", "op": "falsy" }, { "path": "me.loco", "op": "in", "value": ["foot", "eva"] } ] } },
+
+    { "key": "radiation", "sev": "warning", "text": "RADIATION", "for": 1000,
+      "i18n": { "es": "RADIACIÓN", "fr": "RADIATIONS", "de": "STRAHLUNG" },
+      "when": { "path": "me.env.rad", "op": "gt", "value": 0.2 },
+      "clear": { "any": [ { "path": "me.env.rad", "op": "lt", "value": 0.1 }, { "not": { "path": "me.env.rad", "op": "ge", "value": 0 } } ] } },
+
+    { "key": "q-ready", "sev": "info", "text": "QUANTUM READY", "args": { "dest": "ship.q.dest" },
+      "i18n": { "es": "CUÁNTICO LISTO", "fr": "QUANTIQUE PRÊT", "de": "QUANTUM BEREIT" },
+      "when": { "all": [
+        { "path": "ship.q.state", "op": "eq", "value": "align" },
+        { "path": "ship.q.spool", "op": "ge", "value": 0.999 },
+        { "path": "ship.q.cal", "op": "ge", "value": 0.999 } ] } },
+
+    { "key": "q-arrive", "sev": "info", "text": "ARRIVED", "ttl": 6000, "args": { "where": "me.loc.path.2" },
+      "i18n": { "es": "LLEGADA", "fr": "ARRIVÉE", "de": "ANGEKOMMEN" },
+      "edge": { "path": "ship.q.state", "from": "travel", "to": ["cool", "idle"] } },
+
+    { "key": "contract-time", "sev": "caution", "text": "CONTRACT ENDS SOON", "args": { "title": "me.contract.title" },
+      "i18n": { "es": "EL CONTRATO TERMINA PRONTO", "fr": "LE CONTRAT EXPIRE BIENTÔT", "de": "AUFTRAG LÄUFT BALD AB" },
+      "when": { "path": "me.contract.ends", "op": "soon", "value": 300000 } },
+
+    { "key": "dead", "sev": "critical", "text": "YOU DIED", "ttl": 8000,
+      "i18n": { "es": "HAS MUERTO", "fr": "VOUS ÊTES MORT", "de": "DU BIST GESTORBEN" },
+      "when": { "path": "me.dead", "op": "truthy" } },
+
+    { "key": "downed", "sev": "critical", "text": "INCAPACITATED",
+      "i18n": { "es": "INCAPACITADO", "fr": "NEUTRALISÉ", "de": "KAMPFUNFÄHIG" },
+      "when": { "all": [ { "path": "me.downed", "op": "truthy" }, { "path": "me.dead", "op": "falsy" } ] } },
+
+    { "id": "ann-pwr", "key": "ann-major", "sev": "warning", "text": "POWER FAULT",
+      "i18n": { "es": "FALLO DE ENERGÍA", "fr": "PANNE D'ÉNERGIE", "de": "ENERGIESTÖRUNG" },
+      "when": { "path": "ship.ann.pwr", "op": "ge", "value": 4 } },
+    { "id": "ann-thr", "key": "ann-major", "sev": "warning", "text": "THRUSTER FAULT",
+      "i18n": { "es": "FALLO DE PROPULSORES", "fr": "PANNE DES PROPULSEURS", "de": "TRIEBWERKSSTÖRUNG" },
+      "when": { "path": "ship.ann.thr", "op": "ge", "value": 4 } },
+    { "id": "ann-shld", "key": "ann-major", "sev": "warning", "text": "SHIELD FAULT",
+      "i18n": { "es": "FALLO DE ESCUDOS", "fr": "PANNE DES BOUCLIERS", "de": "SCHILDSTÖRUNG" },
+      "when": { "path": "ship.ann.shld", "op": "ge", "value": 4 } },
+    { "id": "ann-cool", "key": "ann-major", "sev": "warning", "text": "OVERHEATING",
+      "i18n": { "es": "SOBRECALENTAMIENTO", "fr": "SURCHAUFFE", "de": "ÜBERHITZUNG" },
+      "when": { "path": "ship.ann.cool", "op": "ge", "value": 4 } },
+    { "id": "ann-wpn", "key": "ann-major", "sev": "warning", "text": "WEAPONS FAULT",
+      "i18n": { "es": "FALLO DE ARMAS", "fr": "PANNE DES ARMES", "de": "WAFFENSTÖRUNG" },
+      "when": { "path": "ship.ann.wpn", "op": "ge", "value": 4 } },
+    { "id": "ann-qdrv", "key": "ann-major", "sev": "warning", "text": "QUANTUM DRIVE FAULT",
+      "i18n": { "es": "FALLO DEL MOTOR CUÁNTICO", "fr": "PANNE DU MOTEUR QUANTIQUE", "de": "QUANTENANTRIEBSSTÖRUNG" },
+      "when": { "path": "ship.ann.qdrv", "op": "ge", "value": 4 } },
+    { "id": "ann-radr", "key": "ann-major", "sev": "warning", "text": "RADAR FAULT",
+      "i18n": { "es": "FALLO DE RADAR", "fr": "PANNE RADAR", "de": "RADARSTÖRUNG" },
+      "when": { "path": "ship.ann.radr", "op": "ge", "value": 4 } },
+
+    { "key": "net-poor", "sev": "caution", "text": "CONNECTION POOR", "for": 3000,
+      "i18n": { "es": "CONEXIÓN DEFICIENTE", "fr": "CONNEXION MÉDIOCRE", "de": "VERBINDUNG SCHLECHT" },
+      "when": { "any": [ { "path": "game.ping", "op": "gt", "value": 250 }, { "path": "game.loss", "op": "gt", "value": 5 } ] },
+      "clear": { "all": [ { "not": { "path": "game.ping", "op": "gt", "value": 180 } }, { "not": { "path": "game.loss", "op": "gt", "value": 2 } } ] } }
+  ]
+}

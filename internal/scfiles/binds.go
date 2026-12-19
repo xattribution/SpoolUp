@@ -1,0 +1,328 @@
+package scfiles
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+
+	"spoolup/internal/keys"
+)
+
+// BindState says where a bind stands in the player's actionmaps.xml.
+type BindState int
+
+const (
+	// Default: the file doesn't change this action's keyboard bind; the game's default applies.
+	Default BindState = iota
+	// Custom: the player bound it to a key.
+	Custom
+	// Cleared: the player removed the keyboard bind. The action has no key now, and its
+	// default key may do something else.
+	Cleared
+)
+
+func (s BindState) String() string {
+	switch s {
+	case Custom:
+		return "custom"
+	case Cleared:
+		return "cleared"
+	}
+	return "default"
+}
+
+// Bind is one keyboard bind from actionmaps.xml.
+type Bind struct {
+	Keys    string // the Star Citizen combo, lowercase ("lalt+n"); "" when Cleared
+	Cleared bool
+	// ActivationMode and MultiTap are what the player set besides the key: a bind that
+	// needs a double tap or a long press doesn't fire on one plain tap.
+	ActivationMode string
+	MultiTap       int
+}
+
+// Binds are the keyboard binds the player set, per action map: the same action name can
+// sit in several maps, with different keys.
+type Binds struct {
+	maps map[string]map[string]Bind
+}
+
+// ReadBinds reads the keyboard binds from an actionmaps.xml (or a profile exported to
+// Controls\Mappings). In actionmaps.xml only the "default" profile counts: it is the one
+// the game uses.
+func ReadBinds(path string) (*Binds, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return parseBinds(raw)
+}
+
+func parseBinds(raw []byte) (*Binds, error) {
+	dec := xml.NewDecoder(bytes.NewReader(trimBOM(raw)))
+	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	profiles := map[string]map[string]map[string]Bind{}
+	var order []string
+	profile := ""
+	actionMap, action := "", ""
+	add := func(b Bind) {
+		maps := profiles[profile]
+		if maps == nil {
+			maps = map[string]map[string]Bind{}
+			profiles[profile] = maps
+			order = append(order, profile)
+		}
+		if maps[actionMap] == nil {
+			maps[actionMap] = map[string]Bind{}
+		}
+		// The first keyboard bind of an action is the one the keybind menu shows.
+		if _, ok := maps[actionMap][action]; !ok {
+			maps[actionMap][action] = b
+		}
+	}
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			// The game rewrites the file while saving; a half-written one is read again later.
+			return nil, fmt.Errorf("actionmaps: %w", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch t.Name.Local {
+			case "ActionProfiles":
+				profile = attr(t, "profileName")
+			case "actionmap":
+				actionMap = attr(t, "name")
+			case "action":
+				action = attr(t, "name")
+			case "rebind":
+				if actionMap == "" || action == "" {
+					continue
+				}
+				dev, combo, ok := strings.Cut(attr(t, "input"), "_")
+				if !ok || !isKeyboardDevice(dev) {
+					continue
+				}
+				b := Bind{Keys: strings.ToLower(strings.TrimSpace(combo)), ActivationMode: attr(t, "activationMode")}
+				b.Cleared = b.Keys == ""
+				b.MultiTap, _ = strconv.Atoi(attr(t, "multiTap"))
+				add(b)
+			}
+		case xml.EndElement:
+			switch t.Name.Local {
+			case "ActionProfiles":
+				profile = ""
+			case "actionmap":
+				actionMap = ""
+			case "action":
+				action = ""
+			}
+		}
+	}
+	pick := ""
+	if _, ok := profiles["default"]; ok {
+		pick = "default"
+	} else if len(order) > 0 {
+		pick = order[0]
+	}
+	maps := profiles[pick]
+	if maps == nil {
+		maps = map[string]map[string]Bind{}
+	}
+	return &Binds{maps: maps}, nil
+}
+
+// isKeyboardDevice: "kb1", "kb2"... Mouse (mo), joystick (js), gamepad (gp) binds are not
+// SpoolUp's to press.
+func isKeyboardDevice(dev string) bool {
+	if !strings.HasPrefix(dev, "kb") {
+		return false
+	}
+	_, err := strconv.Atoi(dev[2:])
+	return err == nil
+}
+
+func attr(t xml.StartElement, name string) string {
+	for _, a := range t.Attr {
+		if a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// Lookup returns the player's keyboard bind for an action in an action map. With an empty
+// actionMap, any map's bind of that action (the first map in name order).
+func (b *Binds) Lookup(actionMap, action string) (combo string, state BindState) {
+	bind, ok := b.Detail(actionMap, action)
+	switch {
+	case !ok:
+		return "", Default
+	case bind.Cleared:
+		return "", Cleared
+	}
+	return bind.Keys, Custom
+}
+
+// Detail is Lookup with the activation mode and multi-tap count.
+func (b *Binds) Detail(actionMap, action string) (Bind, bool) {
+	if b == nil {
+		return Bind{}, false
+	}
+	if actionMap != "" {
+		bind, ok := b.maps[actionMap][action]
+		return bind, ok
+	}
+	for _, m := range b.Maps() {
+		if bind, ok := b.maps[m][action]; ok {
+			return bind, true
+		}
+	}
+	return Bind{}, false
+}
+
+// Maps lists the action maps with keyboard binds, in name order.
+func (b *Binds) Maps() []string {
+	if b == nil {
+		return nil
+	}
+	out := make([]string, 0, len(b.maps))
+	for m := range b.maps {
+		out = append(out, m)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Len counts the keyboard binds, cleared ones included.
+func (b *Binds) Len() int {
+	if b == nil {
+		return 0
+	}
+	n := 0
+	for _, m := range b.maps {
+		n += len(m)
+	}
+	return n
+}
+
+// Each calls fn for every keyboard bind, by map and action name.
+func (b *Binds) Each(fn func(actionMap, action string, bind Bind)) {
+	for _, m := range b.Maps() {
+		actions := make([]string, 0, len(b.maps[m]))
+		for a := range b.maps[m] {
+			actions = append(actions, a)
+		}
+		sort.Strings(actions)
+		for _, a := range actions {
+			fn(m, a, b.maps[m][a])
+		}
+	}
+}
+
+// DefaultBind is the game's default keyboard bind of an action.
+type DefaultBind struct {
+	Keys  string // "" when the action has no default key
+	Label string
+	Mode  string // the game's activation mode: press, tap, hold, delayed_press...
+}
+
+// Defaults are the game's default keyboard binds, from data/sc-actions-<version>.json.
+type Defaults struct {
+	Game string // the game version the data is from, e.g. "4.10"
+	maps map[string]map[string]DefaultBind
+}
+
+// LoadDefaults reads data/sc-actions-<version>.json.
+func LoadDefaults(jsonBytes []byte) (*Defaults, error) {
+	var data struct {
+		Game    string `json:"game"`
+		Actions []struct {
+			Map   string `json:"map"`
+			Name  string `json:"name"`
+			Label string `json:"label"`
+			Kb    string `json:"kb"`
+			Mode  string `json:"mode"`
+		} `json:"actions"`
+	}
+	if err := json.Unmarshal(trimBOM(jsonBytes), &data); err != nil {
+		return nil, fmt.Errorf("game actions: %w", err)
+	}
+	if len(data.Actions) == 0 {
+		return nil, errors.New("game actions: no actions")
+	}
+	d := &Defaults{Game: data.Game, maps: map[string]map[string]DefaultBind{}}
+	for _, a := range data.Actions {
+		if a.Map == "" || a.Name == "" {
+			continue
+		}
+		if d.maps[a.Map] == nil {
+			d.maps[a.Map] = map[string]DefaultBind{}
+		}
+		d.maps[a.Map][a.Name] = DefaultBind{Keys: strings.ToLower(strings.TrimSpace(a.Kb)), Label: a.Label, Mode: a.Mode}
+	}
+	return d, nil
+}
+
+// Lookup returns the default of an action in an action map; with an empty actionMap, the
+// first map in name order that has the action.
+func (d *Defaults) Lookup(actionMap, action string) (DefaultBind, bool) {
+	if d == nil {
+		return DefaultBind{}, false
+	}
+	if actionMap != "" {
+		def, ok := d.maps[actionMap][action]
+		return def, ok
+	}
+	maps := make([]string, 0, len(d.maps))
+	for m := range d.maps {
+		maps = append(maps, m)
+	}
+	sort.Strings(maps)
+	for _, m := range maps {
+		if def, ok := d.maps[m][action]; ok {
+			return def, true
+		}
+	}
+	return DefaultBind{}, false
+}
+
+// Resolve picks the key combo SpoolUp presses for an action, and says where it came from:
+//
+//   - "player": the player's own keyboard bind
+//   - "cleared": the player removed the bind; nothing is pressed, since the default key
+//     may do something else in the game now
+//   - "default": the game's default keyboard bind
+//   - "fallback": fallbackKeys (the action catalog's keys), when the game has no default
+//     keyboard bind for it
+//   - "none": nothing to press
+//
+// A default on a mouse button or axis can't be pressed, so it counts as no default.
+// d and b may be nil.
+func Resolve(d *Defaults, b *Binds, actionMap, action, fallbackKeys string) (combo string, source string) {
+	switch player, state := b.Lookup(actionMap, action); state {
+	case Custom:
+		return player, "player"
+	case Cleared:
+		return "", "cleared"
+	}
+	if def, ok := d.Lookup(actionMap, action); ok && def.Keys != "" {
+		if _, err := keys.ParseCombo(def.Keys); !errors.Is(err, keys.ErrNotKeyboard) {
+			return def.Keys, "default"
+		}
+	}
+	if fb := strings.TrimSpace(fallbackKeys); fb != "" {
+		return strings.ToLower(fb), "fallback"
+	}
+	return "", "none"
+}

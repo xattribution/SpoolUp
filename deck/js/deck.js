@@ -1,0 +1,146 @@
+// The deck: builds the theme API, mounts the theme's shell, and renders the current station's
+// widgets (a model per widget, a view from the theme or the base views). Theme-independent.
+import { h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, emitter, reducedMotion } from "./core/util.js";
+import { bindPress, bindSwipe } from "./core/input.js";
+import { t, tr, getLang } from "./core/i18n.js";
+import * as fmt from "./core/format.js";
+import { icon } from "./core/icons.js";
+import { createModel } from "./widgets/index.js";
+import { baseView, emptyState, actionButton } from "./base-views/index.js";
+import { lamp } from "./widgets/index.js";
+import { openSettings } from "./screens/settings.js";
+
+export function createDeck({ root, theme, store, settings, actions, alerts, stations, sound, haptics, conn, demo }) {
+  const ev = emitter();
+  const shellScope = [];
+  let scope = shellScope;
+  const keep = (un) => { scope.push(un); return un; };
+
+  // ---- size classes ----
+  const sizeOf = () => {
+    const w = innerWidth, hgt = innerHeight;
+    return { cls: Math.min(w, hgt) < 600 ? "phone" : "tablet", orient: w >= hgt ? "landscape" : "portrait", w, h: hgt };
+  };
+  let size = sizeOf();
+  const applySize = () => {
+    const html = document.documentElement;
+    html.dataset.size = size.cls; html.dataset.orient = size.orient;
+  };
+  applySize();
+
+  // ---- the API every theme codes against (documented in deck/README.md) ----
+  const api = {
+    version: 1,
+    store: { get: store.get, on: (p, fn) => keep(store.on(p, fn)) },
+    settings,
+    stations,
+    alerts: { list: alerts.list, top: alerts.top, ack: alerts.ack, pref: alerts.pref, on: (e, fn) => keep(alerts.on(e, fn)) },
+    link: () => ({ ...(store.get("link") || {}), conn: store.get("deck.link") || "connecting", latency: store.get("deck.latency") ?? null, pc: store.get("deck.pc") || null, demo: !!demo }),
+    press: (id, ph) => actions.press(id, ph),
+    hold: (id) => actions.hold(id),
+    action: (id) => actions.get(id),
+    actionState: (id) => actions.state(id),
+    label: (id) => actions.label(id),
+    bind: (el, opts) => keep(bindPress(el, opts)),
+    swipe: (el, fn) => bindSwipe(el, fn),
+    onAck(id, fn) {
+      if (typeof id === "function") return keep(actions.on("ack", id));
+      return keep(actions.on("ack", (r) => { if (r.id === id) fn(r); }));
+    },
+    sound: (name) => sound.play(name),
+    haptic: (kind) => haptics.play(kind),
+    t, tr, fmt, lang: getLang,
+    icon: (name, cls) => icon(name, cls),
+    h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, reducedMotion,
+    lamp,
+    get size() { return size; },
+    on: ev.on,
+    /** Render a widget kind for a model with the theme's view or the base view. */
+    view(model) { return renderView(model); },
+    baseView: (model) => baseView(model, api),
+    actionButton: (model, key, opts) => actionButton(api, model, key, opts),
+    emptyState: (kind) => emptyState(kind, api),
+    openSettings: () => openSettings({ api, settings, themes: api.themes, demo }),
+    demo: demo || null,
+    themes: [],
+  };
+
+  function renderView(model) {
+    const fn = theme.views && theme.views[model.kind];
+    try { if (fn) return fn(model, api); } catch (e) { console.error(`theme view ${model.kind}`, e); }
+    return baseView(model, api);
+  }
+
+  // ---- the shell, alerts, ambient ----
+  const shell = theme.mountShell(root, api);
+  theme.sounds && sound.setPalette(theme.sounds);
+  theme.haptics && haptics.setPalette(theme.haptics);
+  const presenter = theme.presentAlerts ? theme.presentAlerts(api, shell) : null;
+  const ambient = theme.ambient ? theme.ambient(api, root) : null;
+
+  // ---- stations ----
+  let models = [], widgetScope = [], shown = null, emptyKind = null;
+  function render() {
+    const st = stations.current;
+    for (const un of widgetScope) un();
+    for (const m of models) m.destroy();
+    models = []; widgetScope = [];
+    if (!st) return;
+    scope = widgetScope;
+    const items = [];
+    for (const spec of st.widgets || []) {
+      const model = createModel(spec.kind, spec, { store, actions });
+      models.push(model);
+      let el;
+      try { el = renderView(model); } catch (e) { console.error(e); el = baseView(model, api); }
+      items.push({ spec, model, el });
+    }
+    scope = shellScope;
+    shown = st.id;
+    shell.showStation(st, items);
+    updateEmpty(true);
+  }
+  // Station-level empty states
+  function updateEmpty(force) {
+    const link = store.get("link") || {};
+    const me = store.get("me"), ship = store.get("ship");
+    let k = null;
+    if (link.game && link.game !== "ingame") k = "waiting";
+    else if (me && me.dead) k = "dead";
+    else if (link.telemetry === "live" && me && !ship && shown && !["foot", "social"].includes(shown)) k = "noship";
+    if (k === emptyKind && !force) return;
+    emptyKind = k;
+    shell.showEmpty && shell.showEmpty(k, k ? emptyState(k, api) : null);
+  }
+  for (const p of ["link", "me.dead", "ship"]) store.on(p, () => updateEmpty(false));
+
+  stations.on("change", () => { render(); ev.emit("station", stations.current); });
+  stations.on("suggested", () => ev.emit("following"));
+  settings.on("follow", () => ev.emit("following"));
+
+  let resizeTimer = 0;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const next = sizeOf();
+      const classChanged = next.cls !== size.cls || next.orient !== size.orient;
+      size = next; applySize();
+      ev.emit("size", size);
+      if (classChanged) render();
+    }, 120);
+  });
+
+  render();
+  return {
+    api, render,
+    destroy() {
+      for (const un of widgetScope) un();
+      for (const m of models) m.destroy();
+      for (const un of shellScope) un();
+      presenter && presenter.destroy && presenter.destroy();
+      ambient && ambient.destroy && ambient.destroy();
+      shell.destroy && shell.destroy();
+      root.textContent = "";
+    },
+  };
+}

@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "about": "The deck's stations: ordered widget lists, theme-independent. size: s | m | l | xl (how much room the widget wants); prio: 1 most important (compact layouts keep these first and largest); group: widgets with the same group stay together where the theme has room for columns. context: when this matches the game state (rules.js conditions), a deck that follows the game shows this station; the highest prio wins. Following only changes what is shown; it never presses anything.",
+  "stations": [
+    {
+      "id": "pilot", "label": "Pilot", "icon": "pilot",
+      "i18n": { "es": "Piloto", "fr": "Pilote", "de": "Pilot" },
+      "context": { "all": [ { "path": "me.loco", "op": "eq", "value": "seat" }, { "path": "me.role", "op": "eq", "value": "pilot" } ] }, "prio": 10,
+      "widgets": [
+        { "kind": "status", "size": "m", "prio": 1, "group": 1 },
+        { "kind": "annunciators", "size": "s", "prio": 2, "group": 1 },
+        { "kind": "instruments", "size": "l", "prio": 1, "group": 2, "wide": true },
+        { "kind": "gear", "size": "m", "prio": 1, "group": 3 },
+        { "kind": "mastermode", "size": "s", "prio": 2, "group": 3 },
+        { "kind": "ifcs", "size": "m", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "combat", "label": "Combat", "icon": "combat",
+      "i18n": { "es": "Combate", "fr": "Combat", "de": "Kampf" },
+      "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "in", "value": ["combat", "missile", "turret"] } ] }, "prio": 20,
+      "widgets": [
+        { "kind": "shields", "size": "l", "prio": 1, "group": 1 },
+        { "kind": "status", "size": "s", "prio": 2, "group": 1, "compact": true },
+        { "kind": "weapons", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "countermeasures", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "annunciators", "size": "s", "prio": 2, "group": 3 },
+        { "kind": "targeting", "size": "m", "prio": 2, "group": 3 },
+        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "power", "label": "Power & Systems", "short": "Power", "icon": "power",
+      "i18n": { "es": {"label": "Energía y sistemas", "short": "Energía"}, "fr": {"label": "Énergie et systèmes", "short": "Énergie"}, "de": {"label": "Energie & Systeme", "short": "Energie"} },
+      "widgets": [
+        { "kind": "power", "size": "l", "prio": 1, "group": 1, "wide": true },
+        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "annunciators", "size": "s", "prio": 2, "group": 2 },
+        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 },
+        { "kind": "ifcs", "size": "l", "prio": 2, "group": 3, "items": ["coupled", "esp", "gsafe", "limiter", "prox", "gcomp", "stability", "cruise", "wind", "core"] }
+      ]
+    },
+    {
+      "id": "nav", "label": "Navigation", "short": "Nav", "icon": "nav",
+      "i18n": { "es": {"label": "Navegación", "short": "Nav"}, "fr": {"label": "Navigation", "short": "Nav"}, "de": {"label": "Navigation", "short": "Nav"} },
+      "context": { "any": [ { "path": "ship.q.state", "op": "in", "value": ["align", "travel"] }, { "path": "me.op", "op": "eq", "value": "qnav" } ] }, "prio": 30,
+      "widgets": [
+        { "kind": "quantum", "size": "xl", "prio": 1, "group": 1, "wide": true },
+        { "kind": "location", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "contract", "size": "m", "prio": 2, "group": 2 },
+        { "kind": "mastermode", "size": "s", "prio": 2, "group": 2 }
+      ]
+    },
+    {
+      "id": "mining", "label": "Mining", "icon": "mining",
+      "i18n": { "es": "Minería", "fr": "Minage", "de": "Bergbau" },
+      "context": { "path": "me.op", "op": "eq", "value": "mining" }, "prio": 25,
+      "widgets": [
+        { "kind": "mining", "size": "l", "prio": 1, "group": 1, "wide": true },
+        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "instruments", "size": "m", "prio": 2, "group": 2, "compact": true },
+        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
+        { "kind": "annunciators", "size": "s", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "salvage", "label": "Salvage", "icon": "salvage",
+      "i18n": { "es": "Rescate", "fr": "Récupération", "de": "Bergung" },
+      "context": { "path": "me.op", "op": "eq", "value": "salvage" }, "prio": 25,
+      "widgets": [
+        { "kind": "salvage", "size": "l", "prio": 1, "group": 1, "wide": true },
+        { "kind": "status", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "annunciators", "size": "s", "prio": 3, "group": 2 },
+        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
+        { "kind": "mastermode", "size": "s", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "scanning", "label": "Scanning", "short": "Scan", "icon": "scan",
+      "i18n": { "es": {"label": "Escaneo", "short": "Escaneo"}, "fr": {"label": "Balayage", "short": "Balayage"}, "de": {"label": "Scannen", "short": "Scan"} },
+      "context": { "path": "me.op", "op": "eq", "value": "scan" }, "prio": 25,
+      "widgets": [
+        { "kind": "scanning", "size": "l", "prio": 1, "group": 1, "wide": true },
+        { "kind": "targeting", "size": "m", "prio": 2, "group": 2 },
+        { "kind": "status", "size": "m", "prio": 2, "group": 2, "compact": true },
+        { "kind": "opmode", "size": "m", "prio": 2, "group": 3 },
+        { "kind": "annunciators", "size": "s", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "ship", "label": "Ship", "icon": "ship",
+      "i18n": { "es": "Nave", "fr": "Vaisseau", "de": "Schiff" },
+      "widgets": [
+        { "kind": "doors", "size": "l", "prio": 1, "group": 1 },
+        { "kind": "opmode", "size": "m", "prio": 2, "group": 2 },
+        { "kind": "actions", "size": "m", "prio": 2, "group": 2, "title": "Crew", "i18n": { "es": "Tripulación", "fr": "Équipage", "de": "Crew" },
+          "actions": ["v_enter_remote_turret_1", "v_enter_remote_turret_2", "v_enter_remote_turret_3", "pl_exit"] },
+        { "kind": "perf", "size": "s", "prio": 3, "group": 3 },
+        { "kind": "emergency", "size": "s", "prio": 3, "group": 3 }
+      ]
+    },
+    {
+      "id": "foot", "label": "On Foot", "short": "On Foot", "icon": "foot",
+      "i18n": { "es": {"label": "A pie", "short": "A pie"}, "fr": {"label": "À pied", "short": "À pied"}, "de": {"label": "Zu Fuß", "short": "Zu Fuß"} },
+      "context": { "path": "me.loco", "op": "in", "value": ["foot", "eva"] }, "prio": 40,
+      "widgets": [
+        { "kind": "vitals", "size": "l", "prio": 1, "group": 1, "wide": true },
+        { "kind": "location", "size": "m", "prio": 1, "group": 2 },
+        { "kind": "contract", "size": "m", "prio": 2, "group": 2 },
+        { "kind": "wallet", "size": "s", "prio": 3, "group": 3 },
+        { "kind": "actions", "size": "l", "prio": 2, "group": 3, "title": "On foot", "i18n": { "es": "A pie", "fr": "À pied", "de": "Zu Fuß" },
+          "actions": ["mobiglas", "v_starmap", "pc_pit_inventory", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe", "thirdperson", "pc_personal_thought"] }
+      ]
+    },
+    {
+      "id": "social", "label": "Social", "icon": "social",
+      "i18n": { "es": "Social", "fr": "Social", "de": "Sozial" },
+      "widgets": [
+        { "kind": "emotes", "size": "xl", "prio": 1, "group": 1, "wide": true,
+          "actions": ["emote_wave", "emote_greet", "emote_salute", "emote_agree", "emote_disagree", "emote_point", "emote_come", "emote_wait",
+                      "emote_cheer", "emote_clap", "emote_laugh", "emote_dance", "emote_bow", "emote_flex", "emote_atease", "emote_attention",
+                      "emote_angry", "emote_bored", "emote_cry", "emote_gasp", "emote_taunt", "emote_threaten", "emote_rude", "emote_sit"] },
+        { "kind": "comms", "size": "m", "prio": 1, "group": 2,
+          "actions": ["foip_pushtotalk", "foip_pushtotalk_proximity", "foip_cyclechannel", "v_target_hail", "ui_notification_accept", "ui_notification_decline", "toggle_chat", "toggle_contact"] }
+      ]
+    }
+  ]
+}

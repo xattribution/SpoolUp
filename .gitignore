@@ -22,3 +22,9 @@ _site/
 CLAUDE.md
 .claude/
 promo/
+
+# scratch
+.audit/
+/dist/
+/bin/
+*.exe

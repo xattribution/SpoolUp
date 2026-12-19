@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Icon contact sheet for data/icons.json: every icon at 24, 48 and 96 px on a dark and a light
+     background, drawn at the deck's default stroke (2.2). Open it through a local server, or
+     screenshot it with headless Edge and --allow-file-access-from-files.
+     Query: ?page=0&per=60 pages the sheet, ?only=a,b picks icons, ?new=1 shows only the icons
+     tools/catalog/build.js listed as new (in .audit/catalog/new-icons.json, scratch). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpoolUp icons</title>
+<style>
+  body { margin: 0; padding: 12px; background: #30343a; font: 13px/1.2 system-ui, sans-serif; color: #ddd; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  .sheet { display: grid; grid-template-columns: repeat(6, 256px); gap: 8px; }
+  .cell { border: 1px solid #555; border-radius: 4px; overflow: hidden; }
+  .name { padding: 2px 6px; background: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .new .name { background: #3a2c00; color: #ffd36b; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; height: 100px; }
+  .dark { background: #0b1420; color: #e8f2fc; }
+  .light { background: #f3f4f6; color: #111827; }
+  .row svg { flex: none; stroke-width: 2.2; outline: 1px dashed rgba(127, 127, 127, .3); }
+</style>
+</head>
+<body>
+<h1 id="title">SpoolUp icons</h1>
+<div class="sheet" id="sheet"></div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const svg = (body, px) => `<svg width="${px}" height="${px}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const row = (cls, body) => `<div class="row ${cls}">${[24, 48, 96].map((s) => svg(body, s)).join('')}</div>`;
+  Promise.all([
+    fetch('../../data/icons.json').then((r) => r.json()),
+    fetch('../../.audit/catalog/new-icons.json').then((r) => r.json()).catch(() => []),
+  ]).then(([icons, fresh]) => {
+    let names = Object.keys(icons);
+    if (q.get('only')) names = q.get('only').split(',');
+    if (q.get('new')) names = names.filter((n) => fresh.includes(n));
+    const per = +q.get('per') || 60, page = +q.get('page') || 0;
+    const shown = names.slice(page * per, page * per + per);
+    document.getElementById('title').textContent =
+      `SpoolUp icons: ${page * per + 1}–${page * per + shown.length} of ${names.length}`;
+    document.getElementById('sheet').innerHTML = shown.map((n) =>
+      `<div class="cell${fresh.includes(n) ? ' new' : ''}"><div class="name">${n}</div>` +
+      `${row('dark', icons[n] || '')}${row('light', icons[n] || '')}</div>`).join('');
+  });
+</script>
+</body>
+</html>

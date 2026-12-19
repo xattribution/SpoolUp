@@ -1,0 +1,6 @@
+{
+  "about": "Installed deck themes. Each id is a folder here with theme.js and theme.css. preview colors draw the card in Settings without loading the theme.",
+  "themes": [
+    { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" } }
+  ]
+}
