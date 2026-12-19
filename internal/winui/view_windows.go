@@ -1010,8 +1010,8 @@ func (w *Window) sheetSettings(b *builder, box rect) int32 {
 const (
 	urlSite    = "https://xattribution.github.io/SpoolUp/"
 	urlSource  = "https://github.com/xattribution/SpoolUp"
-	urlTerms   = "https://github.com/xattribution/SpoolUp/blob/main/LICENSE"
-	urlPrivacy = "https://github.com/xattribution/SpoolUp#privacy"
+	urlTerms   = "https://github.com/xattribution/SpoolUp/blob/main/docs/TERMS.md"
+	urlPrivacy = "https://github.com/xattribution/SpoolUp/blob/main/docs/PRIVACY.md"
 )
 
 func (w *Window) sheetAbout(b *builder, box rect) int32 {
@@ -1074,7 +1074,7 @@ func (w *Window) sheetAbout(b *builder, box rect) int32 {
 	return y + h
 }
 
-// The light kinds and the fields each needs (deck/bridge/js/sheets.js).
+// The light kinds and the fields each needs.
 var lightKinds = []struct {
 	id, name string
 	fields   []lightField

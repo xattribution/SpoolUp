@@ -13,13 +13,7 @@ type devOnlyFS struct{ fs.FS }
 
 func devOnly(name string) bool {
 	base := path.Base(name)
-	switch {
-	case base == "dev-server.mjs", strings.HasSuffix(base, ".test.mjs"), strings.HasSuffix(base, ".test.js"):
-		return true
-	case name == "bridge/dev" || strings.HasPrefix(name, "bridge/dev/"):
-		return true
-	}
-	return false
+	return base == "dev-server.mjs" || strings.HasSuffix(base, ".test.mjs") || strings.HasSuffix(base, ".test.js")
 }
 
 func (f devOnlyFS) Open(name string) (fs.File, error) {

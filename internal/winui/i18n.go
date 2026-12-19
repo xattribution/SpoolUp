@@ -7,10 +7,8 @@ import (
 )
 
 // The window's words in English, Spanish, French and German: labels, values
-// and commands only, ported from the Bridge page (deck/bridge/js/i18n.js) and
-// cut down to what names a thing or says its state. A key with "#one" and
-// "#other" forms is chosen by the argument "n"; "{name}" is replaced from the
-// arguments.
+// and commands only. A key with "#one" and "#other" forms is chosen by the
+// argument "n"; "{name}" is replaced from the arguments.
 
 var langIndex = map[string]int{"en": 0, "es": 1, "fr": 2, "de": 3}
 
@@ -34,7 +32,7 @@ var words = map[string][4]string{
 	"dev.waiting":         {"Wants to connect", "Quiere conectarse", "Veut se connecter", "Möchte sich verbinden"},
 	"dev.blocked":         {"Blocked", "Bloqueado", "Bloqué", "Blockiert"},
 	"core.ok":             {"Running", "En marcha", "En marche", "Läuft"},
-	"core.attn":           {"Needs you", "Te necesita", "À faire", "Braucht dich"},
+	"core.attn":           {"Action needed", "Acción necesaria", "À faire", "Aktion nötig"},
 	"game.notfound":       {"Not found", "No encontrado", "Introuvable", "Nicht gefunden"},
 	"game.notrunning":     {"Not running", "No está abierto", "Pas lancé", "Läuft nicht"},
 	"game.live":           {"Live", "En vivo", "En direct", "Live"},

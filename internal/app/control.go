@@ -11,7 +11,7 @@ import (
 )
 
 // Control is everything SpoolUp's window on the PC shows and does. The
-// native window (internal/winui) calls it in-process; the Bridge page's
+// native window (internal/winui) calls it in-process; the /api/bridge/
 // routes (PROTOCOL §8) are thin HTTP wrappers around the same methods, so the
 // two can't drift apart. *App implements it.
 type Control interface {

@@ -7,215 +7,154 @@ before tagging a release.
 
 ## 3.0.0 (unreleased)
 
-SpoolUp 3 is a rewrite. The deck now shows the game's real state, read from
-Star Citizen's official Game Telemetry, and presses go through the game's own
-API where it offers one. It's tested end to end against a simulated game;
-reports from the real game are welcome.
+Rewrite. The deck shows the game's state from Star Citizen's Game Telemetry,
+and presses go through the game's API where it offers one.
 
 ### Live game data
 
-- **Real state from the game** (Star Citizen 5.0 or newer, with Game
-  Telemetry on): landing gear and VTOL, lights, doors and locks, speed,
-  altitude, heading, G, fuel, boost, the power of each system, shields by
-  face, hull, master mode, the quantum drive from spool to arrival, the ten
-  warning lamps, the flight assists, weapon groups and countermeasures, and on
-  foot your health, oxygen, hunger, thirst, location, jurisdiction, CrimeStat,
-  wallet and contract. What the game doesn't report shows as unknown, never as
-  off; a few toggles the game doesn't report are SpoolUp's best guess and look
-  different.
-- **Presses through the game's API.** Actions the game lets a client trigger
-  go through `TriggerGameAction`: no keys, and Star Citizen doesn't need to be
-  in front. Everything else still presses your own keybind once, only while
-  the game is in front.
-- **Dangerous buttons need the game in front** even through the API: eject,
-  self-destruct, emergency exit, engaging the quantum drive and the other red
-  buttons, so a tablet in another room can't eject you while you're
-  alt-tabbed.
-- **When the game does nothing with a press** (the action isn't active from
-  your seat, as with mobiGlas or the Star Map, or it fails, as doors and ports
-  did on several ships), SpoolUp presses your keybind once instead and uses
-  the keybind for that action until the game restarts. When the game doesn't
-  answer clearly, nothing is pressed twice: buttons use your keybinds for a
-  while instead.
-- The game's actions show up once your character is in the world: SpoolUp asks
-  the game again when you spawn instead of once at the menu.
-- **Steadier lamps:** a reading has to hold for a few frames before a lamp
-  changes, a ship that drops out of one frame doesn't blink off, and warning
-  alerts wait half a second, so one odd frame or the ship's lamp test at
-  power-up doesn't set anything off. Your own presses still show at once.
-- Readings the game can't measure (radar altitude in space) show as unknown
-  instead of an absurd number.
-- SpoolUp finds the game's telemetry port in its `Game.log`, says when a build
-  of the game has no telemetry service, and warns when the service is open to
-  your whole network.
-- **Older game versions** work as before, by keys, with the live readouts dark.
-- **Game actions turned off in the game** are noticed: when three different
-  actions in a row fail and none has worked, SpoolUp goes by your keybinds,
-  the deck's link says so and the SpoolUp window shows **Game actions off**
-  with **Turn on**. SpoolUp tries the game again after a restart, and every few
-  minutes with one of your own presses.
-- **Mouse binds work:** an action bound to a mouse button (left, right,
-  middle, 4, 5) or the wheel is pressed with that button once.
-- Flight assists show what the game reports for each one, on or off, with
-  nothing special while the engines are off, and a switch no longer springs
-  back while the game catches up with it.
-- Weapons show by name with their count ("Laser Repeater S3 ×2") instead of
-  the game's class names.
-- Gauges no longer flicker their last digit: a reading is sent when it moves
-  by a percent.
+- Game state from Game Telemetry (Star Citizen 5.0 or newer): landing gear and
+  VTOL, lights, doors and locks, speed, altitude, heading, G, fuel, boost,
+  power per system, shields by face, hull, master mode, quantum drive, the ten
+  warning lamps, flight assists, weapon groups, countermeasures; on foot
+  health, oxygen, hunger, thirst, location, jurisdiction, CrimeStat, wallet and
+  contract.
+- Values the game doesn't report show as unknown. Toggles it doesn't report
+  (helmet, flashlight, port locks) are plain buttons.
+- Presses through the game's API (`TriggerGameAction`) where the game allows
+  it; Star Citizen doesn't need to be in front for these. Other actions press
+  your keybind once, only while the game is in front.
+- Eject, self-destruct, emergency exit, quantum engage and the other red
+  buttons need the game in front on every path.
+- An API press the game doesn't act on falls back to your keybind, once, and
+  that action uses the keybind until the game restarts. An unclear answer
+  presses nothing a second time.
+- Game actions turned off in the game are detected after three failed actions;
+  the window shows **Game actions off** with **Turn on**.
+- Actions load when your character spawns, not at the menu.
+- Lamps change after a reading holds for a few frames; warning alerts wait
+  half a second.
+- Radar altitude in space shows as unknown.
+- Telemetry port read from `Game.log`; a build without the telemetry service
+  is reported; a service open to the network gives a caution.
+- Older game versions: keybinds only, live readouts dark.
+- Mouse binds (left, right, middle, 4, 5, wheel) press that button once.
+- Flight assists show the game's on/off value for each assist.
+- Weapons by name and count ("Laser Repeater S3 ×2").
+- Gauges send a new value when it moves by 1%.
 
-### The new deck and themes
+### Deck and themes
 
-- A new deck, written from scratch, with **five stations** that follow what
-  you're doing: **FLY** (preflight, landing, quantum, flight assists and a
-  slim instrument strip), **FIGHT** (shields, countermeasures, weapons, power
-  assignment, targeting, a quick scan), **WORK** (mining, salvage and scanning
-  as tabs that follow the operator mode), **SYSTEMS** (power, doors, crew,
-  emergency and a small camera group: cycle view, freelook, zoom, a saved view,
-  reset) and **ON FOOT** (vitals, contract, wallet, comms and emotes in
-  groups). In a seat FIGHT also comes up while you're hit or a missile is
-  inbound.
-- **A quick bar on every station:** mobiGlas, Star Map, chat, contacts, third
-  person, lights, ATC and push-to-talk in a seat, with the operator mode and
-  master mode; on foot the flashlight, helmet and inventory instead.
-- **A status strip on every station:** the ten warning lamps, hull, shields
-  and hydrogen, and where you are, said once. Tap a lamp to go to what deals
-  with it (PWR to power, MISL to countermeasures…); it presses nothing.
-- What a ship hasn't is left out (no quantum drive: no quantum section), and a
-  button the game refuses here says why in a word (Seat, Scan mode).
-- Toggles the game doesn't report (helmet, flashlight, port locks) are plain
-  buttons now; only explicit On and Off actions show the state they set.
-- An operator mode shows as selected only once the game says so.
-- After SpoolUp is updated, an open deck loads itself again to match it. A
-  saved theme that no longer exists falls back to Meridian.
-- Stream Deck pages and saved stations from earlier 3.0 builds open the
-  station that replaced theirs.
-- **Four themes**, each with its own controls, not just colors: **Meridian**
-  (glass instruments), **Ironclad** (switches, lamps and dials), **Deadfront
-  Steel** (black glass in machined steel: dead-front lamps, faders and a
-  panel-bus dial) and **Deadfront Brass** (cream enamel and engraved brass:
-  guilloché dials and a quantum telegraph).
-- Settings on each device: larger text, night dim, left-handed, reduce motion,
-  calm alerts (nothing flashes), keep screen on, sounds and vibration. A short
-  first-run tour. English, Español, Français and Deutsch.
-- The fonts are built in; the deck no longer loads Google Fonts.
+- Five stations that follow the game: **FLY** (preflight, landing, quantum,
+  flight assists, instruments), **FIGHT** (shields, countermeasures, weapons,
+  power, targeting, scan), **WORK** (mining, salvage, scanning by operator
+  mode), **SYSTEMS** (power, doors, crew, emergency, camera) and **ON FOOT**
+  (vitals, contract, wallet, comms, emotes). FIGHT opens when you're hit or a
+  missile is inbound.
+- Quick bar on every station: mobiGlas, Star Map, chat, contacts, third
+  person, lights, ATC, push-to-talk, operator mode, master mode; on foot
+  flashlight, helmet, inventory.
+- Status strip: warning lamps, hull, shields, hydrogen, location. Tapping a
+  lamp opens the station that handles it.
+- Sections for parts a ship doesn't have are hidden. A refused button shows
+  the reason (Seat, Scan mode).
+- An operator mode shows as selected when the game reports it.
+- An open deck reloads after SpoolUp is updated. An unknown saved theme falls
+  back to Meridian.
+- Stream Deck pages and saved stations from earlier 3.0 builds map to the new
+  stations.
+- Themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
+- Device settings: larger text, dim, navigation on the right, reduce motion,
+  no flashing, keep screen on, sounds, vibration.
+- First-run cards: live state, stations, theme.
+- English, Spanish, French and German.
+- Fonts built in; no Google Fonts.
 
 ### Alerts
 
-- Alerts from the live state: missile inbound, taking fire, shields low, hull
-  critical, fuel low, gear up while low and slow, gear down at speed,
-  armistice in and out, CrimeStat, oxygen, health, hunger, thirst, bad air,
-  radiation, quantum ready and arrived, contract ending, death and
-  incapacitation, system faults and a poor connection. Each device chooses, by
-  severity, which alerts show, sound and vibrate. Alerts never cover controls and never press
-  anything.
-- Low-level alerts wait two seconds, so a ship or character that appears with
-  empty readings for a moment raises nothing.
+- Missile inbound, taking fire, shields low, hull critical, fuel low, gear up
+  low and slow, gear down at speed, armistice in and out, CrimeStat, oxygen,
+  health, hunger, thirst, unbreathable air, radiation, quantum ready, arrived,
+  contract ending, death, incapacitated, system faults, poor connection.
+- Show, sound and vibrate per severity, per device.
+- Alerts don't cover controls and press nothing.
+- Low-level alerts wait two seconds.
 
 ### Setup
 
-- **One portable `SpoolUp.exe`** (about 11 MB) instead of an installer. Run it;
-  there's nothing else to install. It lives in the notification area and opens
-  the SpoolUp window, which checks the setup and says what to fix.
-- **The SpoolUp window is SpoolUp's own:** a native Windows window, not a
-  browser, light enough to sit beside the game (about 10 MB of the program's
-  memory, no processor time while nothing changes, nothing at all while it's
-  closed to the tray). It shows your devices, SpoolUp and Star Citizen with
-  their state, the setup with one button where something needs doing, the QR
-  code and pairing requests with their PIN, and your devices; Lights,
-  Settings, About and the log open beside it. It follows the display's scale,
-  works with the keyboard (Tab, Enter, Esc puts it away), remembers its size
-  and place, and speaks English, Spanish, French and German.
-- **Paste the telemetry passphrase** when the game runs with live data on but
-  its profile doesn't hold one SpoolUp can read: SpoolUp keeps it encrypted
-  for your Windows account.
-- **Turn on live data** with one click: SpoolUp adds the documented telemetry
-  settings to the game's `user.cfg`, with a backup, and **Undo** takes them out.
-  A `user.cfg` linked between game channels is left alone (SpoolUp lists the
-  lines to add yourself), and so is one saved as UTF-16.
-- **`SpoolUp.exe --undo-game-setup`** removes SpoolUp's lines from every copy
-  of the game's `user.cfg` and its keybind profile file, and says what it did.
-- **Pairing by approval:** scan the QR code (a one-time code), or approve a
-  device on the PC after checking its PIN. Each device has its own token,
-  listed and removable in the window. The fixed pairing code is gone.
-- **Fix it** for a Public network or a firewall that blocks SpoolUp, with
-  Windows' confirmation. **Copy diagnostics** and `SpoolUp.exe --diagnose`
-  for bug reports, with no addresses, names or secrets.
-- **Start with Windows** is off until you turn it on.
-- **No firewall prompt on the first start:** until Windows Firewall has a rule
-  for SpoolUp, it listens on this PC only; **Fix it** adds the rule and opens
-  it to your network.
-- Settings now live in `%APPDATA%\SpoolUp`. SpoolUp 2's settings and paired
-  tablets aren't carried over: pair your devices again.
+- One portable `SpoolUp.exe` (about 11 MB); no installer.
+- Native Windows window: devices, SpoolUp and Star Citizen state, setup checks
+  with one command each, QR code, pairing requests with PIN; Lights, Settings,
+  About and Log. Follows display scale, keyboard (Tab, Enter, Esc), remembers
+  size and position, four languages.
+- **Turn on** live data: adds the documented telemetry settings to `user.cfg`
+  with a backup; **Undo** removes them. Linked and UTF-16 `user.cfg` files are
+  left alone and the lines to add are listed.
+- **Paste passphrase** when the game's profile has none SpoolUp can read;
+  stored encrypted for your Windows account.
+- `SpoolUp.exe --undo-game-setup` removes SpoolUp's lines from every
+  `user.cfg` and its keybind profile.
+- Pairing by QR code (one-time code) or by approval with a PIN. One token per
+  device, listed and removable. The fixed pairing code is gone.
+- **Fix** for a Public network or a blocking firewall rule.
+- **Copy diagnostics** and `SpoolUp.exe --diagnose`, without addresses, names
+  or secrets.
+- **Start with Windows** off by default.
+- Privacy and Terms in `docs/PRIVACY.md` and `docs/TERMS.md`, linked from
+  About, the README and the website.
+- Listens on this PC only until a firewall rule exists; **Fix** adds it.
+- Settings in `%APPDATA%\SpoolUp`. SpoolUp 2 settings and paired tablets are
+  not carried over.
 
 ### Stream Deck
 
-- **A free Stream Deck plugin** (`SpoolUp.streamDeckPlugin`), attached to each
-  release: keys with live state, gauges, warning lamps, alerts, quantum,
-  shields, info, stations and status, dials on the Stream Deck + and + XL, and
-  a profile for every model. It finds SpoolUp on the same PC and pairs itself.
-- **Profiles laid out for the Stream Deck + XL and XL:** a page for each
-  station plus a **Camera** page, with the page keys, Follow, Alerts and
-  Status in the same place on every page, gauges along the top row, and the
-  keys in groups with room between them (landing, preflight and travel on
-  Fly; shields, countermeasures and weapons on Fight; mining, salvage and
-  scanning on Work). The 15-key gets each page's top tasks and a More key for
-  Systems and Camera.
-- **Camera controls** for cinematography: cycle view, freelook, look behind,
-  orbit mode, zoom, field of view, depth of field, moving the camera left,
-  right, forward, back, up and down, reset view and saved views 1 to 9 (the
-  game's Advanced Camera Controls, pressed as F4 combos). A **View key** loads
-  its view on a short press and saves the current one into it when held.
-- **A Camera dial** on the Stream Deck + and + XL: zoom, field of view, orbit,
-  tilt, depth of field or height, one step for each detent you turn (at most
-  ten a second; faster detents are dropped, never queued). Touch the strip for
-  the next; push for its button (cycle view, reset, orbit mode, freelook).
-  Every other dial still only chooses as it turns.
-- A refused press says why in one word: FOCUS, UNBOUND, SEAT, MODE, RATE, or
-  OFF when the game's own actions are turned off; the Status key shows
-  "Actions off" then. Countermeasure keys show how many are left.
-- Following the game never takes a deck off the Camera page.- SpoolUp for Stream Deck 2.x and the Stream Deck pack from SpoolUp 2.0 and
-  earlier don't work with SpoolUp 3.
+- Stream Deck plugin (`SpoolUp.streamDeckPlugin`) in each release: action
+  keys with state, gauges, warning lamps, alerts, quantum, shields, info,
+  stations, status, dials on Stream Deck + and + XL, a profile per model.
+  Pairs with SpoolUp on the same PC.
+- Profiles for + XL and XL: a page per station plus Camera; page keys,
+  Follow, Alerts and Status in the same place on every page. The 15-key gets
+  each page's main keys and a More key.
+- Camera: cycle view, freelook, look behind, orbit, zoom, field of view, depth
+  of field, move, reset, saved views 1 to 9 (F4 combos). A View key loads on
+  press and saves on hold.
+- Camera dial on + and + XL: one step per detent, at most ten a second.
+  Touch: next function. Push: its button. Other dials only choose.
+- Refused presses show FOCUS, UNBOUND, SEAT, MODE, RATE or OFF. Countermeasure
+  keys show the count left.
+- Following the game doesn't leave the Camera page.
+- SpoolUp for Stream Deck 2.x and the SpoolUp 2.0 Stream Deck pack don't work
+  with SpoolUp 3.
 
 ### Android
 
-- The Android app 3.0 finds the PC on the network by itself, pairs by
-  approval or QR code, keeps the device's token in the Android Keystore, stays
-  paired when the PC's address changes, and has an offline demo. It replaces
-  the 2.x app and keeps its list of PCs; it can't connect to SpoolUp 2.
+- Android app 3.0: finds the PC on the network, pairs by approval or QR code,
+  keeps the token in the Android Keystore, follows a changed PC address,
+  offline demo. Replaces the 2.x app and keeps its PC list; doesn't connect to
+  SpoolUp 2.
 
 ### Lights
 
-- **Room lights follow the game:** WLED, Philips Hue, Govee (LAN), Razer
-  Chroma, OpenRGB and Home Assistant show the most serious alert and what
-  you're doing. Add them in the SpoolUp window with **Discover**.
+- WLED, Philips Hue, Govee (LAN), Razer Chroma, OpenRGB and Home Assistant
+  show the most serious alert and the current activity. Add them under
+  **Lights** with **Discover**.
 
 ### Under the hood
 
-- **Ready for Star Citizen 5.0's control cleanup.** 5.0 deleted the second copy
-  of door and port actions that were listed twice in the keybind menu. SpoolUp
-  now finds your bind for those actions whichever copy the game kept. Mode,
-  door and port toggles that now act when the key is released work as before:
-  a SpoolUp tap is a short press and release. In a remote turret the game hands
-  flight, quantum, docking and power controls over; pressing one of those says
-  "Not available here". SpoolUp never used the five turret binds 5.0 removed.
-
-- Each device's presses are handled in order, so a quick tap can no longer
-  leave a key held.
-- The core takes at most 60 frames a second from the game and drops a
-  connection that sends frames far bigger than the game's.
-- The core is written in Go with only its standard library; the deck is
-  plain ES modules with no build step. The protocol decks and plugins speak is
-  documented in `docs/PROTOCOL.md`.
-- One catalog of 262 actions (`data/actions.json`) is shared by the deck, the
-  core and the Stream Deck plugin.
-- `SpoolUp.exe --demo` runs a simulated game for trying SpoolUp out; it
-  presses no keys and leaves Star Citizen's files alone unless you choose a
-  game folder in Settings. `--instance`, `--listen 127.0.0.1` and `--ui-scale`
-  run a test copy beside your own SpoolUp, off the network.
-- The window draws with the Saira fonts it carries inside `SpoolUp.exe`; the
-  browser profile earlier 3.0 builds made for their window
+- Star Citizen 5.0 control changes: binds for door and port actions are found
+  in either copy; release-triggered toggles work with SpoolUp's tap. Flight,
+  quantum, docking and power in a remote turret show "Not available here".
+- Each device's presses are handled in order.
+- At most 60 telemetry frames a second; oversized frames drop the connection.
+- Core in Go (standard library only); deck in plain ES modules, no build step.
+  Protocol in `docs/PROTOCOL.md`.
+- One catalog of 262 actions (`data/actions.json`) for the deck, core and
+  Stream Deck plugin.
+- `SpoolUp.exe --demo` runs a simulated game and presses no keys.
+  `--instance`, `--listen 127.0.0.1` and `--ui-scale` run a test copy.
+- The browser profile earlier 3.0 builds used
   (`%LOCALAPPDATA%\SpoolUp\window`) is removed at start.
+- The old browser window page (`deck/bridge/`) is removed; its `/api/bridge/*`
+  routes stay.
 
 ### Removed
 

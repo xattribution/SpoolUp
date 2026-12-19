@@ -58,10 +58,10 @@ type Shell interface {
 	Notify(title, text string)
 }
 
-// BridgeOpener is optional for a Shell: it shows SpoolUp's window. Without it
-// nothing opens; the Bridge page stays reachable at BridgeURL on this PC.
-type BridgeOpener interface {
-	OpenBridge(url string)
+// WindowOpener is optional for a Shell: it shows SpoolUp's window. Without it
+// nothing opens.
+type WindowOpener interface {
+	OpenWindow()
 }
 
 // PendingNotifier is optional for a Shell: it tells the player a device asks
@@ -97,14 +97,14 @@ type Options struct {
 	// Demo starts a simulated game (a mockgame scenario: idle, flight, combat,
 	// onfoot, tour) and points telemetry at it; it implies DryRun.
 	Demo string
-	// NoDiscovery keeps the PC off DNS-SD; NoWindow doesn't open the Bridge at start.
+	// NoDiscovery keeps the PC off DNS-SD; NoWindow doesn't open the window at start.
 	NoDiscovery bool
 	NoWindow    bool
 	// Shell and Lights plug in the tray and the lighting outputs.
 	Shell  Shell
 	Lights Lights
 	// Autostart turns "Start with Windows" on or off in the registry when the
-	// setting changes in the Bridge; nil uses a built-in Run-key writer.
+	// setting changes in the window; nil uses a built-in Run-key writer.
 	Autostart func(on bool) error
 	// NoUpdateCheck never asks GitHub for a new version (tests); UpdateURL
 	// replaces GitHub's address.
@@ -391,9 +391,6 @@ func (a *App) Port() int { return a.port }
 // LocalURL is the core on this PC.
 func (a *App) LocalURL() string { return "http://localhost:" + strconv.Itoa(a.port) }
 
-// BridgeURL is the Bridge page.
-func (a *App) BridgeURL() string { return a.LocalURL() + "/bridge/" }
-
 // Recorder is the key recorder in a dry run (nil otherwise).
 func (a *App) Recorder() *keys.Recorder { return a.recorder }
 
@@ -450,7 +447,7 @@ func (a *App) Run(ctx context.Context) error {
 	shellDone := make(chan struct{})
 	go func() { defer close(shellDone); a.o.Shell.Run(a.ctx) }()
 	if !a.o.NoWindow {
-		a.openBridge()
+		a.openWindow()
 	}
 
 	var err error
@@ -524,12 +521,10 @@ func (a *App) goSafe(fn func()) {
 	}()
 }
 
-func (a *App) openBridge() {
-	if op, ok := a.o.Shell.(BridgeOpener); ok {
-		op.OpenBridge(a.BridgeURL())
-		return
+func (a *App) openWindow() {
+	if op, ok := a.o.Shell.(WindowOpener); ok {
+		op.OpenWindow()
 	}
-	a.log.infof("no window to show; the Bridge page is at %s", a.BridgeURL())
 }
 
 func (a *App) startDemo(scenario string) error {

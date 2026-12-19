@@ -31,7 +31,7 @@ SpoolUp is meant to be safe on your own home network. These are in scope:
 - Anything that lets a device or program **without a valid device token**
   press actions, read the game state, change settings or pair itself, or that
   reads a token, a pairing code or the telemetry passphrase.
-- The **Bridge routes** (`/bridge/`, `/api/bridge/*`) answering anything other
+- The **window's routes** (`/api/bridge/*`) answering anything other
   than the PC itself, or a web page you visit being able to use them.
 - A press reaching **another window than Star Citizen**, a key staying down, or
   anything pressing **without a deliberate action** by the player (on a timer,

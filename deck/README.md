@@ -315,7 +315,7 @@ front (`visibilitychange`, `pageshow`, `online`) reconnects at once, which bring
 ## The first-run tour and theme cards
 
 The first time a deck opens paired it shows three short cards (`js/screens/coach.js`): live
-state, stations following the game, and picking a look. Skippable, shown once (`?coach` shows
+state, stations, and the theme picker. Skippable, shown once (`?coach` shows
 it again). The theme cards there and in Settings (`js/screens/themecard.js`) show each theme's
 live mini deck: the deck itself in a scaled frame with `?preview`.
 

@@ -93,7 +93,7 @@ var LightScenes = []string{"identify", "calm", "caution", "warning", "critical"}
 var LightKinds = []string{"wled", "hue", "govee", "chroma", "openrgb", "homeassistant"}
 
 // errNoLights answers the lights routes when no lights package is plugged in.
-var errNoLights = errors.New("Lighting isn't available in this build of SpoolUp.")
+var errNoLights = errors.New("Lights aren't in this build.")
 
 type noLights struct{}
 

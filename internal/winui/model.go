@@ -11,7 +11,7 @@ import (
 
 // What the window shows, read from the core's status: the three nodes of the
 // link row with their wires and the one state line, and the setup rows. Pure
-// functions (a port of deck/bridge/js/model.js), so they're tested anywhere.
+// functions, so they're tested anywhere.
 
 // Node and wire states.
 const (

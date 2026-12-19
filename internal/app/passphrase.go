@@ -49,7 +49,7 @@ func (a *App) savedPassphrase() string {
 func (a *App) SavePassphrase(p string) error {
 	p, err := scfiles.CheckPassphrase(p)
 	if err != nil {
-		return fail(http.StatusBadRequest, "That isn't a telemetry passphrase: it has at most 128 letters, digits and symbols.")
+		return fail(http.StatusBadRequest, "Not a telemetry passphrase (up to 128 letters, digits and symbols).")
 	}
 	a.savedPassphrase() // load first, so the copy below isn't overwritten later
 	path := a.passphrasePath()

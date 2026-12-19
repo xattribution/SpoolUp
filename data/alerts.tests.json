@@ -464,7 +464,7 @@
       "steps": [
         { "t": 1000, "state": { "ship": { "landed": false, "gear": "up", "alt": 500, "ralt": 40, "speed": 50, "vs": -2 } }, "expect": [] },
         { "t": 2999, "same": true, "expect": [] },
-        { "t": 3000, "same": true, "expect": [ { "id": "gear-up-low", "on": true, "text": "GEAR UP — LOW AND SLOW" } ] },
+        { "t": 3000, "same": true, "expect": [ { "id": "gear-up-low", "on": true, "text": "GEAR UP, LOW AND SLOW" } ] },
         { "t": 3100, "state": { "ship": { "landed": false, "gear": "up", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [] },
         { "t": 3200, "state": { "ship": { "landed": false, "gear": "lowering", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [ { "id": "gear-up-low", "on": false } ] } ] },
 

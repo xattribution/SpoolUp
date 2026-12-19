@@ -3,12 +3,12 @@
     <string name="scan_title">QR-Code scannen</string>
     <string name="scan_hint">Richte die Kamera auf den QR-Code im SpoolUp-Fenster auf deinem PC.</string>
     <string name="scan_cancel">Abbrechen</string>
-    <string name="scan_no_camera">Zum Scannen braucht SpoolUp die Kamera. Erlaube sie in den Android-Einstellungen oder gib die Adresse des PCs ein.</string>
+    <string name="scan_no_camera">Kamera nicht erlaubt. In den Android-Einstellungen erlauben oder Adresse eingeben.</string>
     <string name="scan_not_spoolup">Dieser QR-Code ist keine SpoolUp-Adresse in deinem Heimnetz.</string>
 
-    <string name="l_tagline">Das Bedienpult für dein Cockpit</string>
+    <string name="l_tagline">Bedienpult für Star Citizen</string>
     <string name="l_searching">Suche SpoolUp in deinem Netzwerk…</string>
-    <string name="l_searching_sub">Starte SpoolUp auf deinem Gaming-PC. Er erscheint dann von selbst hier.</string>
+    <string name="l_searching_sub">Starte SpoolUp auf deinem PC.</string>
     <string name="l_found_title">In deinem Netzwerk</string>
     <string name="l_saved_title">Schon verwendet</string>
     <string name="l_not_seen">Gerade nicht im Netzwerk</string>
@@ -21,13 +21,13 @@
     <string name="l_connecting">Verbinde mit %1$s…</string>
     <string name="l_cancel">Abbrechen</string>
     <string name="l_help_title">Noch kein SpoolUp-PC gefunden</string>
-    <string name="l_help_running">Läuft SpoolUp auf dem PC? Sein Symbol ist im Infobereich der Taskleiste.</string>
-    <string name="l_help_wifi">Sind dieses Gerät und der PC im selben WLAN?</string>
-    <string name="l_help_qr">Oder scanne den QR-Code im SpoolUp-Fenster auf dem PC.</string>
+    <string name="l_help_running">Starte SpoolUp auf dem PC.</string>
+    <string name="l_help_wifi">Verbinde dieses Gerät mit dem Netzwerk des PCs.</string>
+    <string name="l_help_qr">Oder scanne den QR-Code im SpoolUp-Fenster.</string>
     <string name="l_scan">QR-Code scannen</string>
     <string name="l_enter">Adresse eingeben</string>
-    <string name="l_demo">Demo ausprobieren</string>
-    <string name="l_demo_sub">Ohne PC</string>
+    <string name="l_demo">Demo</string>
+    <string name="l_demo_sub">Simuliertes Spiel</string>
     <string name="l_addr_label">Die Adresse des PCs</string>
     <string name="l_addr_hint">192.168.1.20:8765</string>
     <string name="l_addr_open">Verbinden</string>
@@ -35,13 +35,13 @@
     <string name="l_p_not_http">SpoolUp-Adressen beginnen mit http://, nicht https://.</string>
     <string name="l_p_not_local">Das ist keine Adresse in deinem Heimnetz.</string>
     <string name="l_p_ipv6">Nimm die IPv4-Adresse des PCs, etwa 192.168.1.20.</string>
-    <string name="l_p_bad_port">Dieser Port stimmt nicht. SpoolUp nutzt 8765, wenn du ihn nicht geändert hast.</string>
-    <string name="l_n_unreachable">%1$s hat unter %2$s nicht geantwortet. Läuft SpoolUp dort?</string>
+    <string name="l_p_bad_port">Falscher Port. Standard ist 8765.</string>
+    <string name="l_n_unreachable">%1$s hat unter %2$s nicht geantwortet.</string>
     <string name="l_n_not_found">%1$s wurde in deinem Netzwerk nicht gefunden.</string>
     <string name="l_n_not_core">%1$s antwortet, aber nicht mit SpoolUp 3. Aktualisiere SpoolUp auf diesem PC.</string>
-    <string name="l_n_last_away">%1$s ist gerade nicht im Netzwerk. Er öffnet sich von selbst, sobald er zurück ist.</string>
+    <string name="l_n_last_away">%1$s ist nicht im Netzwerk. Öffnet sich, sobald er zurück ist.</string>
     <string name="l_lost_title">Warte auf %1$s</string>
-    <string name="l_lost_sub">Das Pult konnte nicht laden. SpoolUp verbindet sich von selbst, sobald der PC zurück ist.</string>
+    <string name="l_lost_sub">Das Pult konnte nicht laden. Verbinde neu.</string>
     <string name="l_lost_other">Anderen PC wählen</string>
     <string name="l_leave_title">Das Pult verlassen?</string>
     <string name="l_leave_sub">Wechsle zu einem anderen PC oder schließe SpoolUp.</string>
@@ -50,5 +50,5 @@
     <string name="l_leave_close">SpoolUp schließen</string>
     <string name="l_forget">Vergessen</string>
     <string name="l_version">Version %1$s</string>
-    <string name="l_fan">Ein Fanprojekt, nicht mit Cloud Imperium Games verbunden.</string>
+    <string name="l_fan">Inoffiziell. Nicht mit Cloud Imperium Games verbunden.</string>
 </resources>

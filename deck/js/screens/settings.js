@@ -57,17 +57,17 @@ export function openSettings({ api, settings, themes, demo }) {
       onPick: (id) => { if (id !== settings.get("theme")) { close(); settings.set("theme", id); } },
     }));
   }
-  body.append(sec(t("set.theme"), h("p", { class: "su-secsub", text: t("set.themeSub") }), cards));
+  body.append(sec(t("set.theme"), cards));
 
   // Deck
   body.append(sec(t("set.deck"),
-    row(t("set.follow"), t("set.followSub"), sw(settings.get("follow"), (v) => settings.set("follow", v), t("set.follow"))),
+    row(t("set.follow"), null, sw(settings.get("follow"), (v) => settings.set("follow", v), t("set.follow"))),
     row(t("set.lang"), null, seg([["auto", t("set.auto")], ...LANGS.map((l) => [l, LANG_NAMES[l]])], settings.get("lang"), (v) => { close(); settings.set("lang", v); })),
     row(t("set.large"), null, sw(settings.get("large"), (v) => settings.set("large", v), t("set.large"))),
-    row(t("set.dim"), t("set.dimSub"), seg([[0, t("off")], [0.3, t("set.low")], [0.55, t("set.high")]], settings.get("dim") || 0, (v) => settings.set("dim", v))),
-    row(t("set.left"), t("set.leftSub"), sw(settings.get("left"), (v) => settings.set("left", v), t("set.left"))),
-    row(t("set.reduce"), t("set.reduceSub"), sw(settings.get("reduce"), (v) => settings.set("reduce", v), t("set.reduce"))),
-    row(t("set.wake"), t("set.wakeSub"), sw(settings.get("wake"), (v) => settings.set("wake", v), t("set.wake"))),
+    row(t("set.dim"), null, seg([[0, t("off")], [0.3, t("set.low")], [0.55, t("set.high")]], settings.get("dim") || 0, (v) => settings.set("dim", v))),
+    row(t("set.left"), null, sw(settings.get("left"), (v) => settings.set("left", v), t("set.left"))),
+    row(t("set.reduce"), null, sw(settings.get("reduce"), (v) => settings.set("reduce", v), t("set.reduce"))),
+    row(t("set.wake"), null, sw(settings.get("wake"), (v) => settings.set("wake", v), t("set.wake"))),
   ));
 
   // Feedback
@@ -77,7 +77,7 @@ export function openSettings({ api, settings, themes, demo }) {
   body.append(sec(t("set.feedback"),
     row(t("set.sounds"), null, sw(settings.get("sounds"), (v) => settings.set("sounds", v), t("set.sounds"))),
     row(t("set.volume"), null, vol),
-    row(t("set.haptics"), t("set.hapticsSub"), sw(settings.get("haptics"), (v) => settings.set("haptics", v), t("set.haptics"))),
+    row(t("set.haptics"), null, sw(settings.get("haptics"), (v) => settings.set("haptics", v), t("set.haptics"))),
   ));
 
   // Alerts: calm first, then per severity
@@ -90,7 +90,7 @@ export function openSettings({ api, settings, themes, demo }) {
     }
   }
   body.append(sec(t("set.alerts"),
-    row(t("set.calm"), t("set.calmSub"), sw(settings.get("calm"), (v) => settings.set("calm", v), t("set.calm"))),
+    row(t("set.calm"), null, sw(settings.get("calm"), (v) => settings.set("calm", v), t("set.calm"))),
     grid));
 
   // Connection

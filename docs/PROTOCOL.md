@@ -20,17 +20,17 @@ sees a higher major version should say so and keep to the messages it knows.
 
 A device gets its token in one of three ways:
 
-1. **QR code or link.** The Bridge window shows a QR code with
+1. **QR code or link.** The SpoolUp window shows a QR code with
    `http://<pc>:8765/?pair=<one-time code>`. The deck trades the code:
    `POST /api/pair {"code": "...", "name": "iPad", "kind": "deck"}` →
    `{"token": "...", "pc": {"id": "...", "name": "..."}, "device": {"id": "...", "name": "..."}}`,
    or `403 {"error": "code"}` for a wrong or spent code (it counts toward the
-   rate limit). A code works once and expires after 10 minutes; the Bridge
+   rate limit). A code works once and expires after 10 minutes; the window
    shows a fresh one as soon as its code is used, and replaces it a minute
    before it would expire.
 2. **Approve on the PC.** A client with no code asks:
    `POST /api/pair {"name": "Pixel 8", "kind": "deck"}` → `{"request": "<id>",
-   "pin": "4821"}`. The Bridge window shows "Pixel 8 wants to connect · 4821"
+   "pin": "4821"}`. The SpoolUp window shows "Pixel 8 wants to connect · 4821"
    with Allow and Deny. The client polls `GET /api/pair?request=<id>` →
    `{"state": "waiting" | "denied" | "expired"}` or `{"state": "ok", "token":
    "...", "pc": {...}}`. At most 3 requests wait at once; each expires after 2
@@ -39,7 +39,7 @@ A device gets its token in one of three ways:
    plugin) reads `%APPDATA%\SpoolUp\local.json` (`{"port": 8765, "token":
    "..."}`), which only the player's Windows account can read.
 
-Tokens are 128-bit random, stored hashed, listed in the Bridge window and
+Tokens are 128-bit random, stored hashed, listed in the SpoolUp window and
 revocable there. Wrong tokens are rate-limited per address, including
 localhost.
 
@@ -334,10 +334,7 @@ Open routes (no token), used by a deck before it is paired:
 The Bridge API is what the PC's own window shows and does. SpoolUp's window
 (`internal/winui`, a native window inside `SpoolUp.exe`) calls the same
 operations in-process through `app.Control`, so the routes below and the
-window can't disagree. The Bridge page (`/bridge/`, served from
-`deck/bridge/`) is the older browser front end for these routes; it is still
-served, but SpoolUp no longer opens it. The page and its routes answer only
-the PC itself: the TCP
+window can't disagree. The routes answer only the PC itself: the TCP
 peer and the `Host` header must both be loopback (anything else gets `403`).
 They need no token. A request with an `Origin` must come from the same host,
 and every `POST` must be sent as `application/json` (an empty body is fine), so
@@ -346,7 +343,7 @@ at 16 KiB.
 
 Every answer that isn't 2xx, here and anywhere under `/api/` (an unknown route
 too), is JSON `{"error": "<a plain sentence for the player>"}`, which the
-Bridge shows as it is. The one exception is `POST /api/pair`'s `403
+window shows as it is. The one exception is `POST /api/pair`'s `403
 {"error": "code"}` (section 1), which decks read as a word.
 
 - `GET /api/bridge/status` → the whole picture. `GET /api/bridge/events` is a
@@ -392,7 +389,7 @@ Notes on the fields:
   log says it listens on every interface), `actions-off` (the game's actions
   look turned off in the game, `link.actionsOff`), `actions-paused` (the game
   left a press unanswered and presses go by keys for a while, section 5),
-  `no-actions-yet` (live, but the game lists no actions yet). The Bridge
+  `no-actions-yet` (live, but the game lists no actions yet). The window
   translates them. `telemetry.service` is what this session's `Game.log` says
   about the service: `""` (nothing yet), `running`, `none` or `stopped`.
   `telemetry.port` is the port on 127.0.0.1 the core connects to: the one in
@@ -404,7 +401,7 @@ Notes on the fields:
   bound by the player, `cleared` those the player unbound; `keys.adminMismatch`
   is true when the game runs as administrator and SpoolUp does not (Windows
   then drops the keys); `keys.dryRun` is true for `--dry-run` and `--demo`
-  (no key is pressed; the Bridge says so on every screen).
+  (no key is pressed; the window says so).
 - `keys.needProfile` counts the catalog actions with a `profileKey` that no
   route reaches now: no key in the player's binds or the game's defaults, and
   not reached through the game (listed while telemetry is live, or, while it
@@ -425,7 +422,7 @@ Notes on the fields:
   what the lights show now (`off` when they are left alone).
 - `update` is filled by the update check (below) while `settings.updateCheck`
   is on; `notes` is the release's notes (Markdown, cut to about 2000
-  characters). SpoolUp never downloads or installs anything: the Bridge links
+  characters). SpoolUp never downloads or installs anything: the window links
   to the release page and the player decides.
 
 Routes, each answering `{"ok": true}` unless noted (`404` with a sentence for an

@@ -4,7 +4,7 @@
   "Version": "3.0.0.0",
   "Author": "SpoolUp",
   "UUID": "com.spoolup.deck",
-  "Description": "Star Citizen on your Stream Deck, with the game's real live state on every key: gear, power, shields, quantum, warning lamps and alerts. Works with the free SpoolUp app on the same PC, with nothing to set up. Free and unofficial: a fan project, not affiliated with or endorsed by Cloud Imperium Games or Roberts Space Industries.",
+  "Description": "Star Citizen controls with the game's live state: gear, power, shields, quantum drive, warning lamps and alerts. Needs SpoolUp running on the same PC. Unofficial. Not affiliated with Cloud Imperium Games.",
   "URL": "https://xattribution.github.io/SpoolUp/",
   "Icon": "imgs/plugin/icon",
   "Category": "SpoolUp",
@@ -18,7 +18,7 @@
     {
       "UUID": "com.spoolup.deck.action",
       "Name": "Action",
-      "Tooltip": "Presses one Star Citizen action and shows its real state when the game reports one.",
+      "Tooltip": "Presses one Star Citizen action and shows its state.",
       "Icon": "imgs/actions/action/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -28,7 +28,7 @@
     {
       "UUID": "com.spoolup.deck.gauge",
       "Name": "Gauge",
-      "Tooltip": "One live value: hull, shields, fuel, speed, altitude, heading, health, ping and more.",
+      "Tooltip": "One live value: hull, shields, fuel, speed, altitude, heading, health or ping.",
       "Icon": "imgs/actions/gauge/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -38,7 +38,7 @@
     {
       "UUID": "com.spoolup.deck.lamp",
       "Name": "Warning Lamp",
-      "Tooltip": "One of the ship's ten warning lamps: dark when all is well, amber or red when not.",
+      "Tooltip": "One of the ship's ten warning lamps.",
       "Icon": "imgs/actions/lamp/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -48,7 +48,7 @@
     {
       "UUID": "com.spoolup.deck.alerts",
       "Name": "Alerts",
-      "Tooltip": "The most serious alert right now, or all clear. Press to dismiss it.",
+      "Tooltip": "The most serious alert. Press to dismiss.",
       "Icon": "imgs/actions/alerts/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -58,7 +58,7 @@
     {
       "UUID": "com.spoolup.deck.quantum",
       "Name": "Quantum",
-      "Tooltip": "The quantum drive on one key: spool, ready, travel with its countdown, cooldown. Hold to engage.",
+      "Tooltip": "Quantum drive state and countdown. Hold to engage.",
       "Icon": "imgs/actions/quantum/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -68,7 +68,7 @@
     {
       "UUID": "com.spoolup.deck.shields",
       "Name": "Shields",
-      "Tooltip": "Your four shield faces around their total.",
+      "Tooltip": "The four shield faces and their total.",
       "Icon": "imgs/actions/shields/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -78,7 +78,7 @@
     {
       "UUID": "com.spoolup.deck.info",
       "Name": "Info",
-      "Tooltip": "Where you are, the jurisdiction, your CrimeStat, your contract, your ship or its modes.",
+      "Tooltip": "Location, jurisdiction, CrimeStat, contract, ship or modes.",
       "Icon": "imgs/actions/info/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -88,7 +88,7 @@
     {
       "UUID": "com.spoolup.deck.station",
       "Name": "Station",
-      "Tooltip": "Goes to a page of the SpoolUp profile, or turns Follow game on and off.",
+      "Tooltip": "Goes to a profile page, or turns Follow game on or off.",
       "Icon": "imgs/actions/station/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -98,7 +98,7 @@
     {
       "UUID": "com.spoolup.deck.status",
       "Name": "Status",
-      "Tooltip": "The link to the game: LIVE, KEYS or OFFLINE, and the round trip to SpoolUp.",
+      "Tooltip": "Link state (LIVE, KEYS, OFFLINE) and round trip to SpoolUp.",
       "Icon": "imgs/actions/status/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -108,7 +108,7 @@
     {
       "UUID": "com.spoolup.deck.view",
       "Name": "Camera View",
-      "Tooltip": "A saved camera view: press to load it, hold to save the current view into it.",
+      "Tooltip": "Press to load a saved camera view. Hold to save the current one.",
       "Icon": "imgs/actions/view/icon",
       "Controllers": ["Keypad"],
       "UserTitleEnabled": false,
@@ -118,7 +118,7 @@
     {
       "UUID": "com.spoolup.deck.dial.camera",
       "Name": "Camera Dial",
-      "Tooltip": "Zoom, field of view, orbit, tilt, depth of field or height: one step per detent you turn. Touch for the next; push for its button.",
+      "Tooltip": "Zoom, field of view, orbit, tilt, focus or height, one step per detent. Touch: next. Push: its button.",
       "Icon": "imgs/actions/camera/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,
@@ -130,7 +130,7 @@
     {
       "UUID": "com.spoolup.deck.dial.instruments",
       "Name": "Instruments Dial",
-      "Tooltip": "Turn to choose speed, altitude, heading, vertical speed or G.",
+      "Tooltip": "Speed, altitude, heading, vertical speed or G. Turn to choose.",
       "Icon": "imgs/actions/instruments/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,
@@ -142,7 +142,7 @@
     {
       "UUID": "com.spoolup.deck.dial.ship",
       "Name": "Ship Dial",
-      "Tooltip": "Turn to choose hull, shields, hydrogen, quantum fuel or boost.",
+      "Tooltip": "Hull, shields, hydrogen, quantum fuel or boost. Turn to choose.",
       "Icon": "imgs/actions/ship/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,
@@ -154,7 +154,7 @@
     {
       "UUID": "com.spoolup.deck.dial.power",
       "Name": "Power Dial",
-      "Tooltip": "Turn to choose weapons, thrusters or shields; push to switch that system on or off.",
+      "Tooltip": "Weapons, thrusters or shields. Turn to choose; push to switch on or off.",
       "Icon": "imgs/actions/power/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,
@@ -166,7 +166,7 @@
     {
       "UUID": "com.spoolup.deck.dial.quantum",
       "Name": "Quantum Dial",
-      "Tooltip": "The quantum drive's progress and countdown; hold the dial in to engage.",
+      "Tooltip": "Quantum drive progress and countdown. Hold the dial in to engage.",
       "Icon": "imgs/actions/quantumdial/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,
@@ -178,7 +178,7 @@
     {
       "UUID": "com.spoolup.deck.dial.opmode",
       "Name": "Operator Mode Dial",
-      "Tooltip": "Turn to choose an operator mode; push to ask the game for it.",
+      "Tooltip": "Turn to choose an operator mode; push to set it.",
       "Icon": "imgs/actions/opmode/icon",
       "Controllers": ["Encoder"],
       "UserTitleEnabled": false,

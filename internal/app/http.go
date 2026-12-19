@@ -22,14 +22,7 @@ func (a *App) routes() http.Handler {
 	deck := web.NewFiles(a.deckFS)
 	data := http.StripPrefix("/data", web.NewFiles(a.dataFS))
 
-	m.Handle("", "/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The Bridge lives in deck/bridge but is the PC's own page.
-		if strings.HasPrefix(r.URL.Path, "/bridge") && !web.IsLoopback(r) {
-			web.Error(w, http.StatusForbidden, "The Bridge only opens on the PC SpoolUp runs on.")
-			return
-		}
-		deck.ServeHTTP(w, r)
-	}))
+	m.Handle("", "/", deck)
 	m.Handle("", "/data/", data)
 	m.Handle(http.MethodGet, "/ws", a.hub)
 
@@ -37,7 +30,7 @@ func (a *App) routes() http.Handler {
 	m.Post("/api/pair", a.pairPost)
 	// Anything else under /api answers JSON too, never the deck's 404 page.
 	m.Handle("", "/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		web.Error(w, http.StatusNotFound, "SpoolUp doesn't know that request. The page may be newer or older than SpoolUp itself.")
+		web.Error(w, http.StatusNotFound, "Unknown request. The page and SpoolUp may be different versions.")
 	}))
 
 	b := func(method, p string, h http.HandlerFunc) { m.Handle(method, "/api/bridge/"+p, a.bridgeOnly(h)) }
@@ -82,7 +75,7 @@ func (a *App) guard(h http.Handler) http.Handler {
 				}
 				a.releaseAll("crash")
 				a.log.errorf("a request to %s failed: %v", r.URL.Path, v)
-				web.Error(w, http.StatusInternalServerError, "Something went wrong inside SpoolUp. Every key was released.")
+				web.Error(w, http.StatusInternalServerError, "Internal error. All keys released.")
 			}
 		}()
 		if r.Body != nil {
@@ -104,7 +97,7 @@ func (a *App) bridgeOnly(h http.HandlerFunc) http.HandlerFunc {
 		if o := r.Header.Get("Origin"); o != "" {
 			u, err := url.Parse(o)
 			if err != nil || !strings.EqualFold(u.Host, r.Host) {
-				web.Error(w, http.StatusForbidden, "That request came from another web page, so SpoolUp refused it.")
+				web.Error(w, http.StatusForbidden, "Refused: the request came from another site.")
 				return
 			}
 		}

@@ -41,8 +41,8 @@
       "i18n": { "es": "IMPULSO AGOTADO", "fr": "POSTCOMBUSTION ÉPUISÉE", "de": "BOOST ERSCHÖPFT" },
       "when": { "path": "ship.boost.crit", "op": "truthy" } },
 
-    { "key": "gear-up-low", "sev": "warning", "text": "GEAR UP — LOW AND SLOW", "for": 2000,
-      "i18n": { "es": "TREN ARRIBA — BAJO Y LENTO", "fr": "TRAIN RENTRÉ — BAS ET LENT", "de": "FAHRWERK EINGEFAHREN — TIEF UND LANGSAM" },
+    { "key": "gear-up-low", "sev": "warning", "text": "GEAR UP, LOW AND SLOW", "for": 2000,
+      "i18n": { "es": "TREN ARRIBA, BAJO Y LENTO", "fr": "TRAIN RENTRÉ, BAS ET LENT", "de": "FAHRWERK EINGEFAHREN, TIEF UND LANGSAM" },
       "when": { "all": [
         { "path": "ship.landed", "op": "falsy" },
         { "path": "ship.gear", "op": "eq", "value": "up" },
@@ -58,8 +58,8 @@
         { "path": "ship.vs", "op": "gt", "value": 1 },
         { "not": { "path": "ship.gear", "op": "in", "value": ["up", "down", "lowering", "raising"] } } ] } },
 
-    { "key": "gear-down-fast", "sev": "caution", "text": "GEAR DOWN — OVERSPEED", "for": 2000,
-      "i18n": { "es": "TREN ABAJO — EXCESO DE VELOCIDAD", "fr": "TRAIN SORTI — SURVITESSE", "de": "FAHRWERK AUSGEFAHREN — ÜBERGESCHWINDIGKEIT" },
+    { "key": "gear-down-fast", "sev": "caution", "text": "GEAR DOWN, OVERSPEED", "for": 2000,
+      "i18n": { "es": "TREN ABAJO, EXCESO DE VELOCIDAD", "fr": "TRAIN SORTI, SURVITESSE", "de": "FAHRWERK AUSGEFAHREN, ÜBERGESCHWINDIGKEIT" },
       "when": { "all": [
         { "path": "ship.landed", "op": "falsy" },
         { "path": "ship.gear", "op": "eq", "value": "down" },

@@ -76,7 +76,7 @@ func (a *App) InstallProfile(channel string) (ProfileResult, error) {
 	}
 	res, err := profile.Build(pin)
 	if err != nil {
-		return ProfileResult{}, fail(http.StatusConflict, "Your keybind file looks unfinished (Star Citizen may be saving it). Try again in a moment.")
+		return ProfileResult{}, fail(http.StatusConflict, "Keybind file incomplete; Star Citizen may be saving it. Try again.")
 	}
 	path, err := profile.Write(in.Dir, res.XML)
 	if err != nil {

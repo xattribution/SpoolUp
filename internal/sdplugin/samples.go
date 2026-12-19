@@ -169,7 +169,7 @@ func Samples(dataDir string) []SampleGroup {
 		al("critical", base, "critical", "MISSILE INBOUND", 2),
 		al("critical (flash)", critOff, "critical", "MISSILE INBOUND", 0),
 		al("warning", base, "warning", "TAKING FIRE", 0),
-		al("warning long", base, "warning", "GEAR UP — LOW AND SLOW", 0),
+		al("warning long", base, "warning", "GEAR UP, LOW AND SLOW", 0),
 		al("caution", base, "caution", "QUANTUM FUEL LOW", 1),
 		al("info", base, "info", "ENTERING ARMISTICE ZONE", 0),
 		SampleKey{"offline", offAl},

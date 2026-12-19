@@ -6,13 +6,13 @@
     <string name="scan_title">Scan the QR code</string>
     <string name="scan_hint">Point the camera at the QR code in the SpoolUp window on your PC.</string>
     <string name="scan_cancel">Cancel</string>
-    <string name="scan_no_camera">Scanning needs the camera. Allow it in Android\'s settings for SpoolUp, or type the PC\'s address instead.</string>
+    <string name="scan_no_camera">Camera not allowed. Allow it in Android settings, or enter the address.</string>
     <string name="scan_not_spoolup">That QR code isn\'t a SpoolUp address on your home network.</string>
 
     <!-- The launch screen (assets/launch/index.html). %1$s is a PC name, %2$s an address. -->
-    <string name="l_tagline">The control deck for your cockpit</string>
+    <string name="l_tagline">Star Citizen control deck</string>
     <string name="l_searching">Looking for SpoolUp on your network…</string>
-    <string name="l_searching_sub">Start SpoolUp on your gaming PC. It shows up here by itself.</string>
+    <string name="l_searching_sub">Start SpoolUp on your PC.</string>
     <string name="l_found_title">On your network</string>
     <string name="l_saved_title">Opened before</string>
     <string name="l_not_seen">Not on the network right now</string>
@@ -25,13 +25,13 @@
     <string name="l_connecting">Connecting to %1$s…</string>
     <string name="l_cancel">Cancel</string>
     <string name="l_help_title">No SpoolUp PC found yet</string>
-    <string name="l_help_running">Is SpoolUp running on the PC? Its icon sits in the taskbar tray.</string>
-    <string name="l_help_wifi">Are this device and the PC on the same Wi-Fi network?</string>
-    <string name="l_help_qr">Or scan the QR code in the SpoolUp window on the PC.</string>
+    <string name="l_help_running">Start SpoolUp on the PC.</string>
+    <string name="l_help_wifi">Connect this device to the PC\'s network.</string>
+    <string name="l_help_qr">Or scan the QR code in the SpoolUp window.</string>
     <string name="l_scan">Scan QR code</string>
     <string name="l_enter">Enter address</string>
-    <string name="l_demo">Try the demo</string>
-    <string name="l_demo_sub">No PC needed</string>
+    <string name="l_demo">Demo</string>
+    <string name="l_demo_sub">Simulated game</string>
     <string name="l_addr_label">The PC\'s address</string>
     <string name="l_addr_hint">192.168.1.20:8765</string>
     <string name="l_addr_open">Connect</string>
@@ -39,13 +39,13 @@
     <string name="l_p_not_http">SpoolUp addresses start with http://, not https://.</string>
     <string name="l_p_not_local">That isn\'t an address on your home network.</string>
     <string name="l_p_ipv6">Use the PC\'s IPv4 address, like 192.168.1.20.</string>
-    <string name="l_p_bad_port">That port isn\'t right. SpoolUp uses 8765 unless you changed it.</string>
-    <string name="l_n_unreachable">%1$s didn\'t answer at %2$s. Is SpoolUp running there?</string>
+    <string name="l_p_bad_port">Wrong port. The default is 8765.</string>
+    <string name="l_n_unreachable">%1$s didn\'t answer at %2$s.</string>
     <string name="l_n_not_found">Couldn\'t find %1$s on your network.</string>
     <string name="l_n_not_core">%1$s answers, but not with SpoolUp 3. Update SpoolUp on that PC.</string>
-    <string name="l_n_last_away">%1$s isn\'t on the network right now. It opens by itself when it\'s back.</string>
+    <string name="l_n_last_away">%1$s isn\'t on the network. It opens when it\'s back.</string>
     <string name="l_lost_title">Waiting for %1$s</string>
-    <string name="l_lost_sub">The deck couldn\'t load. SpoolUp reconnects by itself as soon as the PC is back.</string>
+    <string name="l_lost_sub">The deck couldn\'t load. Reconnecting.</string>
     <string name="l_lost_other">Choose another PC</string>
     <string name="l_leave_title">Leave the deck?</string>
     <string name="l_leave_sub">Switch to another PC, or close SpoolUp.</string>
@@ -54,5 +54,5 @@
     <string name="l_leave_close">Close SpoolUp</string>
     <string name="l_forget">Forget</string>
     <string name="l_version">Version %1$s</string>
-    <string name="l_fan">A fan project, not affiliated with Cloud Imperium Games.</string>
+    <string name="l_fan">Unofficial. Not affiliated with Cloud Imperium Games.</string>
 </resources>

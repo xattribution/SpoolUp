@@ -347,7 +347,7 @@ func TestGameFolderTelemetryAndProfile(t *testing.T) {
 
 func TestEmbeddedAssetsLeaveDevFilesOut(t *testing.T) {
 	c := startCore(t, "idle")
-	for _, p := range []string{"/bridge/dev-server.mjs", "/bridge/dev/qr.json", "/dev-server.mjs", "/js/core/rules.test.mjs"} {
+	for _, p := range []string{"/dev-server.mjs", "/js/core/rules.test.mjs", "/bridge/"} {
 		resp, err := http.Get(c.base + p)
 		if err != nil {
 			t.Fatal(err)
@@ -356,14 +356,6 @@ func TestEmbeddedAssetsLeaveDevFilesOut(t *testing.T) {
 		if resp.StatusCode != 404 {
 			t.Errorf("%s: %d, want 404", p, resp.StatusCode)
 		}
-	}
-	resp, err := http.Get(c.base + "/bridge/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Errorf("/bridge/: %d", resp.StatusCode)
 	}
 }
 

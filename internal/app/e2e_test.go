@@ -309,10 +309,8 @@ func TestEndToEnd(t *testing.T) {
 	if !online {
 		t.Errorf("devices: %v", st["devices"])
 	}
-	for _, path := range []string{"/api/bridge/status", "/bridge/"} {
-		if code, _ := c.do(http.MethodGet, path, nil, map[string]string{"Host": "192.168.1.20:8765"}); code != http.StatusForbidden {
-			t.Errorf("%s with a LAN Host: %d, want 403", path, code)
-		}
+	if code, _ := c.do(http.MethodGet, "/api/bridge/status", nil, map[string]string{"Host": "192.168.1.20:8765"}); code != http.StatusForbidden {
+		t.Errorf("/api/bridge/status with a LAN Host: %d, want 403", code)
 	}
 	if code, _ := c.do(http.MethodPost, "/api/bridge/pair/new", nil, map[string]string{"Origin": "http://evil.example"}); code != http.StatusForbidden {
 		t.Errorf("a cross-site post: %d", code)

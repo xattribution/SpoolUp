@@ -3,12 +3,12 @@
     <string name="scan_title">Scannez le code QR</string>
     <string name="scan_hint">Pointez l\'appareil photo vers le code QR de la fenêtre SpoolUp sur votre PC.</string>
     <string name="scan_cancel">Annuler</string>
-    <string name="scan_no_camera">Le scan a besoin de l\'appareil photo. Autorisez-le pour SpoolUp dans les réglages d\'Android, ou saisissez l\'adresse du PC.</string>
+    <string name="scan_no_camera">Appareil photo non autorisé. Autorisez-le dans les réglages d\'Android ou saisissez l\'adresse.</string>
     <string name="scan_not_spoolup">Ce code QR n\'est pas une adresse SpoolUp de votre réseau domestique.</string>
 
-    <string name="l_tagline">Le pupitre de commande de votre cockpit</string>
+    <string name="l_tagline">Pupitre de commande pour Star Citizen</string>
     <string name="l_searching">Recherche de SpoolUp sur votre réseau…</string>
-    <string name="l_searching_sub">Lancez SpoolUp sur votre PC de jeu. Il apparaîtra ici tout seul.</string>
+    <string name="l_searching_sub">Lancez SpoolUp sur votre PC.</string>
     <string name="l_found_title">Sur votre réseau</string>
     <string name="l_saved_title">Déjà ouverts</string>
     <string name="l_not_seen">Absent du réseau pour l\'instant</string>
@@ -21,13 +21,13 @@
     <string name="l_connecting">Connexion à %1$s…</string>
     <string name="l_cancel">Annuler</string>
     <string name="l_help_title">Aucun PC SpoolUp trouvé pour l\'instant</string>
-    <string name="l_help_running">SpoolUp est-il lancé sur le PC ? Son icône se trouve dans la zone de notification.</string>
-    <string name="l_help_wifi">Cet appareil et le PC sont-ils sur le même réseau Wi-Fi ?</string>
-    <string name="l_help_qr">Ou scannez le code QR de la fenêtre SpoolUp sur le PC.</string>
+    <string name="l_help_running">Lancez SpoolUp sur le PC.</string>
+    <string name="l_help_wifi">Connectez cet appareil au réseau du PC.</string>
+    <string name="l_help_qr">Ou scannez le code QR de la fenêtre SpoolUp.</string>
     <string name="l_scan">Scanner le code QR</string>
     <string name="l_enter">Saisir l\'adresse</string>
-    <string name="l_demo">Essayer la démo</string>
-    <string name="l_demo_sub">Sans PC</string>
+    <string name="l_demo">Démo</string>
+    <string name="l_demo_sub">Jeu simulé</string>
     <string name="l_addr_label">L\'adresse du PC</string>
     <string name="l_addr_hint">192.168.1.20:8765</string>
     <string name="l_addr_open">Se connecter</string>
@@ -35,13 +35,13 @@
     <string name="l_p_not_http">Les adresses SpoolUp commencent par http://, pas https://.</string>
     <string name="l_p_not_local">Ce n\'est pas une adresse de votre réseau domestique.</string>
     <string name="l_p_ipv6">Utilisez l\'adresse IPv4 du PC, comme 192.168.1.20.</string>
-    <string name="l_p_bad_port">Ce port n\'est pas le bon. SpoolUp utilise 8765, sauf si vous l\'avez changé.</string>
-    <string name="l_n_unreachable">%1$s n\'a pas répondu à %2$s. SpoolUp y est-il lancé ?</string>
+    <string name="l_p_bad_port">Mauvais port. Par défaut : 8765.</string>
+    <string name="l_n_unreachable">%1$s n\'a pas répondu à %2$s.</string>
     <string name="l_n_not_found">%1$s est introuvable sur votre réseau.</string>
     <string name="l_n_not_core">%1$s répond, mais pas avec SpoolUp 3. Mettez SpoolUp à jour sur ce PC.</string>
-    <string name="l_n_last_away">%1$s n\'est pas sur le réseau pour l\'instant. Il s\'ouvrira tout seul à son retour.</string>
+    <string name="l_n_last_away">%1$s n\'est pas sur le réseau. Il s\'ouvrira à son retour.</string>
     <string name="l_lost_title">En attente de %1$s</string>
-    <string name="l_lost_sub">Le pupitre n\'a pas pu se charger. SpoolUp se reconnecte tout seul dès que le PC revient.</string>
+    <string name="l_lost_sub">Le pupitre n\'a pas pu se charger. Reconnexion.</string>
     <string name="l_lost_other">Choisir un autre PC</string>
     <string name="l_leave_title">Quitter le pupitre ?</string>
     <string name="l_leave_sub">Passez à un autre PC, ou fermez SpoolUp.</string>
@@ -50,5 +50,5 @@
     <string name="l_leave_close">Fermer SpoolUp</string>
     <string name="l_forget">Oublier</string>
     <string name="l_version">Version %1$s</string>
-    <string name="l_fan">Un projet de fans, sans lien avec Cloud Imperium Games.</string>
+    <string name="l_fan">Non officiel. Non affilié à Cloud Imperium Games.</string>
 </resources>

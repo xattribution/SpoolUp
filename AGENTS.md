@@ -18,7 +18,7 @@ affiliated with Cloud Imperium Games.
 |---|---|
 | `cmd/spoolup` | `SpoolUp.exe`: flags, tray shell, log file, `--diagnose` |
 | `internal/` | the core's packages (one line each in DEVELOPMENT.md): `app` wires them; `dispatch` is the one press path; `telemetry`, `scfiles`, `rules`, `auth`, `lights`, `tray`… |
-| `deck/` | the deck (zero-dependency ES modules, four themes) and the Bridge window page (`deck/bridge/`) |
+| `deck/` | the deck (zero-dependency ES modules, four themes) |
 | `data/` | the hand-maintained source of truth: `actions.json`, `stations.json`, `alerts.json` (+ `alerts.tests.json`), `icons.json`, `i18n.json`, `triggerable.json`, and Star Citizen 4.10's defaults (`sc-actions-4.10.json`, `sc-contexts.json`) |
 | `cmd/spoolup-sd`, `internal/sdplugin`, `streamdeck/` | the Stream Deck plugin, its manifest and profiles, and its build tool `sdbuild` |
 | `android/` | the Android app (a native shell around the deck) |
@@ -55,8 +55,8 @@ Developer Terms. Don't change them without the owner's explicit agreement:
   `up`, focus loss, disconnect, a silent client (5 s), after 2 minutes, and at
   quit.
 - **Pairing is required.** The WebSocket and every `/api/*` route need a device
-  token (stored hashed, revocable); wrong tokens are rate limited. The Bridge
-  page and its routes answer only loopback, with no token, same-origin and
+  token (stored hashed, revocable); wrong tokens are rate limited. The window's
+  `/api/bridge/*` routes answer only loopback, with no token, same-origin and
   JSON-only. New routes follow the same rules; don't add unauthenticated ones
   beyond the documented probes.
 - **No tracking.** No accounts, analytics or new network calls. The only
@@ -82,7 +82,7 @@ Developer Terms. Don't change them without the owner's explicit agreement:
   never the only signal).
 - **Translations:** every player-facing string in English, Spanish, French and
   German (`deck/i18n/extras.json`, `data/i18n.json`, the catalog's `i18n`,
-  `deck/bridge/js/i18n.js`, the tray's labels, the Android `values-*`).
+  `internal/winui/i18n.go`, the tray's labels, the Android `values-*`).
 - **Design:** follow [docs/DESIGN.md](docs/DESIGN.md).
 - **American spelling only**, in every English string, comment, doc and
   identifier: center, color, gray, favorite, behavior, organize, license
@@ -111,8 +111,8 @@ There's no single test runner, so check by hand before you call a change done:
 1. `go vet ./...` and `go test ./...` (or `npm run check`, which also runs the
    two below).
 2. `node tools/catalog/check.js` and the deck's node tests
-   (`deck/js/core/*.test.mjs`, `check-models.mjs`); `node --check` every
-   JavaScript file you changed.
+   (`deck/js/core/*.test.mjs`, `check-models.mjs`); `node tools/copycheck.mjs`
+   for player-facing text; `node --check` every JavaScript file you changed.
 3. Run it with the simulated game: `go run ./cmd/spoolup --demo tour --dev .
    --console` (presses no keys; `--dev .` serves `deck/` and `data/` from disk).
    Open the deck at a phone and a tablet size; the deck alone runs with

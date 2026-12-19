@@ -43,7 +43,7 @@ val signing: Map<String, String>? = run {
 /**
  * The offline demo: a copy of the repository's deck/ (and data/ as deck/data/) in the APK's
  * assets, served by WebViewAssetLoader at https://appassets.androidplatform.net/deck/.
- * Only what a browser would load: no dev server, tests, the PC's Bridge page or fixtures.
+ * Only what a browser would load: no dev server, tests or fixtures.
  * It is copied at build time, so the demo is always the deck of the commit being built.
  */
 abstract class BundleDeck : DefaultTask() {
@@ -65,7 +65,7 @@ abstract class BundleDeck : DefaultTask() {
             into(outputDir.dir("deck"))
             from(deckDir) {
                 // .mjs files are Node tools (the dev server, tests, checks); the deck's modules are .js.
-                exclude("bridge/**", "fixtures/**", "**/dev/**", "**/*.mjs", "README.md")
+                exclude("fixtures/**", "**/dev/**", "**/*.mjs", "README.md")
             }
             from(dataDir) {
                 into("data")

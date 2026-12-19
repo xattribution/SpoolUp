@@ -1,45 +1,37 @@
 # Design
 
-The principles every SpoolUp surface follows (the deck and its themes, the
-Bridge window, the Stream Deck keys, the Android app), what each theme is for,
-and the icon style. How a theme is built is in
-[deck/README.md](../deck/README.md).
+Rules for every SpoolUp surface (the deck and its themes, the SpoolUp window,
+the Stream Deck keys, the Android app), the themes and the icon style. How a
+theme is built is in [deck/README.md](../deck/README.md).
 
-## Principles
+## Rules
 
-- **Truthful state.** Every readout is one of three things, and they never
-  look alike: **known** (the game reported it, telemetry is live and the deck
-  hears the PC), **assumed** (a toggle the game doesn't report, flipped by the
-  player's own presses: drawn differently, e.g. dashed), and **unknown**
-  (nothing reported, stale or disconnected: drawn as unknown, e.g. hatched,
-  never as off or zero). A stale value is never shown as live.
-- **Legible at arm's length.** The deck sits on a desk or a knee, glanced at
-  mid-flight. Big numerals, few words, labels of at most 18 characters (8 when
-  short), touch targets of at least 48 px, and a **Larger text** setting that
-  every theme honors. Color is never the only signal: on/off, severity and
-  unknown also differ in shape, label or pattern.
-- **One press per touch.** A control looks like what it does. A tap fires on
-  touch-down, a hold holds only while the finger stays, and anything with a
-  `danger` tone (eject, self-destruct) needs a deliberate gesture: hold to arm
-  or slide to confirm. Paging swipes start outside controls and press nothing.
-- **Alerts never cover controls.** Alerts take their own strip or card; they
-  can be silenced (quiet but listed while the condition holds) or dismissed,
-  and a worse or returning alert is loud again. The deck stays operable
-  underneath.
-- **Flashing at most 2 Hz, and a Calm setting.** Nothing flashes faster than
-  twice a second. With **Calm alerts** nothing flashes, pulses or strobes:
-  alerts and ambient effects use steady colors. **Reduce motion** (or the
-  device's own setting) calms animations. Animate `transform` and `opacity`
-  only.
-- **Different, not recolored.** A theme is its own instrument: its own
-  shapes, controls, type, motion and sounds, not the same layout in another
-  color. If a theme can't say something with the theme API yet, extend the API
-  rather than settle for a recolor.
+- **Three kinds of state, drawn differently.** Known: reported by the game,
+  telemetry live, deck connected. Assumed: a toggle the game doesn't report,
+  set by the player's presses (e.g. dashed). Unknown: nothing reported, stale
+  or disconnected (e.g. hatched). Unknown is never drawn as off or zero; stale
+  is never drawn as live.
+- **Readable at arm's length.** Labels at most 18 characters (8 short); touch
+  targets at least 48 px; every theme supports **Larger text**.
+- **Color is never the only signal.** On/off, severity and unknown also differ
+  in shape, label or pattern.
+- **One press per touch.** A tap fires on touch-down; a hold holds while the
+  finger stays; `danger` actions need hold-to-arm or slide-to-confirm. Paging
+  swipes start outside controls and press nothing.
+- **Alerts don't cover controls.** Alerts have their own strip or card. Silence
+  keeps them listed; a worse or returning alert sounds again.
+- **Flashing at most 2 Hz.** With **No flashing** on, alerts and effects use
+  steady colors. **Reduce motion** (or the device setting) stops animations.
+  Animate `transform` and `opacity` only.
+- **A theme is its own instrument.** Own shapes, controls, type, motion and
+  sounds. If the theme API can't express something, extend the API.
+- **Copy is labels, values and commands.** No sentences under controls, no
+  reassurance, no slogans. Name things by what they do. Errors say what
+  happened and the command that fixes it.
 
-## Stations: function first
+## Stations
 
-The deck is organized by what the player is doing, not by the ship's systems.
-Five stations, each one a job:
+The deck is organized by what the player is doing. Five stations:
 
 | station | when | what |
 |---|---|---|
@@ -49,75 +41,59 @@ Five stations, each one a job:
 | **SYSTEMS** | by hand | power switches and assignment, doors and locks, crew, emergency, performance, and a small camera group (cycle view, freelook, zoom, a saved view, reset) |
 | **ON FOOT** | on foot or in EVA | vitals in one band, the contract large, the wallet, comms and emotes in groups |
 
-Why:
-
-- **Every pane earns its space.** Nine and ten stations split one job across
-  pages (Pilot, Navigation and Power for one flight) and repeated widgets
-  (master mode on four stations, status on five). Five stations hold the same
-  actions with no duplicates. A reading or control appears once per screen.
-- **Things used all the time are never a page away.** The quick bar (mobiGlas,
-  Star Map, chat, contacts, third person, lights, ATC, push-to-talk, the
-  operator mode and master mode; on foot the flashlight, helmet and inventory)
-  and the status strip (the ten warning lamps, hull, shields, hydrogen and the
-  location, said once) are on every station, drawn in each theme's own
-  material. Every action marked `common` in the catalog is one tap away
-  (`check-models.mjs` checks it).
-- **A lamp says where to go.** Tapping a warning lamp shows the station that
-  deals with it and lights those sections for a moment (PWR, THR and COOL go
-  to power; WPN to the weapons; SHLD and HIT to the shields; MISL to the
-  countermeasures; QDRV to the quantum drive; RADR to the scan; PROX to the
-  landing gear). It is navigation: it never presses anything.
-- **What isn't there isn't drawn.** A ship without a quantum drive has no
-  quantum section and no NAV mode; without shields, no shield section. A key
-  the game refuses here and now (emotes in a seat, a scan outside scan mode)
-  stays pressable and says why in one word.
-- **Only the game's word for a state.** An operator mode, a weapons mode or a
-  master mode shows as selected when the game says so, not when it was asked
-  for. A toggle the game doesn't report (helmet, flashlight) is a plain button;
-  only explicit On and Off actions show the state they set.
-- **Copy is labels, values and commands.** No sentences under controls, no
-  reassurance, no slogans; things are named by what they do.
+- **No duplicates.** A reading or control appears once per screen.
+- **Common actions are one tap away.** The quick bar (mobiGlas, Star Map,
+  chat, contacts, third person, lights, ATC, push-to-talk, operator mode,
+  master mode; on foot flashlight, helmet, inventory) and the status strip
+  (warning lamps, hull, shields, hydrogen, location) are on every station.
+  Every catalog action marked `common` is one tap away (`check-models.mjs`
+  checks it).
+- **A lamp opens its station.** PWR, THR and COOL go to power; WPN to weapons;
+  SHLD and HIT to shields; MISL to countermeasures; QDRV to the quantum drive;
+  RADR to the scan; PROX to the landing gear. Navigation only; it presses
+  nothing.
+- **Missing parts aren't drawn.** No quantum drive: no quantum section and no
+  NAV mode. No shields: no shield section. A key the game refuses here stays
+  pressable and shows the reason in one word.
+- **Selected means the game says so.** Operator, weapons and master modes show
+  as selected when the game reports them. A toggle the game doesn't report
+  (helmet, flashlight) is a plain button; only explicit On and Off actions
+  show the state they set.
 
 ## The four themes
 
-**Meridian**, the reference theme: a precision glass flight instrument. Deep
-blue-black, one electric cyan, white numerals in Saira; color appears only
-where it means something (green go, amber caution, red danger). Glass panels,
-quiet short sounds; warnings are the only loud thing. Every other surface
-borrows its language.
+**Meridian** (reference theme): a glass flight instrument. Deep blue-black,
+one cyan accent, white numerals in Saira; color only where it means something
+(green go, amber caution, red danger). Short quiet sounds; warnings are the
+only loud ones. Other surfaces use its colors and type.
 
-**Ironclad**: a warship's engineering console. Gunmetal plates, toggle
-switches under guard covers, rotary selectors, analog dials, seven-segment
-readouts (DSEG7) and real lamps (Barlow Condensed). Heavy, mechanical, built
-for the player who wants to throw a switch.
+**Ironclad**: an engineering console. Gunmetal plates, guarded toggle
+switches, rotary selectors, analog dials, seven-segment readouts (DSEG7) and
+lamps (Barlow Condensed).
 
-**Deadfront Steel**: one fixed console of black glass in a machined steel
-frame. A dead-front panel: every legend is a faint print on the glass until its
-lamp lights it (dark is nominal, amber and red are faults, a dashed frame is
-assumed, a hatched window with a "?" is unknown). Illuminated pushbuttons you
-press by their legend, spring-return faders that send one step per stroke, a
+**Deadfront Steel**: black glass in a machined steel frame. Every legend is a
+faint print until its lamp lights it (dark is nominal, amber and red are
+faults, a dashed frame is assumed, a hatched window with "?" is unknown).
+Illuminated pushbuttons, spring-return faders that send one step per stroke, a
 panel-bus dial and legend plate for the stations, a guarded pull handle for
-emergencies. Cool white and ice blue light (Barlow Condensed, Big Shoulders
-numerals); red, amber and green only when they mean something. Its warnings
-light a backlit glass window in the brow and the lamp they belong to; a
-critical one floods the edges in steady red light. Clean electronic tones.
+emergencies. White and ice blue light (Barlow Condensed, Big Shoulders
+numerals). Warnings light a glass window in the top band and the lamp they
+belong to; a critical one turns the edges steady red. Electronic tones.
 
-**Deadfront Brass**: the same console made by an instrument house. Cream
-enamel with gold wire inlays, turned and knurled brass bezels, a chronograph
-with a guilloché face and Art Deco figures (Cinzel, Cormorant Garamond, Jost),
-a quantum telegraph, green glass jewels for lamps. A light theme: its night dim
-turns the enamel to a warm oxblood with the brass unchanged. Its warnings drop
-a telegraph flag into the brow's window, with bells and a mechanical clack.
+**Deadfront Brass**: the same console in cream enamel and engraved brass.
+Gold inlays, knurled brass bezels, a guilloché chronograph with Art Deco
+figures (Cinzel, Cormorant Garamond, Jost), a quantum telegraph, green glass
+lamps. Light theme; dim turns the enamel oxblood and leaves the brass.
+Warnings drop a telegraph flag into the top window, with bells and a clack.
 
 ## The other surfaces
 
-The **Bridge window**, the **Stream Deck keys** and the **Android app**
-speak Meridian: the same background (`#04070d`), panels, cyan accent
-(`#38e1ff`), status colors (ok `#3ee08f`, caution `#ffb23e`, danger `#ff4757`,
-info `#8fb4ff`) and, where the platform allows, Saira type. The Bridge is calm and plain-spoken: one
-headline saying what's going on, setup checks that each say what to do next,
-and nothing that needs a manual. Stream Deck keys follow the same
-known/assumed/unknown rules at 72 px.
+The **SpoolUp window**, the **Stream Deck keys** and the **Android app** use
+Meridian's colors: background `#04070d`, cyan accent `#38e1ff`, ok `#3ee08f`,
+caution `#ffb23e`, danger `#ff4757`, info `#8fb4ff`, and Saira where the
+platform allows. The window shows one state line and setup checks with one
+command each. Stream Deck keys follow the known/assumed/unknown rules at
+72 px.
 
 ## Stream Deck layouts
 
@@ -126,7 +102,7 @@ keys, six dials) and XL (8 × 4) first; the 15-key gets each page's top tasks
 and the Mini, + and Neo a simple filled layout. A hand that just left a
 joystick should find a key without looking, so:
 
-- **A frame that never moves.** The bottom row holds the page keys, Fly,
+- **Fixed frame.** The bottom row holds the page keys, Fly,
   Fight, Work, Systems, On Foot and Camera, from the left corner; Follow and
   Alerts sit at the right end, Alerts in the corner; Status is the top-right
   key. The same keys, in the same places, on every page. On the 15-key the

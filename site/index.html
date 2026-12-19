@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SpoolUp: a live touch control deck for Star Citizen</title>
-<meta name="description" content="SpoolUp turns a tablet, phone or Stream Deck into a touch control deck for Star Citizen that shows what your ship is doing, live. One small Windows app. Free, open source, no accounts. Unofficial fan project.">
+<title>SpoolUp: Star Citizen control deck for tablets, phones and Stream Deck</title>
+<meta name="description" content="Star Citizen control deck for tablets, phones and Stream Deck, with the game's live state. Windows app, MIT license. Unofficial.">
 <meta name="theme-color" content="#05080f">
 <meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://xattribution.github.io/SpoolUp/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SpoolUp">
-<meta property="og:title" content="SpoolUp: a live touch control deck for Star Citizen">
-<meta property="og:description" content="Your tablet becomes your ship's control deck: live shields, quantum, alerts and one press per touch. Free and open source.">
+<meta property="og:title" content="SpoolUp: Star Citizen control deck">
+<meta property="og:description" content="Star Citizen control deck for tablets, phones and Stream Deck, with the game's live state.">
 <meta property="og:url" content="https://xattribution.github.io/SpoolUp/">
 <meta property="og:image" content="https://xattribution.github.io/SpoolUp/img/hero.png">
 <meta property="og:image:alt" content="The SpoolUp deck on a tablet and a phone, next to Stream Deck keys">
@@ -34,11 +34,11 @@
       <span>SpoolUp</span>
     </a>
     <nav class="nav" aria-label="Sections">
-      <a href="#live">Live</a>
-      <a href="#demo">Try it</a>
-      <a href="#themes">Themes</a>
+      <a href="#demo">Demo</a>
       <a href="#setup">Setup</a>
-      <a href="#allowed">Is this allowed?</a>
+      <a href="#features">Features</a>
+      <a href="#themes">Themes</a>
+      <a href="#presses">Presses</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a class="btn btn-sm" href="https://github.com/xattribution/SpoolUp/releases/latest">Download</a>
@@ -49,17 +49,17 @@
 
 <section class="hero">
   <div class="wrap hero-text">
-    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>SpoolUp 3 · free and open source</p>
-    <h1>Your tablet becomes your ship's <em>control deck</em>.</h1>
-    <p class="lede">SpoolUp turns a tablet, phone or Stream Deck into a touch control deck for Star Citizen. It shows what your ship is doing, live, and every touch is one press of the action you meant.</p>
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>SpoolUp 3 · MIT license</p>
+    <h1>Star Citizen <em>control deck</em> for tablets, phones and Stream Deck.</h1>
+    <p class="lede">A Windows app on the gaming PC presses one game action per touch and sends the game's live state to the deck.</p>
     <div class="cta">
       <a class="btn btn-primary" href="https://github.com/xattribution/SpoolUp/releases/latest">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span><b>Download for Windows</b><small>Free · one small app, about 10 MB</small></span>
+        <span><b>Download</b><small>Windows 10 and 11 · about 11 MB</small></span>
       </a>
       <a class="btn btn-ghost" href="#demo">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
-        <span><b>Try it in your browser</b><small>The real deck, a simulated game</small></span>
+        <span><b>Live demo</b><small>Simulated game in the browser</small></span>
       </a>
     </div>
   </div>
@@ -67,12 +67,12 @@
     <div class="stage" aria-hidden="false">
       <figure class="dev tablet stage-tablet">
         <div class="screen">
-          <img src="img/deck-meridian.webp" srcset="img/deck-meridian.webp 1280w, img/deck-meridian@2x.webp 2560w" sizes="(min-width: 1180px) 900px, 80vw" width="1280" height="800" alt="The Meridian deck in combat: shields by face, a MISSILE INBOUND alert across the top, countermeasures and targeting" fetchpriority="high">
+          <img src="img/deck-meridian.webp" srcset="img/deck-meridian.webp 1280w, img/deck-meridian@2x.webp 2560w" sizes="(min-width: 1180px) 900px, 80vw" width="1280" height="800" alt="The Meridian deck on the Fight station: shields by face, a MISSILE INBOUND alert, weapons, targeting and the quick bar" fetchpriority="high">
         </div>
       </figure>
       <figure class="dev phone stage-phone">
         <div class="screen">
-          <img src="img/phone-deadfront-brass.webp" width="390" height="844" alt="The Deadfront Brass theme on a phone: glass-tube reserve meters and a chronograph in a brass bezel">
+          <img src="img/phone-deadfront-brass.webp" width="390" height="844" alt="The Deadfront Brass theme on a phone, Fight station">
         </div>
       </figure>
       <figure class="stage-keys">
@@ -80,20 +80,14 @@
       </figure>
     </div>
   </div>
-  <ul class="wrap facts" aria-label="At a glance">
-    <li><b>Live</b><span>shields, fuel, quantum, alerts</span></li>
-    <li><b>One touch, one press</b><span>nothing automatic</span></li>
-    <li><b>Local only</b><span>no accounts, no tracking</span></li>
-    <li><b>Free</b><span>MIT licensed, open source</span></li>
-  </ul>
 </section>
 
 <section id="live" class="band">
   <div class="wrap">
     <header class="sec-head">
       <p class="kicker">Live state</p>
-      <h2>It knows what your ship is doing.</h2>
-      <p class="sec-lede">SpoolUp reads Star Citizen's official Game Telemetry, the game's own local data service. Gear, shields, fuel, quantum, master mode and your location show up on the deck as they change, and the deck moves to the station you need: FLY on the pad and in quantum, FIGHT when weapons go hot or you take fire, WORK when you mine, salvage or scan, ON FOOT when you stand up.</p>
+      <h2>Game state from Game Telemetry</h2>
+      <p class="sec-lede">Gear, shields, fuel, quantum, master mode and location come from Star Citizen's Game Telemetry. The deck switches station with your seat and mode: Fly, Fight, Work, Systems, On Foot.</p>
     </header>
     <div class="story" data-story>
       <div class="dev tablet story-frame">
@@ -108,25 +102,25 @@
         </div>
       </div>
       <ol class="story-steps" role="list">
-        <li class="on"><button type="button"><b>Hangar</b><span>Armistice, gear down, ready to go.</span></button></li>
-        <li><button type="button"><b>Take off</b><span>Speed, altitude and gear follow the ship.</span></button></li>
-        <li><button type="button"><b>Combat</b><span>Weapons hot: the deck moves to FIGHT.</span></button></li>
-        <li><button type="button"><b>Missile</b><span>Alerts take the top of the screen.</span></button></li>
-        <li><button type="button"><b>Quantum</b><span>Destination, countdown and fuel.</span></button></li>
-        <li><button type="button"><b>Landing</b><span>Radar altitude on approach.</span></button></li>
-        <li><button type="button"><b>On foot</b><span>Health, oxygen and your wallet.</span></button></li>
+        <li class="on"><button type="button"><b>Hangar</b><span>Armistice, gear down.</span></button></li>
+        <li><button type="button"><b>Take off</b><span>Speed, altitude, gear.</span></button></li>
+        <li><button type="button"><b>Combat</b><span>Fight station.</span></button></li>
+        <li><button type="button"><b>Missile</b><span>Missile alert.</span></button></li>
+        <li><button type="button"><b>Quantum</b><span>Destination, countdown, fuel.</span></button></li>
+        <li><button type="button"><b>Landing</b><span>Radar altitude, gear.</span></button></li>
+        <li><button type="button"><b>On foot</b><span>Health, oxygen, wallet.</span></button></li>
       </ol>
     </div>
-    <p class="note">Frames from the deck's built-in simulated game. Unknown values are drawn as unknown, never as off. With an older game version, SpoolUp runs in keys mode: your buttons work, and the live readouts stay dark.</p>
+    <p class="note">Frames from the demo. Values the game doesn't report show as unknown. Game versions before 5.0: keybinds only, no live state.</p>
   </div>
 </section>
 
 <section id="try" class="try">
   <div class="wrap">
     <header class="sec-head center">
-      <p class="kicker">Try it now</p>
-      <h2>The real deck, right here.</h2>
-      <p class="sec-lede">This is the same deck your tablet opens, running a simulated game in your browser: a Cutlass Black taking off, fighting, jumping and landing. Tap anything. Presses go nowhere, and nothing leaves this page.</p>
+      <p class="kicker">Demo</p>
+      <h2>Live demo</h2>
+      <p class="sec-lede">The deck with a simulated game: a Cutlass Black taking off, fighting, jumping and landing. Presses go nowhere.</p>
     </header>
     <div class="switcher" id="demo" role="group" aria-label="Deck theme">
       <button type="button" data-theme="meridian" aria-pressed="true"><i style="--a:#38e1ff;--b:#060a12"></i>Meridian</button>
@@ -139,13 +133,13 @@
         <img class="poster" src="img/deck-meridian.webp" width="1280" height="800" alt="" loading="lazy">
         <button type="button" class="play" data-play>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
-          <span>Start the live demo</span>
+          <span>Start demo</span>
         </button>
       </div>
     </div>
     <p class="try-foot">
       <a class="btn btn-ghost btn-sm" data-fullscreen href="demo/?demo=takeoff&amp;theme=meridian">Open full screen<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M14 4h6v6m0-6-8 8M10 5H5v14h14v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      <span>On a phone or tablet, open it full screen. The scene menu in the top corner jumps through the story.</span>
+      <span>Scene menu: top corner.</span>
     </p>
   </div>
 </section>
@@ -154,29 +148,29 @@
   <div class="wrap">
     <header class="sec-head">
       <p class="kicker">Setup</p>
-      <h2>Three steps, a few minutes.</h2>
+      <h2>Set up</h2>
     </header>
     <div class="setup">
       <ol class="steps" role="list">
         <li>
           <span class="num" aria-hidden="true">1</span>
-          <div><h3>Run SpoolUp on your gaming PC</h3>
-          <p>Download <code>SpoolUp.exe</code> and start it. It's one small app with no installer. Its window opens and finds Star Citizen and your keybinds by itself.</p></div>
+          <div><h3>Run SpoolUp.exe on the gaming PC</h3>
+          <p>No installer. The SpoolUp window opens.</p></div>
         </li>
         <li>
           <span class="num" aria-hidden="true">2</span>
-          <div><h3>Pair your tablet or phone</h3>
-          <p>Scan the QR code in the SpoolUp window with the camera, or open the Android app, which finds the PC on your network by itself. Pair once; it remembers.</p></div>
+          <div><h3>Turn on live data</h3>
+          <p>Click <b>Turn on</b> next to Live data. Needs Star Citizen 5.0 or newer; takes effect at the next game start.</p></div>
         </li>
         <li>
           <span class="num" aria-hidden="true">3</span>
-          <div><h3>Turn on live data</h3>
-          <p>One click adds two documented settings to the game's <code>user.cfg</code>, with a backup and an Undo. Live data starts the next time the game starts (Star Citizen 5.0 and newer). Until then, SpoolUp presses your own keybinds.</p></div>
+          <div><h3>Pair a device</h3>
+          <p>Scan the QR code in the SpoolUp window, or open the Android app and click <b>Allow</b> on the PC when the PIN matches.</p></div>
         </li>
       </ol>
       <figure class="shot">
-        <img src="img/bridge.webp" srcset="img/bridge.webp 980w, img/bridge@2x.webp 1960w" sizes="(min-width: 1080px) 600px, 92vw" width="980" height="680" alt="The SpoolUp window: two devices linked, Star Citizen live, setup all set, a pairing QR code" loading="lazy">
-        <figcaption>SpoolUp on your PC: what's connected, what's live, and a QR code to add a device.</figcaption>
+        <img src="img/window.webp" srcset="img/window.webp 980w, img/window@2x.webp 1960w" sizes="(min-width: 1080px) 600px, 92vw" width="980" height="680" alt="The SpoolUp window: devices, Star Citizen state, setup checks and a pairing QR code" loading="lazy">
+        <figcaption>The SpoolUp window on the PC.</figcaption>
       </figure>
     </div>
   </div>
@@ -186,25 +180,25 @@
   <div class="wrap">
     <header class="sec-head">
       <p class="kicker">Themes</p>
-      <h2>Four decks, each built to be touched.</h2>
-      <p class="sec-lede">Not four color schemes: four different instruments with their own controls, sounds and alert styles. Switch any time in Settings.</p>
+      <h2>Themes</h2>
+      <p class="sec-lede">Each theme has its own controls, sounds and alert style. Change it in Settings.</p>
     </header>
     <div class="themes" data-themes>
       <div class="theme-tabs" role="tablist" aria-label="Themes">
-        <button role="tab" id="tab-meridian" aria-controls="panel-themes" aria-selected="true" data-theme="meridian" data-img="img/story-travel.webp" data-alt="Meridian: the FLY station in quantum travel, with a countdown ring">
-          <b>Meridian</b><span>A precision glass instrument. Clean panels, crisp numbers, cyan light.</span></button>
-        <button role="tab" id="tab-ironclad" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="ironclad" data-img="img/deck-ironclad.webp" data-alt="Ironclad: a gear lever, toggle switches, the quantum dial and warning lamps on the FLY station">
-          <b>Ironclad</b><span>Physical switches, levers, dials and warning lamps. Flip the gear lever.</span></button>
-        <button role="tab" id="tab-deadfront-steel" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-steel" data-img="img/deck-deadfront-steel.webp" data-alt="Deadfront Steel: black glass in machined steel, with shield faces, power faders and a panel-bus dial on FIGHT">
-          <b>Deadfront Steel</b><span>Black glass in machined steel. Legends dark until lit, faders and a bus dial.</span></button>
-        <button role="tab" id="tab-deadfront-brass" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-brass" data-img="img/deck-deadfront-brass.webp" data-alt="Deadfront Brass: cream enamel and brass, with a quantum telegraph ready to jump">
-          <b>Deadfront Brass</b><span>Cream enamel and engraved brass. Guilloché dials and a quantum telegraph.</span></button>
+        <button role="tab" id="tab-meridian" aria-controls="panel-themes" aria-selected="true" data-theme="meridian" data-img="img/story-travel.webp" data-alt="Meridian on the Fly station in quantum travel">
+          <b>Meridian</b><span>Glass instruments</span></button>
+        <button role="tab" id="tab-ironclad" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="ironclad" data-img="img/deck-ironclad.webp" data-alt="Ironclad on the Fly station: preflight, landing, quantum drive and flight assists">
+          <b>Ironclad</b><span>Switches, lamps and dials</span></button>
+        <button role="tab" id="tab-deadfront-steel" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-steel" data-img="img/deck-deadfront-steel.webp" data-alt="Deadfront Steel on the Fight station: shields, weapons, targeting and power faders">
+          <b>Deadfront Steel</b><span>Black glass in machined steel</span></button>
+        <button role="tab" id="tab-deadfront-brass" aria-controls="panel-themes" aria-selected="false" tabindex="-1" data-theme="deadfront-brass" data-img="img/deck-deadfront-brass.webp" data-alt="Deadfront Brass on the Fly station: quantum drive ready, landing and flight assists">
+          <b>Deadfront Brass</b><span>Cream enamel and engraved brass</span></button>
       </div>
       <div class="theme-view" id="panel-themes" role="tabpanel" aria-labelledby="tab-meridian">
         <div class="dev tablet">
-          <div class="screen"><img src="img/story-travel.webp" width="1280" height="800" alt="Meridian: the FLY station in quantum travel, with a countdown ring" loading="lazy" data-theme-img></div>
+          <div class="screen"><img src="img/story-travel.webp" width="1280" height="800" alt="Meridian on the Fly station in quantum travel" loading="lazy" data-theme-img></div>
         </div>
-        <a class="btn btn-ghost btn-sm" href="#demo" data-try-theme>Try Meridian live</a>
+        <a class="btn btn-ghost btn-sm" href="#demo" data-try-theme>Meridian demo</a>
       </div>
     </div>
   </div>
@@ -213,10 +207,10 @@
 <section id="alerts" class="band">
   <div class="wrap two">
     <div>
-      <p class="kicker">Alerts and room lighting</p>
-      <h2>You'll know before you look.</h2>
-      <p>Missile locks, hits, low shields, hull, fuel, gear up low and slow, armistice zones, CrimeStat, oxygen and more raise alerts on every deck, ordered by how much they matter. Touch one to silence it.</p>
-      <p>Room and RGB lights can follow the game too, glowing with missile locks and low shields. A Calm alerts setting keeps everything steady, with nothing flashing.</p>
+      <p class="kicker">Alerts and lights</p>
+      <h2>Alerts</h2>
+      <p>Missile inbound, taking fire, shields low, hull critical, fuel low, gear up low and slow, armistice zone, CrimeStat, oxygen and more, by severity. Tap to silence. Sound, vibration and flashing are set per device.</p>
+      <p>Room and RGB lights show the most serious alert and the current activity.</p>
       <ul class="chips" aria-label="Lights SpoolUp can drive">
         <li>WLED</li><li>Philips Hue</li><li>Govee</li><li>Razer Chroma</li><li>OpenRGB</li><li>Home Assistant</li>
       </ul>
@@ -239,9 +233,9 @@
     </figure>
     <div>
       <p class="kicker">Stream Deck</p>
-      <h2>Keys that show the game.</h2>
-      <p>The free SpoolUp plugin turns Stream Deck keys into live instruments: gear and lights that show their state, speed and altitude gauges, warning lamps, quantum spool, shields and the alert at the top of your list.</p>
-      <p>It pairs itself with SpoolUp on the same PC. Its ready-made profiles have a page for each station plus a Camera page, laid out for the Stream Deck + XL and XL with the page keys in the same place on every page, and they follow the game from station to station. On the + XL the dials zoom, orbit and tilt the camera one step per detent.</p>
+      <h2>Stream Deck plugin</h2>
+      <p>Action keys with their state, gauges, warning lamps, quantum drive, shields and the top alert.</p>
+      <p>Pairs with SpoolUp on the same PC. Profiles: a page per station plus Camera, for every Stream Deck model. Dials on the + and + XL: instruments, power, quantum, operator mode, camera.</p>
     </div>
   </div>
 </section>
@@ -250,10 +244,10 @@
   <div class="wrap two">
     <div>
       <p class="kicker">Phones and tablets</p>
-      <h2>Any browser. Or the Android app.</h2>
-      <p>The deck runs in Safari on iPad and iPhone and in Chrome on Android: no app store needed. Add it to your home screen for a full-screen deck.</p>
-      <p>On Android, the SpoolUp app finds your PC on the network by itself, opens the deck full screen, keeps the screen awake and adds haptics. It's an APK on the releases page.</p>
-      <p><a class="btn btn-ghost btn-sm" href="https://github.com/xattribution/SpoolUp/releases/latest">Get the Android app</a></p>
+      <h2>Browser or Android app</h2>
+      <p>The deck runs in Safari on iPad and iPhone and in Chrome on Android. Share → Add to Home Screen for full screen.</p>
+      <p>Android app: finds the PC on the network, full screen, keeps the screen on, vibration. APK on the releases page.</p>
+      <p><a class="btn btn-ghost btn-sm" href="https://github.com/xattribution/SpoolUp/releases/latest">Android app</a></p>
     </div>
     <figure class="dev phone android-phone">
       <div class="screen"><img src="img/phone-ironclad.webp" width="390" height="844" alt="The Ironclad theme on a phone: tape gauges for hull and fuel, round flight instruments" loading="lazy"></div>
@@ -261,54 +255,68 @@
   </div>
 </section>
 
-<section id="allowed">
+<section id="presses">
   <div class="wrap">
     <header class="sec-head">
-      <p class="kicker">Is this allowed?</p>
-      <h2>What SpoolUp does, and doesn't.</h2>
+      <p class="kicker">Presses</p>
+      <h2>How a press reaches the game</h2>
     </header>
     <div class="rules">
-      <div><h3>It uses the game's own interface</h3><p>Live data comes from Star Citizen's official Game Telemetry, a local service the game offers for exactly this. It's off by default; you turn it on.</p></div>
-      <div><h3>One press per touch</h3><p>A touch asks the game for that action through its API where the game allows it, or presses your keybind once, and only while Star Citizen is the window in front. No macros, repeats or automation.</p></div>
-      <div><h3>Hands off the game</h3><p>SpoolUp never reads or changes the game's memory. The only game files it touches: your keybinds (read only), two lines in <code>user.cfg</code> when you turn on live data, and the keyboard profile if you install it.</p></div>
-      <div><h3>Free, local, unofficial</h3><p>No accounts, no analytics, nothing sent to the internet except an optional update check. SpoolUp is a fan project, not affiliated with or endorsed by Cloud Imperium Games.</p></div>
+      <div><h3>Game API</h3><p>With live data on, actions the game lists as triggerable go through <code>TriggerGameAction</code>. Star Citizen doesn't need to be in front, except for eject, self-destruct, quantum engage and the other red buttons.</p></div>
+      <div><h3>Keybind</h3><p>Other actions press your Star Citizen keybind once with Windows <code>SendInput</code>, only while the game is the window in front.</p></div>
+      <div><h3>One press per touch</h3><p>No macros, sequences, repeats or timed presses. Alerts and lights press nothing.</p></div>
+      <div><h3>Game files</h3><p>Reads your keybinds. Writes telemetry lines in <code>user.cfg</code> and the keybind profile only when you click for them; <b>Undo</b> removes them.</p></div>
     </div>
     <p class="more-links">
-      <a href="https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/">Star Citizen Game Telemetry documentation</a>
-      <a href="https://github.com/xattribution/SpoolUp#readme">The details in the README</a>
+      <a href="https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/">Game Telemetry documentation</a>
+      <a href="https://github.com/xattribution/SpoolUp#readme">README</a>
     </p>
   </div>
 </section>
 
-<section id="faq" class="band">
+<section id="features" class="band">
+  <div class="wrap narrow">
+    <header class="sec-head">
+      <p class="kicker">Features</p>
+      <h2>What it does</h2>
+    </header>
+    <ul class="list">
+      <li>One game action per touch, key press or dial step</li>
+      <li>Live ship state: gear, VTOL, lights, doors, speed, altitude, heading, fuel, power, shields, hull, master mode, quantum drive, warning lamps, flight assists, weapons, countermeasures</li>
+      <li>On foot: health, oxygen, hunger, thirst, location, jurisdiction, CrimeStat, wallet, contract</li>
+      <li>Stations: Fly, Fight, Work, Systems, On Foot, switching with the game</li>
+      <li>Quick bar and status strip on every station</li>
+      <li>Alerts with sound and vibration, per severity</li>
+      <li>Four themes; English, Spanish, French, German</li>
+      <li>Stream Deck plugin, Android app, room lights</li>
+    </ul>
+  </div>
+</section>
+
+<section id="faq">
   <div class="wrap narrow">
     <header class="sec-head">
       <p class="kicker">FAQ</p>
       <h2>Questions</h2>
     </header>
-    <details><summary>What do I need?</summary><p>A Windows PC that runs Star Citizen, and a tablet, phone or Stream Deck on the same home network. SpoolUp runs on the PC; the deck opens in the device's browser or the Android app.</p></details>
-    <details><summary>Does it work with older game versions?</summary><p>Yes, in keys mode. Game Telemetry arrived with Star Citizen 5.0. On older versions, SpoolUp presses your own keybinds, and the live readouts stay dark until the game supports them.</p></details>
-    <details><summary>Does it press keys by itself?</summary><p>Never. Every press comes from a touch, once. Alerts and lights only show things; they don't press anything. Keys go to Star Citizen only while it's the window in front, and a key that went down always comes back up.</p></details>
-    <details><summary>Does it need the internet or an account?</summary><p>No. Everything stays on your PC and your home network. The only outgoing request is an update check against GitHub, which you can turn off.</p></details>
-    <details><summary>Can I use more than one device?</summary><p>Yes. Pair a tablet, a phone and a Stream Deck at once; each one follows the game on its own, and the SpoolUp window lists them all so you can remove any of them.</p></details>
-    <details><summary>How well tested is it?</summary><p>SpoolUp 3 is new. It has been tested end to end against a simulated game. If something doesn't work with yours, please open an issue on GitHub.</p></details>
-    <details><summary>Is it really free?</summary><p>Yes. SpoolUp is open source under the MIT license. There's nothing to buy and no account to make.</p></details>
+    <details><summary>What do I need?</summary><p>A Windows 10 or 11 PC with Star Citizen, and a tablet, phone or Stream Deck on the same home network.</p></details>
+    <details><summary>Older game versions?</summary><p>Before Star Citizen 5.0 there is no Game Telemetry: SpoolUp presses your keybinds and the live readouts stay dark.</p></details>
+    <details><summary>More than one device?</summary><p>Yes. Each paired device is listed in the SpoolUp window and can be removed there.</p></details>
   </div>
 </section>
 
 <section class="final">
   <div class="wrap center">
     <img src="icon.svg" alt="" width="64" height="64" loading="lazy">
-    <h2>Spool up.</h2>
-    <p class="sec-lede">One small app on your PC. Any tablet or phone you already have.</p>
+    <h2>Download</h2>
     <div class="cta center">
       <a class="btn btn-primary" href="https://github.com/xattribution/SpoolUp/releases/latest">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span><b>Download for Windows</b><small>Free · Windows 10 and 11</small></span>
+        <span><b>Download</b><small>Windows 10 and 11</small></span>
       </a>
       <a class="btn btn-ghost" href="https://github.com/xattribution/SpoolUp">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path d="m8 7-5 5 5 5m8-10 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span><b>Source on GitHub</b><small>MIT license</small></span>
+        <span><b>Source</b><small>GitHub · MIT license</small></span>
       </a>
     </div>
   </div>
@@ -318,9 +326,8 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <p><b>SpoolUp</b> is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games or Roberts Space Industries. Star Citizen is a trademark of Cloud Imperium Rights LLC.</p>
-    <p class="foot-links"><a href="https://github.com/xattribution/SpoolUp">GitHub</a><a href="https://github.com/xattribution/SpoolUp/releases/latest">Releases</a><a href="https://github.com/xattribution/SpoolUp/issues">Report a problem</a><a href="https://github.com/xattribution/SpoolUp/blob/main/LICENSE">MIT license</a></p>
-    <p class="fine">This page makes no requests to any other site: no fonts, analytics or trackers.</p>
+    <p>Unofficial. Not affiliated with Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC.</p>
+    <p class="foot-links"><a href="https://github.com/xattribution/SpoolUp">GitHub</a><a href="https://github.com/xattribution/SpoolUp/releases/latest">Releases</a><a href="https://github.com/xattribution/SpoolUp/issues">Report a problem</a><a href="https://github.com/xattribution/SpoolUp/blob/main/docs/PRIVACY.md">Privacy</a><a href="https://github.com/xattribution/SpoolUp/blob/main/docs/TERMS.md">Terms</a><a href="https://github.com/xattribution/SpoolUp/blob/main/LICENSE">MIT license</a></p>
   </div>
 </footer>
 </body>

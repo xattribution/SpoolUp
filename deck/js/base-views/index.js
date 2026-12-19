@@ -101,9 +101,9 @@ export function baseView(model, api) {
 
 /** Station-level empty states: "waiting" (no game), "noship" (on foot), "notelemetry". */
 export function emptyState(kind, api) {
-  const msg = { waiting: ["empty.waiting", "empty.waitingSub", "pilot"], noship: ["empty.noship", "empty.noshipSub", "foot"], dead: ["empty.dead", "empty.deadSub", "destruct"] }[kind];
+  const msg = { waiting: ["empty.waiting", "empty.waitingSub", "pilot"], noship: ["empty.noship", "empty.noshipSub", "foot"], dead: ["empty.dead", null, "destruct"] }[kind];
   if (!msg) return null;
-  const el = h("div", { class: "su-b-empty", data: { kind } }, api.icon(msg[2], "su-b-empty-ico"), h("h2", { text: api.t(msg[0]) }), h("p", { text: api.t(msg[1]) }));
+  const el = h("div", { class: "su-b-empty", data: { kind } }, api.icon(msg[2], "su-b-empty-ico"), h("h2", { text: api.t(msg[0]) }), msg[1] ? h("p", { text: api.t(msg[1]) }) : null);
   if (kind === "noship") {
     const go = h("button", { class: "su-b-btn su-b-go", type: "button" }, h("span", { class: "su-b-label", text: api.t("empty.goFoot") }));
     api.bind(go, { mode: "tap", onFire: () => api.stations.select("foot") });

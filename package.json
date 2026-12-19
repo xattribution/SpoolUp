@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": "github:xattribution/SpoolUp",
   "scripts": {
-    "check": "go vet ./... && go test ./... && node tools/catalog/check.js && node --no-warnings deck/js/core/rules.test.mjs && node --no-warnings deck/js/core/actions.test.mjs && node --no-warnings deck/js/core/alerts.test.mjs && node --no-warnings deck/js/core/check-models.mjs",
+    "check": "go vet ./... && go test ./... && node tools/catalog/check.js && node --no-warnings deck/js/core/rules.test.mjs && node --no-warnings deck/js/core/actions.test.mjs && node --no-warnings deck/js/core/alerts.test.mjs && node --no-warnings deck/js/core/check-models.mjs && node tools/copycheck.mjs",
     "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1",
     "demo": "go run ./cmd/spoolup --demo tour --dev . --console --no-tray"
   }

@@ -1,19 +1,11 @@
 # SpoolUp
 
-SpoolUp turns a tablet, a phone or a Stream Deck into a control deck for Star
-Citizen. You run one small program, `SpoolUp.exe`, on your gaming PC; your
-devices connect to it over your home network. Every touch presses one game
-action, and the deck shows what the game reports back: landing gear, power,
-shields, quantum drive, warning lamps, your health and location, and alerts
-when something needs you. It's free, open source, and an unofficial fan
-project.
-
-> **Status:** SpoolUp 3.0 is new. It has been tested end to end against a
-> simulated game; reports from the first players on the real game are very
-> welcome ([open an issue](https://github.com/xattribution/SpoolUp/issues)).
+SpoolUp is a control deck for Star Citizen on a tablet, phone or Stream Deck.
+A program on the gaming PC presses one game action per touch and sends the
+game's live state to the deck.
 
 <p align="center">
-  <img src="docs/img/deck-meridian.png" alt="The deck on a tablet in the Meridian theme: landing gear, quantum drive, shields and warning lamps" width="100%">
+  <img src="docs/img/deck-meridian.png" alt="The deck on a tablet in the Meridian theme: the Fight station with shields, weapons, targeting and a missile alert" width="100%">
 </p>
 
 <table>
@@ -23,292 +15,185 @@ project.
 <td><img src="docs/img/deck-deadfront-brass.png" alt="The Deadfront Brass theme"></td>
 </tr>
 <tr>
-<td><img src="docs/img/bridge.png" alt="The SpoolUp window on the PC: two devices linked, Star Citizen live, the setup checks and a QR code"></td>
+<td><img src="docs/img/window.png" alt="The SpoolUp window on the PC: devices, Star Citizen state, setup checks and a QR code"></td>
 <td><img src="docs/img/phone.png" alt="The deck on a phone"></td>
 <td><img src="docs/img/streamdeck.png" alt="SpoolUp on a Stream Deck"></td>
 </tr>
 </table>
 
-**Contents:** [Set up](#set-up-in-a-minute) · [What you get](#what-you-get) ·
-[How pressing works](#how-pressing-works-and-why-its-safe) ·
-[Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) ·
-[Building from source](#building-from-source) · [Credits](#credits-and-disclaimer)
+## Download
 
-## Set up in a minute
+[`SpoolUp.exe`](https://github.com/xattribution/SpoolUp/releases/latest) for
+Windows 10 and 11. The same release has the Stream Deck plugin
+(`SpoolUp.streamDeckPlugin`) and the Android app (`SpoolUp-<version>.apk`).
 
-You need Windows 10 or 11 on the gaming PC, and a tablet or phone on the same
-home network.
+## Set up
 
-1. **Download [`SpoolUp.exe`](https://github.com/xattribution/SpoolUp/releases/latest)
-   and run it.** There is nothing to install: keep the file wherever you like.
-   The SpoolUp window opens and an icon appears in the notification area.
-   Windows may ask whether SpoolUp may use your network; allow it on private
-   networks so your devices can reach the PC.
-2. **Click Turn on next to Live data** in the SpoolUp window. This adds three
-   documented settings to the game's `user.cfg` (Game Telemetry on, Game
-   Telemetry Actions on, and Game Telemetry Debug Info on, which adds frame
-   rate and ping), keeping a backup; **Undo** takes them out again. It needs
-   Star Citizen 5.0 or newer and takes effect the next time the game starts.
-   On older versions SpoolUp presses your own keybinds instead, and the live
-   readouts stay dark. If the game runs with live data on but SpoolUp can't
-   find its passphrase, the row asks you to paste it (Star Citizen shows it in
-   its telemetry options); SpoolUp keeps it encrypted for your Windows account.
-3. **Connect a device.** Scan the QR code in the SpoolUp window with the
-   tablet's or phone's camera, or open the SpoolUp Android app, which finds the
-   PC by itself (you confirm it with **Allow** in the SpoolUp window after
-   checking the PIN). The deck opens in the browser, and the device stays
-   paired.
+You need the gaming PC and a tablet or phone on the same home network.
 
-Optional:
+1. Run `SpoolUp.exe`. No installer. The SpoolUp window opens and an icon
+   appears in the notification area. If Windows asks about network access,
+   allow private networks.
+2. In the SpoolUp window, click **Turn on** next to **Live data**. Needs Star
+   Citizen 5.0 or newer; takes effect at the next game start.
+3. Scan the QR code in the SpoolUp window with the tablet or phone camera. Or
+   open the Android app, pick the PC, and click **Allow** in the SpoolUp
+   window when the PIN matches.
 
-- **Stream Deck:** download `SpoolUp.streamDeckPlugin` from the same release
-  and double-click it. It finds SpoolUp on the same PC and pairs itself, and
-  it comes with a ready-made profile for each Stream Deck model.
-- **Room lights:** in the SpoolUp window, **Lights** → **Discover** (or add one
-  yourself). Your lights then glow with the game's alerts.
-- **Start with Windows:** off until you turn it on in **Settings** or in the
-  tray icon's menu.
+If the window shows **Paste passphrase**, copy the telemetry passphrase from
+the game's telemetry options and paste it.
 
-SpoolUp keeps its settings and paired devices in `%APPDATA%\SpoolUp` and its
-log in `%APPDATA%\SpoolUp\logs`. To remove SpoolUp, first click **Undo** for
-live data (if you want the game's `user.cfg` back as it was) and turn off
-**Start with Windows**, then quit it and delete `SpoolUp.exe` and that folder.
-A firewall rule added by **Fix** is named "SpoolUp" in Windows Defender
-Firewall's inbound rules.
+**Start with Windows** is off until you turn it on in **Settings**.
 
-## What you get
+## What it does
 
-**Live game state**, read from Star Citizen's official Game Telemetry while
-it's on:
+- Presses one Star Citizen action per touch, key press or dial step.
+- Shows live state: landing gear, VTOL, lights, doors, speed, altitude,
+  heading, G, hydrogen and quantum fuel, boost, power per system, shields by
+  face, hull, master mode, quantum drive, the ten warning lamps, flight
+  assists, weapon groups, countermeasures; on foot health, oxygen, hunger,
+  thirst, temperature, location, jurisdiction, armistice, CrimeStat, wallet,
+  contract.
+- Shows values the game doesn't report as unknown.
+- Five stations: **Fly**, **Fight**, **Work** (mining, salvage, scanning),
+  **Systems**, **On Foot**. With **Follow the game** on, the deck switches
+  station with your seat and mode.
+- Quick bar on every station: mobiGlas, Star Map, chat, contacts, third
+  person, lights, ATC, push-to-talk, operator mode, master mode; on foot
+  flashlight, helmet, inventory.
+- Status strip: warning lamps, hull, shields, hydrogen, location. Tap a lamp to
+  open its station.
+- Alerts with sound and vibration, set per severity on each device: missile
+  inbound, taking fire, shields low, hull critical, fuel low, gear up low and
+  slow, gear down at speed, armistice zone, CrimeStat, oxygen, health, hunger,
+  thirst, unbreathable air, radiation, quantum ready, arrived, contract ending,
+  death, incapacitated, system faults, poor connection.
+- Four themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
+- English, Spanish, French and German.
+- Demo with a simulated game: `SpoolUp.exe --demo` (presses no keys), or the
+  demo on the website.
 
-- the game: in menu or in game, frame rate, ping, server
-- you: health, oxygen, hunger and thirst, temperature, location and
-  jurisdiction, armistice, CrimeStat, wallet, your contract and its timer
-- your ship (as pilot): landing gear and VTOL, lights, doors and locks, speed,
-  altitude, heading, G, hydrogen and quantum fuel, boost, the power of each
-  system, shields by face, hull, master mode, the quantum drive from spool to
-  arrival, the ten warning lamps and the flight assists (coupled, ESP, G-safe,
-  speed limiter and more)
-- weapons: the weapon groups, gimbals, missiles and countermeasures
+## Stream Deck
 
-Readouts the game doesn't report stay visibly "unknown", never "off". A few
-toggles the game doesn't report (flight ready, helmet, flashlight, port locks)
-are shown as SpoolUp's best guess and drawn differently, so you can tell.
+Needs the Stream Deck app 7.1 or newer. Double-click
+`SpoolUp.streamDeckPlugin`; it pairs with SpoolUp on the same PC and installs
+a profile per Stream Deck model.
 
-**Alerts** from that state, with sound and vibration on the device (you
-choose, by severity, which ones show, sound and vibrate): missile inbound, taking fire, shields low, hull critical,
-hydrogen or quantum fuel low, boost depleted, gear up while low and slow, gear
-down at speed, entering or leaving an armistice zone, CrimeStat, oxygen and
-health low, hungry and thirsty, unbreathable air, radiation, quantum ready and
-arrived, contract ending soon, you died or are incapacitated, a system fault
-on the warning panel, and a poor connection. Alerts never cover your
-controls, and an alert never presses anything.
+- Keys: any catalog action with its state, gauges, single warning lamps, the
+  top alert, quantum drive, shield faces, info (location, CrimeStat,
+  contract), saved camera views, link status.
+- Profiles: a page per station plus **Camera**. The + XL and XL layouts are
+  the full set; the 15-key gets each page's main keys; Mini, + and Neo a
+  short layout.
+- Dials (Stream Deck + and + XL): instruments, ship, power, quantum, operator
+  mode, camera. The camera dial moves one step per detent.
+- A refused press shows the reason: FOCUS, UNBOUND, SEAT, MODE, RATE or OFF.
 
-**Four themes**, each its own way of drawing and operating the same controls:
+## Android
 
-- **Meridian:** a glass flight instrument, deep blue-black with one electric
-  cyan.
-- **Ironclad:** a warship's engineering console, with guarded toggle switches,
-  rotary selectors, dials and lamps.
-- **Deadfront Steel:** one console of black glass in a machined steel frame;
-  legends stay dark until their lamp lights them, with faders, a panel-bus dial
-  and a guarded pull handle.
-- **Deadfront Brass:** the same console in cream enamel and engraved brass,
-  with guilloché dials, a quantum telegraph and green glass jewels; its night
-  dim turns the enamel to a warm oxblood.
+`SpoolUp-<version>.apk` on the releases page. It finds the PC on the network,
+keeps the screen on, vibrates, and stays paired when the PC's address changes.
+On iPad and iPhone use Safari: scan the QR code, then **Share → Add to Home
+Screen**.
 
-**Five stations** that follow the game: **FLY**, **FIGHT**, **WORK** (mining,
-salvage and scanning), **SYSTEMS** and **ON FOOT**. With **Follow the game** on,
-the deck switches to the station for what you're doing (flying, in a turret or
-under fire, in an operator mode, on foot), and you can always pick one
-yourself. Every station has a **quick bar** (mobiGlas, Star Map, chat,
-contacts, third person, lights, ATC, push-to-talk, the operator and master
-modes; flashlight, helmet and inventory on foot) and a **status strip** with
-the ten warning lamps, hull, shields, hydrogen and where you are; tap a lamp
-to go to what deals with it. English, Español, Français and Deutsch.
+## Lights
 
-**Stream Deck** (free plugin, Stream Deck app 7.1 or newer): keys for any
-catalog action with its live state, gauges (hull, shields, fuel, speed,
-altitude, heading, health, ping…), single warning lamps, the top alert,
-the quantum drive, the shield faces, info (location, CrimeStat, contract),
-saved camera views and the link status. The ready-made profiles are laid out
-for the Stream Deck + XL and XL first: a page per station (Fly, Fight, Work,
-Systems, On Foot) plus a **Camera** page, with the page keys, Follow, Alerts
-and Status in the same place on every page and the keys in groups with room
-between them. The 15-key gets each page's top tasks; the Mini, + and Neo a
-simple layout. Dials on the Stream Deck + and + XL show instruments, ship,
-power, quantum and operator modes, and a **Camera dial** zooms, changes the
-field of view, orbits, tilts, focuses or raises the camera one step per detent
-you turn. A refused press says why in one word (FOCUS, UNBOUND, SEAT, MODE,
-RATE, OFF).
-**Room lights** that follow the game: WLED, Philips Hue, Govee (LAN control),
-Razer Chroma (through Synapse on the PC), OpenRGB and Home Assistant. They
-show the most serious alert and what you're doing (in combat, in quantum, in
-an armistice zone, dead). They only show; they never press anything.
+WLED, Philips Hue, Govee (LAN control), Razer Chroma (through Synapse),
+OpenRGB and Home Assistant. In the SpoolUp window: **Lights → Discover**, or
+**Add**. Lights show the most serious alert and the current activity (combat,
+quantum, armistice, dead). They press nothing.
 
-**A demo** with a simulated game: `SpoolUp.exe --demo` on the PC (it presses no
-keys), or the deck's demo on the website, no PC needed.
+## Keys and the game's API
 
-## How pressing works, and why it's safe
+Each touch is one press of one action. SpoolUp has no macros, sequences,
+repeats or timed presses, and alerts press nothing. A press reaches the game
+one of two ways:
 
-Every touch, key press or dial step is **one press of one action**. SpoolUp
-has no macros, no sequences, no repeats and nothing that presses on a timer or
-because of what the game reports. A press reaches the game in one of two ways:
+1. **Game API.** With live data on, actions the game lists as triggerable go
+   through `TriggerGameAction`. Star Citizen doesn't need to be in front.
+   Exceptions: eject, self-destruct, emergency exit, quantum engage and the
+   other red buttons need the game in front.
+2. **Your keybind.** Other actions press the key bound in Star Citizen (or the
+   default key) once with Windows `SendInput`, only while Star Citizen is the
+   window in front. Otherwise the press is refused.
 
-1. **Through the game's own API.** When live data is on and the game lists the
-   action as one a client may trigger, SpoolUp asks the game to do it
-   (`TriggerGameAction`). No keys are involved, and Star Citizen doesn't need
-   to be the window in front, except for the dangerous actions (eject,
-   self-destruct, emergency exit, engaging the quantum drive and the other
-   red buttons), which need it in front either way. When the game answers
-   that it did nothing (the action isn't active from your seat, or it
-   failed), SpoolUp presses your keybind for it once instead, and keeps using
-   the keybind for it until the game restarts. When the game's answer is
-   unclear, nothing is pressed a second time.
-2. **Through your own keybind.** Otherwise SpoolUp presses the key you bound
-   to that action in Star Citizen (or the game's default key), once, with
-   Windows' `SendInput`, and **only while Star Citizen is the window in
-   front**. A press while another window is in front is refused, not sent
-   elsewhere.
+If the game doesn't act on an API press (the action isn't available from your
+seat, or it fails), SpoolUp presses the keybind once instead and uses the
+keybind for that action until the game restarts. An unclear answer presses
+nothing a second time.
 
-A key that went down always comes up: held keys are let go when Star Citizen
-leaves the front, when the device that held them disconnects or goes quiet,
-and after two minutes at most.
+Held keys are released when Star Citizen leaves the front, when the device
+that held them disconnects, and after two minutes at most.
 
-**The game is never touched.** SpoolUp doesn't read or change the game's
-memory, inject anything, hook into the game or talk to its servers. The only
-game files it reads are your keybinds (`actionmaps.xml`), the telemetry
-settings and passphrase (`user.cfg` and your profile's `attributes.xml`) and
-the version (`build_manifest.id`); to find the game it also reads the RSI
-Launcher's log, and while the game runs, the new lines of its `Game.log` (for
-the telemetry service's port). It writes game files only when you click for it:
+Game files SpoolUp reads: `actionmaps.xml` (keybinds), `user.cfg` and the
+profile's `attributes.xml` (telemetry settings and passphrase),
+`build_manifest.id` (version), the RSI Launcher log and new lines of
+`Game.log` (telemetry port). It doesn't read or change game memory or talk to
+the game's servers.
 
-- **Turn on live data** adds the telemetry lines at the end of the game's
-  `user.cfg`, between two SpoolUp comment lines, after saving a timestamped
-  backup next to it. **Undo** removes exactly those lines.
-- **Install keybind profile** (optional) writes `SpoolUp-Keyboard.xml` into the
-  game's `Controls\Mappings` folder: your current binds plus keys for the few
-  actions that have no default key, which you then load in the game yourself
-  (Options → Keybindings → Advanced Controls Customization → Control
-  Profiles). **Remove profile** deletes the file.
-- **`SpoolUp.exe --undo-game-setup`** takes both back for every copy of the
-  game it finds, and prints what it did (see Troubleshooting).
+Game files SpoolUp writes, only on your click:
 
-**Devices must be paired.** A device pairs by scanning the QR code (a one-time
-code that expires after 10 minutes) or by being approved on the PC with a
-PIN. Each device gets its own token, which you can see and remove in the
-SpoolUp window. The SpoolUp window and its settings answer only the PC itself.
+- **Turn on** (live data): adds telemetry lines to the end of `user.cfg`
+  between two SpoolUp comment lines, after a timestamped backup. **Undo**
+  removes them.
+- **Install keybind profile**: writes `SpoolUp-Keyboard.xml` to the game's
+  `Controls\Mappings` folder. Load it in game:
+  1. Options → Keybindings → Advanced Controls Customization.
+  2. Control Profiles.
+  3. Select **SpoolUp Keyboard**.
 
-## Privacy
+  **Remove profile** deletes the file.
+- `SpoolUp.exe --undo-game-setup` removes both from every game install it
+  finds.
 
-- Game data stays on your PC and the devices you pair on your home network.
-  There are no accounts, no analytics and no tracking.
-- The only request SpoolUp makes to the internet is the **update check**: once
-  at start and once a day it asks GitHub for the latest release's version
-  number, sending nothing about you. Turn it off in **Settings** →
-  **Check for updates**. SpoolUp never downloads or installs anything itself.
-- **Lights** talk only to the devices you add, on your network or your PC.
-- Fonts are built in; the deck loads nothing from other sites.
-- **Copy diagnostics** (in the SpoolUp window's **Log**) and `SpoolUp.exe --diagnose`
-  make a report for a bug report with no IP addresses, names, tokens, codes or
-  passphrase. Nothing leaves your PC unless you post it yourself.
-
-Questions about privacy or support: [GitHub issues](https://github.com/xattribution/SpoolUp/issues).
+Devices pair with a one-time QR code (expires after 10 minutes) or by approval
+with a PIN. Each device has its own token, listed and removable in the
+window. The window's API answers only on the PC itself.
 
 ## Troubleshooting
 
-The SpoolUp window checks the usual problems itself and says what to do. The
-common ones:
+| Message | Fix |
+|---|---|
+| Public network / Windows Firewall blocks SpoolUp | Click **Fix** and confirm in Windows. Or set the network to Private. |
+| Star Citizen runs as administrator | Start Star Citizen normally, or run SpoolUp as administrator. API presses aren't affected. |
+| Star Citizen refused live data | Click **Repair**, then restart the game. |
+| Live data stays off | Needs Star Citizen 5.0+, a game restart, and the right **Game folder** in Settings. In game: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry. |
+| Not in this game build | This game version has no telemetry service. SpoolUp uses keybinds. |
+| user.cfg is linked to another file | Add the listed lines to the end of that file yourself. |
+| Star Citizen not in front (deck) | Click into the game. |
+| No key bound | Bind the action in game, or click **Install keybind profile**. |
+| Game actions off | Click **Turn on**, then restart the game. |
 
-- **"Windows marks this network Public" or "Windows Firewall blocks
-  SpoolUp":** devices can't reach the PC. Click **Fix**; Windows asks you to
-  confirm, then SpoolUp is allowed on your local network. (Or set your network
-  to Private in Windows' settings.)
-- **"Star Citizen runs as administrator":** Windows then drops key presses
-  from programs that aren't. Start Star Citizen normally, or run SpoolUp as
-  administrator too. Presses through the game's API aren't affected.
-- **"Star Citizen refused live data":** your `user.cfg` sets a telemetry
-  passphrase SpoolUp doesn't know. Click **Repair**, then restart the game.
-- **Live data stays off:** it needs Star Citizen 5.0 or newer, takes effect
-  only at the next game start, and the game must be the copy SpoolUp found
-  (Settings → **Game folder**). In game you can check **Options → Comms, FOIP,
-  VR & Head Tracking → Game Telemetry**.
-- **"This build has no live data":** the game's own log says this version of
-  Star Citizen has no telemetry service. Nothing to fix on your side; SpoolUp
-  presses your keybinds.
-- **"user.cfg is linked to another file":** you share one `user.cfg` between
-  game channels with a link, and SpoolUp won't break it. Add the three lines
-  the message lists to the end of that file yourself.
-- **"Star Citizen isn't in front" on the deck:** the action has no API route
-  (or is one of the dangerous ones), so SpoolUp presses its key, and only
-  while the game is the window in front. Click into the game.
-- **Uninstalling, or taking back what SpoolUp changed in the game:** run
-  `SpoolUp.exe --undo-game-setup` from a terminal. It removes SpoolUp's lines
-  from every copy's `user.cfg` and the SpoolUp keybind profile file, leaves
-  everything else alone, prints what it did, and works whether SpoolUp is
-  running or not.
-- **"No key bound":** the action has no key. Bind one in the
-  game, or click **Install keybind profile** in the SpoolUp window.
-- **Anything else:** click **Log** → **Copy diagnostics** in the SpoolUp window and paste
-  it into an [issue](https://github.com/xattribution/SpoolUp/issues). The log
-  is in `%APPDATA%\SpoolUp\logs\spoolup.log`.
+To undo SpoolUp's game changes: `SpoolUp.exe --undo-game-setup`.
 
-## FAQ
+To uninstall: click **Undo** for live data, turn off **Start with Windows**,
+quit SpoolUp, delete `SpoolUp.exe` and `%APPDATA%\SpoolUp`. A firewall rule
+added by **Fix** is named "SpoolUp" in Windows Defender Firewall's inbound
+rules.
 
-**Is it allowed?** SpoolUp uses the Game Telemetry service Cloud Imperium
-publishes for third-party tools
-([official documentation](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/))
-and is built to follow the Star Citizen Developer Terms. They say: *"The
-player controls each action. Display only permitted data to the player it
-concerns. Send only documented commands that the player deliberately
-initiates, including through a physical button or accessible input. A display
-may update automatically in response to telemetry. That update must never
-trigger a gameplay action."* and *"Do not automate gameplay, use bots or
-prohibited macros"*. That's how SpoolUp works: one deliberate touch, one press,
-and live data only ever changes what you see. Where the game offers no API
-route, SpoolUp presses your own keybind once, as a keyboard would. This is not
-legal advice, and SpoolUp is not endorsed by Cloud Imperium Games.
+For anything else: **Log → Copy diagnostics** in the SpoolUp window, then
+open an [issue](https://github.com/xattribution/SpoolUp/issues). The log is
+in `%APPDATA%\SpoolUp\logs\spoolup.log`.
 
-**Is it free?** Yes, all of it, including the Stream Deck plugin and the
-Android app, and it stays free: the Developer Terms ask that tools for Star
-Citizen and all their features stay free, with no fees, ads, paywalls or paid
-bundles. SpoolUp is MIT licensed.
+## Build from source
 
-**iPad or iPhone?** Use Safari: scan the QR code, then **Share → Add to Home
-Screen** for a full-screen deck that opens like an app. There is no iOS app.
-
-**Android?** The SpoolUp app (`SpoolUp-<version>.apk` on the releases page)
-finds the PC by itself, keeps the screen on, vibrates properly and keeps you
-paired when the PC's address changes. Chrome works too.
-
-**Can I still use SpoolUp 2's layouts, voice commands or themes?** No: 3.0 is a
-rewrite around the game's live data, and some 2.x features aren't in it (see
-[CHANGELOG.md](CHANGELOG.md)). SpoolUp 2's releases stay on the releases page.
-
-## Building from source
-
-You need Go (the version in `go.mod` or newer) and, for the checks, Node.js 20
-or newer. From the repository:
+Needs Go (the version in `go.mod` or newer) and Node.js 20 or newer for the
+checks.
 
 ```
 powershell -File scripts\build.ps1                 # checks, then dist\SpoolUp.exe and the Stream Deck plugin
 go run ./cmd/spoolup --demo --dev . --console      # run from source with a simulated game
 ```
 
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) explains the architecture, the
-checks and releases; [docs/PROTOCOL.md](docs/PROTOCOL.md) is the protocol
-decks and plugins speak; [deck/README.md](deck/README.md) covers the deck and
-writing a theme; [docs/ANDROID.md](docs/ANDROID.md) the Android app.
-Security problems: [SECURITY.md](SECURITY.md).
+Architecture, checks and releases: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md). Deck and themes:
+[deck/README.md](deck/README.md). Android: [docs/ANDROID.md](docs/ANDROID.md).
+Security: [SECURITY.md](SECURITY.md).
 
-## Credits and disclaimer
+## Privacy and Terms
 
-SpoolUp is an unofficial fan project, made by players. This project is
-unofficial and independent. It is neither endorsed nor supported by Roberts
-Space Industries or Cloud Imperium Games, and it is not affiliated with them.
-Star Citizen, Roberts Space Industries and Cloud Imperium are trademarks of
-Cloud Imperium Games. SpoolUp uses no game artwork or logos: its icons and
-themes are its own.
+[Privacy](docs/PRIVACY.md) · [Terms](docs/TERMS.md) · [MIT license](LICENSE) ·
+[Third-party notices](THIRD-PARTY-NOTICES.md)
 
-SpoolUp is [MIT licensed](LICENSE). The fonts and other third-party parts are
-listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Unofficial. Not affiliated with Cloud Imperium Games. Star Citizen is a
+trademark of Cloud Imperium Games.

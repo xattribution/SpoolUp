@@ -1,7 +1,6 @@
-// Package spoolup holds the files SpoolUp.exe serves: the deck (with the
-// Bridge page under deck/bridge) and the shared data (action catalog,
-// stations, alert rules). They are embedded so the core is one file; --dev
-// serves the same folders from disk instead.
+// Package spoolup holds the files SpoolUp.exe serves: the deck and the shared
+// data (action catalog, stations, alert rules). They are embedded so the core
+// is one file; --dev serves the same folders from disk instead.
 package spoolup
 
 import (
@@ -21,7 +20,7 @@ var desktop embed.FS
 // Desktop holds assets/fonts/*.ttf and assets/icon/spoolup.ico.
 func Desktop() fs.FS { return desktop }
 
-// Deck is the deck/ folder: the deck at its root, the Bridge at bridge/.
+// Deck is the deck/ folder.
 func Deck() fs.FS { return sub("deck") }
 
 // Data is the data/ folder: actions.json, stations.json, alerts.json and the rest.

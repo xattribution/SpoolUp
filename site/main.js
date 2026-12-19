@@ -120,7 +120,7 @@
     var next = new Image();
     next.onload = next.onerror = function () { img.src = tab.dataset.img; img.alt = tab.dataset.alt; img.classList.remove("swap"); };
     next.src = tab.dataset.img;
-    tryLink.textContent = "Try " + tab.querySelector("b").textContent + " live";
+    tryLink.textContent = tab.querySelector("b").textContent + " demo";
     tryLink.dataset.theme = tab.dataset.theme;
   };
   Array.prototype.forEach.call(tabs, function (t, i) {

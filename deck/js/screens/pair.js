@@ -21,7 +21,6 @@ export function showPairing(root, { error = "" } = {}) {
   const card = h("div", { class: "su-card" },
     h("p", { class: "su-eyebrow", text: "SpoolUp" }),
     h("h1", { text: t("pair.title") }),
-    h("p", { class: "su-sub", text: t("pair.sub") }),
     h("ol", { class: "su-steps" },
       h("li", {}, h("b", { text: t("pair.qr") }), h("span", { text: t("pair.qrSub") })),
       h("li", {}, h("b", { text: t("pair.approve") }), h("span", { text: t("pair.approveSub") }))),

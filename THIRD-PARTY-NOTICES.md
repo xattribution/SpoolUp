@@ -23,7 +23,7 @@ license beside them in [assets/fonts/OFL.txt](assets/fonts/OFL.txt).
 
 | font | where | author | copyright |
 |---|---|---|---|
-| Saira, Saira Semi Condensed | `deck/fonts/` (every theme, the Bridge) | Omnibus-Type (Héctor Gatti and the Omnibus-Type team) | Copyright 2016 The Saira Project Authors |
+| Saira, Saira Semi Condensed | `deck/fonts/` (every theme) | Omnibus-Type (Héctor Gatti and the Omnibus-Type team) | Copyright 2016 The Saira Project Authors |
 | Saira, Saira Semi Condensed (Medium, SemiBold) | `assets/fonts/` (SpoolUp's window, inside `SpoolUp.exe`) | Omnibus-Type (Héctor Gatti and the Omnibus-Type team) | Copyright 2020 The Saira Project Authors |
 | Barlow Condensed | `deck/themes/ironclad/fonts/` | Jeremy Tribby | Copyright 2017 The Barlow Project Authors |
 | DSEG7 Classic | `deck/themes/ironclad/fonts/` | keshikan | Copyright (c) 2017, keshikan, with Reserved Font Name "DSEG" |

@@ -86,8 +86,8 @@ func (s *trayShell) NotifyPending(name, pin string) {
 	s.Notify("SpoolUp", winui.PendingText(lang, name, pin))
 }
 
-// OpenBridge is app.BridgeOpener: the core's "show the window".
-func (s *trayShell) OpenBridge(string) { s.show() }
+// OpenWindow is app.WindowOpener: the core's "show the window".
+func (s *trayShell) OpenWindow() { s.show() }
 
 // syncAutostart makes the registry and the setting agree at start. The Run
 // key is what Windows acts on, so it wins; when it is on, it is written again

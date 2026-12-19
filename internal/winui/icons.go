@@ -9,8 +9,7 @@ import (
 )
 
 // The window's line icons: SpoolUp's own set (data/icons.json, on a 48 grid)
-// where it has the picture, and the Bridge page's few extras (on a 24 grid,
-// from deck/bridge/js/dom.js) for the rest.
+// where it has the picture, and a few extras on a 24 grid for the rest.
 
 var bridgeIcons = map[string]string{
 	"devices":  `<rect x="2.5" y="4.5" width="12" height="15" rx="2"/><rect x="15.5" y="8.5" width="6" height="11" rx="1.5"/><path d="M7.5 16.5h2"/>`,

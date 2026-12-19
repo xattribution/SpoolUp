@@ -29,7 +29,7 @@ built and signed. The rules every change keeps are in
 |---|---|---|
 | `SpoolUp.exe` (the core) | the gaming PC | one Go program: the telemetry client, the press path, the alert engine, the HTTP/WebSocket server for decks, DNS-SD, lights, the tray icon and SpoolUp's window |
 | Star Citizen | the gaming PC | serves Game Telemetry (gRPC, `127.0.0.1:2942`) when it's turned on; receives `TriggerGameAction` calls and `SendInput` keys |
-| SpoolUp's window | the gaming PC | a native Win32 window inside `SpoolUp.exe` (`internal/winui`), drawn by SpoolUp itself with GDI and GDI+; no browser engine. The older Bridge page (`/bridge/`, `deck/bridge/`) is still served on loopback, but nothing opens it |
+| SpoolUp's window | the gaming PC | a native Win32 window inside `SpoolUp.exe` (`internal/winui`), drawn by SpoolUp itself with GDI and GDI+; no browser engine |
 | decks | tablets, phones, the PC | the deck page from the core (`deck/`), in a browser or the Android app's WebView |
 | `spoolup-sd.exe` | the gaming PC | the Stream Deck plugin, started by the Stream Deck app; a protocol client of the core |
 
@@ -54,7 +54,7 @@ State only ever flows outward to displays; the only way into the game is
 |---|---|
 | `spoolup` (root, `assets.go`) | embeds `deck/`, `data/` and the window's fonts and icon (`assets/`), so the core is one file |
 | `cmd/spoolup` | `SpoolUp.exe`: flags, the single-instance lock, the desktop shell (window and tray), log file, `--diagnose` |
-| `internal/app` | the composition root: settings, pairing, catalog, state, rules, press path, game watcher, HTTP routes, `Control` (what the window and the Bridge routes call), diagnostics |
+| `internal/app` | the composition root: settings, pairing, catalog, state, rules, press path, game watcher, HTTP routes, `Control` (what the window and the `/api/bridge/*` routes call), diagnostics |
 | `internal/winui` | SpoolUp's window: its own thread and message loop, a small retained widget layer over GDI+ (shapes, icons from SVG paths) and GDI (ClearType text in Saira), per-monitor DPI, real EDIT controls for text fields; repaints only what changed |
 | `internal/dispatch` | the one press path: `TriggerGameAction` when listed, else the player's bind by keys with the focus check |
 | `internal/keys` | binds to scancodes, `SendInput`, press scheduling and guaranteed releases |
@@ -158,6 +158,7 @@ node deck/js/core/rules.test.mjs
 node deck/js/core/actions.test.mjs
 node deck/js/core/alerts.test.mjs
 node deck/js/core/check-models.mjs
+node tools/copycheck.mjs    # player-facing copy: banned phrases, em dashes, long sentences (warnings)
 ```
 
 `go test ./internal/telemetry` also checks every field number against CIG's

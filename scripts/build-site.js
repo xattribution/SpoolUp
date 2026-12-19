@@ -4,7 +4,7 @@
 //
 // - site/ is the page itself (index.html, style.css, main.js, img/*.webp);
 // - docs/img/*.png go to img/ (hero.png is the page's Open Graph image);
-// - the deck (deck/, without the Bridge, dev servers and tests) and the data files it reads
+// - the deck (deck/, without dev servers and tests) and the data files it reads
 //   go to demo/, so demo/?demo runs the real deck with its simulated game. The deck loads
 //   everything with relative URLs (data from "data/" next to index.html), so it works under
 //   a project site's /SpoolUp/ path as is;
@@ -31,9 +31,9 @@ fs.mkdirSync(OUT, { recursive: true });
 copy("site", ".");
 copy("docs/img", "img", (p, dir) => dir || /\.(png|jpe?g|webp|svg)$/i.test(p));
 
-// The deck as the demo. Left out: the Bridge (the PC window), dev servers, docs, node
+// The deck as the demo. Left out: dev servers, docs, node
 // checks and tests, and the stand-in catalog (data/actions.json is there).
-const deckSkip = [/^deck\/bridge(\/|$)/, /^deck\/fixtures(\/|$)/, /^deck\/dev-server\.mjs$/, /\.md$/, /\.test\.m?js$/, /^deck\/js\/core\/check-models\.mjs$/];
+const deckSkip = [/^deck\/fixtures(\/|$)/, /^deck\/dev-server\.mjs$/, /\.md$/, /\.test\.m?js$/, /^deck\/js\/core\/check-models\.mjs$/];
 copy("deck", "demo", (p) => !deckSkip.some((re) => re.test(p)));
 // Only the data files the deck reads (main.js, icons.js, i18n.js).
 const deckData = ["actions.json", "stations.json", "alerts.json", "icons.json", "i18n.json"];

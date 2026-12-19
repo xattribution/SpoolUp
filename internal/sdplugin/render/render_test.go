@@ -120,7 +120,7 @@ func TestEqualFacesDrawEqualSVG(t *testing.T) {
 }
 
 func TestTextFitting(t *testing.T) {
-	lines, size := wrapFit("GEAR UP — LOW AND SLOW", 126, 30, 15, 3)
+	lines, size := wrapFit("GEAR UP, LOW AND SLOW", 126, 30, 15, 3)
 	if len(lines) < 2 || len(lines) > 3 || size < 15 {
 		t.Fatalf("wrapped %q at %v", lines, size)
 	}

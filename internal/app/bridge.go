@@ -26,7 +26,7 @@ import (
 	"spoolup/internal/web"
 )
 
-// bridgeState is what the Bridge page needs that lives nowhere else: the pair
+// bridgeState is what the window needs that lives nowhere else: the pair
 // code on show, its QR code, the network check, and the change signal for
 // the event stream.
 type bridgeState struct {
@@ -505,17 +505,17 @@ func (a *App) deviceChange(err error, gone string) error {
 		return err
 	}
 	a.log.warnf("%v", err)
-	return fail(http.StatusInternalServerError, "SpoolUp couldn't save that change. Check that its folder isn't full or read-only.")
+	return fail(http.StatusInternalServerError, "Couldn't save. Check that SpoolUp's folder isn't full or read-only.")
 }
 
 // ApproveDevice lets a device that asked to connect in.
 func (a *App) ApproveDevice(id string) error {
-	return a.deviceChange(a.devices.Approve(id), "That request has expired. Ask the device to try again.")
+	return a.deviceChange(a.devices.Approve(id), "Request expired. Connect the device again.")
 }
 
 // DenyDevice turns a device's request down.
 func (a *App) DenyDevice(id string) error {
-	return a.deviceChange(a.devices.Deny(id), "That request has already gone.")
+	return a.deviceChange(a.devices.Deny(id), "Request already answered.")
 }
 
 // RemoveDevice forgets a paired device and closes its connections.
@@ -525,7 +525,7 @@ func (a *App) RemoveDevice(id string) error {
 		a.closeDevice(id)
 		a.log.infof("a device was removed; it has to pair again")
 	}
-	return a.deviceChange(err, "That device is already gone.")
+	return a.deviceChange(err, "Device already removed.")
 }
 
 // RenameDevice gives a paired device a new name (1 to 40 characters).
@@ -562,7 +562,7 @@ func (a *App) installToChange(channel string) (scfiles.Install, error) {
 	case !ok:
 		return in, fail(http.StatusNotFound, noInstall)
 	case a.o.Demo != "" && a.cfg.Get().GameDir == "":
-		return scfiles.Install{}, fail(http.StatusConflict, "The demo leaves Star Citizen's files alone. To try this, choose a game folder in Settings.")
+		return scfiles.Install{}, fail(http.StatusConflict, "Not in the demo. Choose a game folder in Settings.")
 	}
 	return in, nil
 }
@@ -668,7 +668,7 @@ var languages = map[string]bool{"": true, "en": true, "es": true, "fr": true, "d
 // but couldn't be saved still takes effect for this session.
 func (a *App) ChangeSettings(b SettingsChange) error {
 	if b.Language != nil && !languages[*b.Language] {
-		return fail(http.StatusBadRequest, "SpoolUp speaks English, Spanish, French and German.")
+		return fail(http.StatusBadRequest, "Language not available. Use en, es, fr or de.")
 	}
 	if b.PCName != nil {
 		name := strings.TrimSpace(*b.PCName)
@@ -712,7 +712,7 @@ func (a *App) ChangeSettings(b SettingsChange) error {
 	a.applySettings(old, cfg)
 	if err != nil {
 		a.log.warnf("settings: %v", err)
-		return fail(http.StatusInternalServerError, "The change works until SpoolUp quits, but it couldn't be saved: "+plainErr(err))
+		return fail(http.StatusInternalServerError, "Applied until SpoolUp quits; not saved: "+plainErr(err))
 	}
 	return nil
 }
@@ -858,7 +858,7 @@ func (a *App) TestLight(ctx context.Context, id, scene string) error {
 		ok = ok || s == scene
 	}
 	if !ok {
-		return fail(http.StatusBadRequest, "That isn't a scene SpoolUp knows.")
+		return fail(http.StatusBadRequest, "Unknown scene.")
 	}
 	if err := a.o.Lights.Test(ctx, id, scene); err != nil {
 		return fail(http.StatusBadGateway, sentence(err))
@@ -912,7 +912,7 @@ func (a *App) bridgeRelease(w http.ResponseWriter, r *http.Request) {
 // running one to do this instead of starting again.
 func (a *App) bridgeShow(w http.ResponseWriter, r *http.Request) {
 	web.JSON(w, http.StatusOK, map[string]any{"ok": true, "core": Version})
-	go a.openBridge()
+	go a.openWindow()
 }
 
 func (a *App) bridgeQuit(w http.ResponseWriter, r *http.Request) {
@@ -943,7 +943,7 @@ func (a *App) OpenDeck() error {
 // PC) and remembers it when it holds Star Citizen.
 func (a *App) LocateGame() (string, error) {
 	if !a.picking.TryLock() {
-		return "", fail(http.StatusConflict, "The folder picker is already open. Look for it behind this window.")
+		return "", fail(http.StatusConflict, "The folder picker is already open.")
 	}
 	defer a.picking.Unlock()
 	dir, err := pickFolder("Choose the StarCitizen folder (the one with LIVE in it)", a.cfg.Get().GameDir)
@@ -951,7 +951,7 @@ func (a *App) LocateGame() (string, error) {
 	case errors.Is(err, errCanceled):
 		return "", errCanceled
 	case err != nil:
-		return "", fail(http.StatusInternalServerError, "Windows couldn't show the folder picker. Type the folder in Settings instead.")
+		return "", fail(http.StatusInternalServerError, "Couldn't open the folder picker. Type the folder in Settings.")
 	}
 	found, ok := gameFolder(dir)
 	if !ok {
