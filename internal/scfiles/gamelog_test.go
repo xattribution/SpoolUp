@@ -67,6 +67,46 @@ func TestGameLogServiceLines(t *testing.T) {
 	}
 }
 
+func TestGameLogEntriesJoinContinuationLines(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Game.log")
+	// Already there at the first look: backlog.
+	appendFile(t, path, "<2026-12-19T11:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Contract Accepted: Kestrel Freight - Haul\" [31] to queue. New queue size: 1, MissionId: [0d1f6a2e-3b4c-4d5e-8f60-718293a4b5c6], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]\r\n")
+	g := NewGameLog(path)
+	var got []LogLine
+	g.OnLine(func(l LogLine) { got = append(got, l) })
+	g.Poll() // the entry ends with its tags: whole, out at once
+	if len(got) != 1 || !got[0].Backlog || got[0].Tag != "SHUDEvent_OnNotification" || got[0].Level != "Notice" ||
+		got[0].At.UTC().Format("15:04:05") != "11:00:00" {
+		t.Fatalf("first entry %+v", got)
+	}
+	// Written while watched: a message broken over two lines, then the next entry.
+	appendFile(t, path, "<2026-12-19T11:07:15.449Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Objective Complete: Deliver 64/64 SCU of Scrap to Varga Station\r\n"+
+		"<2026-12-19T11:07:15.449Z> : \" [85] to queue. New queue size: 1, MissionId: [0d1f6a2e-3b4c-4d5e-8f60-718293a4b5c6], ObjectiveId: [dropoff_x_0_0] [Team_CoreGameplayFeatures][Missions][Comms]\r\n"+
+		"<2026-12-19T11:07:15.500Z> [Notice] <CSCLoadingPlatformManager::LoadEntitiesReference::<lambda_1>::operator ()> Platform manager found [Team_X][Cargo]\r\n")
+	g.Poll()
+	if len(got) != 3 {
+		t.Fatalf("entries %d", len(got))
+	}
+	e := got[1]
+	if e.Backlog || !strings.HasPrefix(e.Text, `Added notification "Objective Complete: Deliver 64/64 SCU of Scrap to Varga Station`+"\n"+`: " [85] to queue.`) {
+		t.Fatalf("joined entry %+v", e)
+	}
+	if len(got) != 3 || got[2].Tag != "" || !strings.Contains(got[2].Text, "Platform manager found") {
+		t.Fatalf("an entry whose tag holds angle brackets: %+v", got)
+	}
+	// A line still missing its end waits one Poll for the rest.
+	appendFile(t, path, "<2026-12-19T11:08:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"You've Earned: 2 Rewards\r\n")
+	g.Poll()
+	if len(got) != 3 {
+		t.Fatal("an unfinished entry came out at once")
+	}
+	g.Poll()
+	if len(got) != 4 {
+		t.Fatal("an unfinished entry never came out")
+	}
+}
+
 func TestGameLogLongLogIsNotReadWhole(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "Game.log")

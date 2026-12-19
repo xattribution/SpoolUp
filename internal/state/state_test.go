@@ -79,7 +79,7 @@ func get(m map[string]any, path string) any {
 
 func TestSchemaContiguous(t *testing.T) {
 	// init panics otherwise; also check the roots and a few node ranges
-	if len(roots) != 5 {
+	if len(roots) != 6 { // link, game, me, ship, weapons, cargo
 		t.Fatalf("roots: %d", len(roots))
 	}
 	n := nodes[byPath["ship.power"]]
@@ -830,5 +830,69 @@ func TestWeaponName(t *testing.T) {
 		if got := WeaponName(in); got != want {
 			t.Errorf("WeaponName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// The cargo root: JSON leaves set whole, asked for by name, null when off.
+func TestCargoRoot(t *testing.T) {
+	s := NewStore(nil)
+	var snapAll, snapCargo []byte
+	var patches []string
+	s.Subscribe(AllRoots, func(b []byte) { snapAll = b }, func(p []byte) { patches = append(patches, "all "+string(p)) })
+	s.Subscribe(RootMask([]string{"cargo"}), func(b []byte) { snapCargo = b }, func(p []byte) { patches = append(patches, "cargo "+string(p)) })
+	if strings.Contains(string(snapAll), "cargo") || string(snapCargo) != `{"cargo":null}` {
+		t.Fatalf("snapshots %s / %s", snapAll, snapCargo)
+	}
+	s.SetCargo(map[string][]byte{"on": []byte("true"), "plan": []byte(`{"rev":1,"stops":[{"code":"BJP"}]}`)})
+	if len(patches) != 1 || patches[0] != `cargo {"t":"p","d":{"cargo.on":true,"cargo.plan":{"rev":1,"stops":[{"code":"BJP"}]}}}` {
+		t.Fatalf("patches %q", patches)
+	}
+	s.SetCargo(map[string][]byte{"on": []byte("true"), "plan": []byte(`{"rev":1,"stops":[{"code":"BJP"}]}`)})
+	if len(patches) != 1 {
+		t.Fatalf("an unchanged leaf was sent again: %q", patches)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(s.Snapshot(), &m); err != nil || m["cargo"] == nil {
+		t.Fatalf("snapshot %s", s.Snapshot())
+	}
+	if v := s.Source().Lookup("cargo.plan"); v.Kind != rules.Object {
+		t.Errorf("rules see cargo.plan as %v", v.Kind)
+	}
+	s.SetCargo(nil)
+	if patches[len(patches)-1] != `cargo {"t":"p","d":{"cargo":null}}` {
+		t.Fatalf("off: %q", patches[len(patches)-1])
+	}
+	// Telemetry going away doesn't touch it.
+	s.SetCargo(map[string][]byte{"on": []byte("true")})
+	s.ClearGame()
+	if !strings.Contains(string(s.Snapshot()), `"cargo":{"on":true}`) {
+		t.Fatalf("cleared by ClearGame: %s", s.Snapshot())
+	}
+}
+
+func TestWatchWithoutSubscribers(t *testing.T) {
+	s := NewStore(nil)
+	n := 0
+	s.Watch(RootShip, func() { n++ })
+	s.SetLink(Link{Game: "ingame"}) // link: not watched
+	if n != 0 {
+		t.Fatal("woken by another root")
+	}
+	s.ApplyFrame(&telemetry.Frame{Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{Name: "Cutlass"}}})
+	if n != 1 {
+		t.Fatalf("woken %d times by a ship change", n)
+	}
+}
+
+func TestContractIDAndRevision(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	n.FromFrame(&telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{TrackedContract: &telemetry.ActorContract{Revision: 4,
+		Details: &telemetry.ContractDetails{ContractID: "Covalex_Haul", Title: "T"}}}}}, tb)
+	if v, _ := tb.Get(MeContractID).Str(); v != "Covalex_Haul" {
+		t.Errorf("id %q", v)
+	}
+	if v, _ := tb.Get(MeContractRev).Num(); v != 4 {
+		t.Errorf("rev %v", v)
 	}
 }

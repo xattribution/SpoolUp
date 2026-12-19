@@ -48,6 +48,12 @@ type Sim struct {
 
 	lastPress map[string]time.Time
 	holdUntil map[string]time.Time
+
+	// the haul scenario: its Game.log, its loop count (new mission ids each
+	// loop) and when the loop started (deadlines count from there)
+	glog      *gameLog
+	loops     int
+	haulStart time.Time
 }
 
 // NewSim starts a simulation of the named scenario (see Scenarios); "" is idle.

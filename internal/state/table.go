@@ -1,6 +1,7 @@
 package state
 
 import (
+	"encoding/json"
 	"math"
 	"sort"
 	"strconv"
@@ -20,6 +21,7 @@ const (
 	vStrs    // a list of strings (the location path)
 	vNums    // up to four numbers (the shield faces), kept inline
 	vWeapons // the gun list
+	vRaw     // a JSON value encoded whole by its owner (the cargo root)
 )
 
 // Weapon is one gun of weapons.list.
@@ -57,6 +59,15 @@ func (v Value) Faces() []float64     { return v.fn[:v.fl:v.fl] }
 func BoolValue(b bool) Value         { return Value{k: vBool, b: b} }
 func NumValue(n float64) Value       { return Value{k: vNum, n: n} }
 func StrValue(s string) Value        { return Value{k: vStr, s: s} }
+
+// RawValue is a leaf holding JSON as it is (valid JSON; the caller checks).
+// Empty is unknown.
+func RawValue(j []byte) Value {
+	if len(j) == 0 {
+		return Value{}
+	}
+	return Value{k: vRaw, s: string(j)}
+}
 func equalStrs(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -101,6 +112,8 @@ func same(a, b *Value) bool {
 		return a.fl == b.fl && a.fn == b.fn
 	case vWeapons:
 		return equalWeapons(a.weap, b.weap)
+	case vRaw:
+		return a.s == b.s
 	}
 	return false
 }
@@ -245,7 +258,7 @@ func toRules(v *Value) rules.Value {
 		return rules.Value{Kind: rules.Number, N: v.n}
 	case vStr:
 		return rules.Value{Kind: rules.String, S: v.s}
-	case vStrs, vNums, vWeapons:
+	case vStrs, vNums, vWeapons, vRaw:
 		return rules.Value{Kind: rules.Object}
 	}
 	return rules.Value{}
@@ -293,6 +306,8 @@ func rawOf(v *Value) any {
 			out[i] = map[string]any{"name": w.Name, "powered": w.Powered, "ready": w.Ready, "inPreset": w.InPreset}
 		}
 		return out
+	case vRaw:
+		return json.RawMessage(v.s)
 	}
 	return nil
 }
@@ -359,6 +374,8 @@ func appendValue(b []byte, leaf int, v *Value) []byte {
 			b = append(b, '}')
 		}
 		return append(b, ']')
+	case vRaw:
+		return append(b, v.s...)
 	}
 	return append(b, "null"...)
 }

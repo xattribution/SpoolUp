@@ -43,6 +43,7 @@ type Normalizer struct {
 
 type contractDetails struct {
 	title, giver, obj string
+	id                string
 	done, total       uint32
 	ends              int64
 	hasEnds           bool
@@ -51,8 +52,9 @@ type contractDetails struct {
 // Reset forgets the remembered contract and death, for a new game session.
 func (n *Normalizer) Reset() { *n = Normalizer{} }
 
-// frameLeaves is the range of leaves a frame owns: everything after link.
-const frameLo, frameHi = GameMode, NumLeaves
+// frameLeaves is the range of leaves a frame owns: everything after link and
+// before cargo.
+const frameLo, frameHi = GameMode, WeaponsCMNoise + 1
 
 // FromFrame writes f into t's game, me, ship and weapons leaves (link and
 // assumed are the core's own and are left alone). A part the frame lacks
@@ -129,7 +131,7 @@ func (n *Normalizer) keep(part int, has, cleared bool, now time.Time) bool {
 // partLeaves is the range of leaves each part writes.
 var partLeaves = [numParts][2]int{
 	partGame:    {GameMode, GameShard + 1},
-	partActor:   {MeName, MeContractEnds + 1},
+	partActor:   {MeName, MeContractRev + 1},
 	partVehicle: {ShipName, ShipIfcsLamp + 1},
 	partWeapons: {WeaponsPreset, WeaponsCMNoise + 1},
 }
@@ -238,7 +240,7 @@ func enumName[E ~int32](names []string, v E) string {
 
 func (n *Normalizer) actor(a *telemetry.ActorFrame, t *Table) {
 	if a == nil || a.State == nil {
-		for i := MeName; i <= MeContractEnds; i++ {
+		for i := MeName; i <= MeContractRev; i++ {
 			t.clear(i)
 		}
 		return
@@ -335,14 +337,14 @@ func setLocation(t *Table, h []telemetry.LocationName) {
 func (n *Normalizer) trackContract(c *telemetry.ActorContract, t *Table) {
 	if c == nil {
 		n.haveContract = false
-		for i := MeContractTitle; i <= MeContractEnds; i++ {
+		for i := MeContractTitle; i <= MeContractRev; i++ {
 			t.clear(i)
 		}
 		return
 	}
 	if d := c.Details; d != nil {
 		n.contractRev, n.haveContract = c.Revision, true
-		n.contract = contractDetails{title: d.Title, giver: d.GiverName, done: d.ObjectivesCompleted, total: d.ObjectivesTotal}
+		n.contract = contractDetails{title: d.Title, giver: d.GiverName, id: d.ContractID, done: d.ObjectivesCompleted, total: d.ObjectivesTotal}
 		if d.CurrentObjective != nil {
 			n.contract.obj = d.CurrentObjective.Text
 		}
@@ -353,7 +355,7 @@ func (n *Normalizer) trackContract(c *telemetry.ActorContract, t *Table) {
 	// A revision without details (we joined mid-revision, or missed the frame
 	// that had them) keeps the last details: better slightly old than blank.
 	if !n.haveContract {
-		for i := MeContractTitle; i <= MeContractEnds; i++ {
+		for i := MeContractTitle; i <= MeContractRev; i++ {
 			t.clear(i)
 		}
 		return
@@ -369,6 +371,10 @@ func (n *Normalizer) trackContract(c *telemetry.ActorContract, t *Table) {
 	} else {
 		t.clear(MeContractEnds)
 	}
+	// The definition id (repeat accepts share it) and the revision: a new
+	// revision is when SpoolUp Cargo reads the details again.
+	t.setStrNonEmpty(MeContractID, k.id)
+	t.setNum(MeContractRev, float64(n.contractRev))
 }
 
 var vehicleTypes = [...]string{telemetry.Spaceship: "ship", telemetry.GroundVehicle: "ground", telemetry.Gravlev: "gravlev", telemetry.Boat: "boat"}

@@ -1,0 +1,19 @@
+{
+  "about": "A small starting gazetteer: names, short codes and bodies of well-known stops, so a contract names a place before the player has flown there. Ids are the game's location ids where telemetry has shown them; the rest fill in as the player travels (telemetry is the source of truth, this file only helps). Everything here is EST until seen.",
+  "places": [
+    { "id": "Nyx_Levski", "name": "Levski", "code": "LEV", "body": "Delamar", "system": "Nyx", "kind": "station", "seen": "5.0" },
+    { "name": "Area18", "code": "A18", "body": "ArcCorp", "system": "Stanton", "kind": "city" },
+    { "name": "Lorville", "code": "LOR", "body": "Hurston", "system": "Stanton", "kind": "city" },
+    { "name": "New Babbage", "code": "NBB", "body": "microTech", "system": "Stanton", "kind": "city" },
+    { "name": "Orison", "code": "ORI", "body": "Crusader", "system": "Stanton", "kind": "city" },
+    { "name": "Baijini Point", "code": "BJP", "body": "ArcCorp", "system": "Stanton", "kind": "station" },
+    { "name": "Everus Harbor", "code": "EVH", "body": "Hurston", "system": "Stanton", "kind": "station" },
+    { "name": "Port Tressler", "code": "PTR", "body": "microTech", "system": "Stanton", "kind": "station" },
+    { "name": "Seraphim Station", "code": "SER", "body": "Crusader", "system": "Stanton", "kind": "station" },
+    { "name": "GrimHEX", "code": "GHX", "body": "Yela", "system": "Stanton", "kind": "station", "aliases": ["Grim HEX"] },
+    { "name": "Riker Memorial Spaceport", "code": "RMS", "body": "ArcCorp", "system": "Stanton", "kind": "spaceport", "parent": "Area18" },
+    { "name": "Teasa Spaceport", "code": "TSP", "body": "Hurston", "system": "Stanton", "kind": "spaceport", "parent": "Lorville" },
+    { "name": "Ruin Station", "code": "RUN", "body": "Pyro VI", "system": "Pyro", "kind": "station" },
+    { "name": "Checkmate", "code": "CHK", "body": "Pyro II", "system": "Pyro", "kind": "station" }
+  ]
+}

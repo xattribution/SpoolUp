@@ -1,0 +1,6 @@
+{"seq":1,"at":1765000000000,"kind":"haul","op":"add","id":"H1","values":{"title":{"value":"Covalex - Medical Supplies Delivery","tag":"log","source":"gamelog","at":1765000000000}}}
+{"seq":2,"at":1765000001000,"kind":"haul","op":"add","id":"H1","values":{"giver":{"value":"Covalex Shipping","tag":"telemetry","source":"telemetry","at":1765000001000},"scu":{"value":64,"tag":"guess","source":"objective","at":1765000001000}}}
+{"seq":3,"at":1765000002000,"kind":"trip","op":"set","id":"T1","field":"ship","value":"S1","tag":"player","source":"tap"}
+{"seq":4,"at":1765000002500,"kind":"trip","op":"set","id":"T1","field":"ship","value":"S1","tag":"player","source":"tap"}
+{"seq":5,"at":1765000003000,"kind":"haul","op":"set","id":"H1","field":"scu","value":32,"tag":"player","source":"tap"}
+{"seq":6,"at":1765000004000,"kind":"place","op":"add","id":"Stanton3_L1_Station","values":{"name":{"value":"Baijini Point","tag":"telemetry","source":"telemetry","at":1765000004000}}}

@@ -36,6 +36,7 @@ var scenarios = map[string]*script{
 	"flight": flightScript(),
 	"combat": combatScript(),
 	"onfoot": onFootScript(),
+	"haul":   haulScript(),
 	"tour":   join("tour", idleScript(10), flightScript(), combatScript(), onFootScript()),
 }
 

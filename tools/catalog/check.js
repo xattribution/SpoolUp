@@ -34,7 +34,7 @@ const STATE = {
   'me.env.temp': NUM, 'me.env.rad': NUM, 'me.env.air': BOOL,
   'me.loc.path': ANY, 'me.loc.id': STR, 'me.loc.juris': STR, 'me.loc.armistice': BOOL,
   'me.contract.title': STR, 'me.contract.giver': STR, 'me.contract.obj': STR, 'me.contract.done': NUM,
-  'me.contract.total': NUM, 'me.contract.ends': NUM,
+  'me.contract.total': NUM, 'me.contract.ends': NUM, 'me.contract.id': STR, 'me.contract.rev': NUM,
   'ship.name': STR, 'ship.cls': STR, 'ship.mfr': STR, 'ship.type': ['ship', 'ground', 'gravlev', 'boat'],
   'ship.lights': BOOL, 'ship.doors.open': BOOL, 'ship.doors.locked': BOOL, 'ship.landed': BOOL,
   'ship.gear': DEPLOY, 'ship.vtol': DEPLOY, 'ship.xform': DEPLOY,

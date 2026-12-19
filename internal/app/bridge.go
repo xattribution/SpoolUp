@@ -225,6 +225,22 @@ type Status struct {
 		UpdateCheck  bool   `json:"updateCheck"`
 		GameDir      string `json:"gameDir"`
 		PCName       string `json:"pcName"`
+		Cargo        struct {
+			On        bool `json:"on"`
+			Log       bool `json:"log"`
+			Wallet    bool `json:"wallet"`
+			Community bool `json:"community"`
+		} `json:"cargo"`
+		Assistant struct {
+			On       bool `json:"on"`
+			Run      bool `json:"run"`
+			Location bool `json:"location"`
+			Wallet   bool `json:"wallet"`
+			Player   bool `json:"player"`
+			Propose  bool `json:"propose"`
+			// File is where an MCP client finds the port and token (when on).
+			File string `json:"file,omitempty"`
+		} `json:"assistant"`
 	} `json:"settings"`
 	Update update.Info `json:"update"`
 	Log    []LogLine   `json:"log"`
@@ -322,6 +338,13 @@ func (a *App) status() *Status {
 	}
 	s.Settings.Language, s.Settings.Discoverable, s.Settings.Autostart = cfg.Language, cfg.Discoverable, cfg.Autostart
 	s.Settings.UpdateCheck, s.Settings.GameDir, s.Settings.PCName = cfg.UpdateCheck, cfg.GameDir, cfg.PCName
+	cg, as := cfg.Cargo, cfg.Assistant
+	s.Settings.Cargo.On, s.Settings.Cargo.Log, s.Settings.Cargo.Wallet, s.Settings.Cargo.Community = cg.On, cg.Log, cg.Wallet, cg.Community
+	s.Settings.Assistant.On, s.Settings.Assistant.Run, s.Settings.Assistant.Location = as.On, as.Run, as.Location
+	s.Settings.Assistant.Wallet, s.Settings.Assistant.Player, s.Settings.Assistant.Propose = as.Wallet, as.Player, as.Propose
+	if as.On {
+		s.Settings.Assistant.File = filepath.Join(a.cfg.Dir(), AssistantFile)
+	}
 	if a.upd != nil && cfg.UpdateCheck {
 		s.Update = a.upd.Info()
 	}
@@ -708,6 +731,20 @@ func (a *App) ChangeSettings(b SettingsChange) error {
 		if b.PCName != nil {
 			c.PCName = *b.PCName
 		}
+		if g := b.Cargo; g != nil {
+			setIf(&c.Cargo.On, g.On)
+			setIf(&c.Cargo.Log, g.Log)
+			setIf(&c.Cargo.Wallet, g.Wallet)
+			setIf(&c.Cargo.Community, g.Community)
+		}
+		if s := b.Assistant; s != nil {
+			setIf(&c.Assistant.On, s.On)
+			setIf(&c.Assistant.Run, s.Run)
+			setIf(&c.Assistant.Location, s.Location)
+			setIf(&c.Assistant.Wallet, s.Wallet)
+			setIf(&c.Assistant.Player, s.Player)
+			setIf(&c.Assistant.Propose, s.Propose)
+		}
 	})
 	a.applySettings(old, cfg)
 	if err != nil {
@@ -744,7 +781,24 @@ func (a *App) applySettings(old, cfg config.Config) {
 	if cfg.UpdateCheck && !old.UpdateCheck && a.upd != nil {
 		a.upd.Nudge()
 	}
+	if cfg.Assistant.On != old.Assistant.On {
+		if err := a.writeAssistantFile(cfg.Assistant.On); err != nil {
+			a.log.warnf("assistant: %v", err)
+		}
+		a.log.infof("assistant (MCP): %s", map[bool]string{true: "on", false: "off"}[cfg.Assistant.On])
+	}
+	if cfg.Cargo != old.Cargo && a.cargo != nil {
+		// On or off, the cargo root follows at once (published, as always, from
+		// cargo's own goroutine).
+		a.cargo.eng.Refresh()
+	}
 	a.bridgeChanged()
+}
+
+func setIf(dst *bool, v *bool) {
+	if v != nil {
+		*dst = *v
+	}
 }
 
 func (a *App) setAutostart(on bool) error {

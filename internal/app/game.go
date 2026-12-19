@@ -203,13 +203,20 @@ func (a *App) telemetryAddr() string {
 // that: the log is followed, never read again from the start) for the lines
 // about its telemetry service. Nothing is read while the game isn't running.
 func (a *App) followGameLog(running bool) {
-	if a.mock != nil || a.o.NoGameFiles {
+	demoLog := ""
+	if a.cargo != nil {
+		demoLog = a.cargo.demoLog
+	}
+	if (a.mock != nil || a.o.NoGameFiles) && demoLog == "" {
 		return
 	}
 	g := &a.game
 	g.mu.Lock()
 	var path string
-	if running && g.active != nil && g.active.Running {
+	switch {
+	case demoLog != "":
+		path = demoLog // the haul demo's own Game.log
+	case running && g.active != nil && g.active.Running:
 		path = g.active.GameLogPath()
 	}
 	gl := g.gameLog
@@ -217,6 +224,7 @@ func (a *App) followGameLog(running bool) {
 		gl = nil
 		if path != "" {
 			gl = scfiles.NewGameLog(path)
+			gl.OnLine(a.onGameLogLine)
 		}
 		g.gameLog, g.logFacts, g.externalWarned = gl, scfiles.GameLogFacts{}, false
 	}
@@ -546,6 +554,9 @@ func (a *App) retryActions(c *telemetry.Client, gen int) {
 func (a *App) onFrame(c *telemetry.Client, f *telemetry.Frame) {
 	if !a.current(c) {
 		return
+	}
+	if a.cargo != nil && f.Header != nil && f.Header.GameTimeUnixMs > 0 {
+		a.cargo.gameAt.Store(f.Header.GameTimeUnixMs)
 	}
 	a.store.ApplyFrame(f)
 	// The game lists no actions until the character is in the world: ask

@@ -50,11 +50,12 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 
 | `t` | fields | meaning |
 |---|---|---|
-| `hello` | `kind` (`deck`, `streamdeck`, `plugin`), `name`, `v` (protocol), `catalog` (bool), `want` (optional list of state roots: `link`, `game`, `me`, `ship`, `weapons`, `assumed`; default all) | First message; a second `hello` on one connection is ignored. The core answers `hello`, `catalog` (if asked with `"catalog": true`) and `snap`, then sends patches and alerts. |
+| `hello` | `kind` (`deck`, `streamdeck`, `plugin`), `name`, `v` (protocol), `catalog` (bool), `want` (optional list of state roots: `link`, `game`, `me`, `ship`, `weapons`, `assumed`, `cargo`; default all but `cargo`, which comes only when named) | First message; a second `hello` on one connection is ignored. The core answers `hello`, `catalog` (if asked with `"catalog": true`) and `snap`, then sends patches and alerts. |
 | `act` | `id` (action id), `ph` (`tap`, `down`, `up`; default `tap`), `n` (client counter, echoed in the `ack`) | One press of one action. `tap` presses and releases once. `down`/`up` hold an action marked `hold` in the catalog; `down` on any other action is a tap and its `up` does nothing. There are no sequences, repeats or timers: one message is one press, and it must come from a deliberate touch, key, dial step or spoken phrase. |
 | `hb` | `n` | Heartbeat, every 1.5 s. The core echoes it. A client silent for 5 s (no message of any kind) has its held actions released. |
 | `view` | `station` | Tells other devices which station this device shows (for follow mode). Display only. |
 | `ack-alert` | `id` | The player dismissed an alert on this device. |
+| `cargo` | `op` and its fields (section 9.3), `n` | A player's own input to SpoolUp Cargo: a correction, an offer to check, a tick, a preference, a run started or ended, a fleet change, an answer. Never a press: no cargo op reaches the press path. Answered with `cack`. |
 
 ## 3. Core → client
 
@@ -69,6 +70,8 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 | `released` | `id`, `why` | The core let go of a hold (`focus`: Star Citizen left the front; `timeout`: held for 2 minutes; `gone`: the connection closed or went silent). |
 | `view` | `station`, `from` (the other device's name) | Another device changed station. |
 | `hb` | `n` | Echo. |
+| `cack` | `n`, `ok`, `err`, `data` | Answer to `cargo`. `err` is a label (`NO LINE A`, `off`…); `data` is the op's result (an offer check, a new id). |
+| `cargo.run` / `cargo.plan` / `cargo.fleet` | `run` / `plan` / `fleet` and `prefs` | SpoolUp Cargo's whole lists (section 9.2), to clients that named `cargo` in `want`: after `snap`, then whenever one changes. |
 
 ## 4. State
 
@@ -94,7 +97,7 @@ me                          (null until a character exists)
   hp o2 food water  (0..1)   temp(°C) bpm grav pres tox(0..3)
   env   {temp, rad, air(bool)}
   loc   {path:[names, outermost first], id, juris, armistice(bool)}
-  contract {title, giver, obj, done, total, ends(unix ms)} | null
+  contract {title, giver, obj, done, total, ends(unix ms), id, rev} | null
 ship                        (null when not in a vehicle)
   name cls mfr  type "ship"|"ground"|"gravlev"|"boat"
   lights(bool)  doors {open(bool), locked(bool)} | null
@@ -113,6 +116,8 @@ weapons                     (null without weapon controls)
   preset presetName gimbalsLocked staggered
   list [{name, powered, ready, inPreset}]    cm {decoy, noise}
 assumed                     (object: toggle group → bool)
+cargo                       (only when asked for; null when SpoolUp Cargo is off: section 9)
+  on  run  now  lines  plan  offer  fleet  prefs  ask  proposals
 ```
 
 `assumed` holds toggles the game does not report. SpoolUp flips them when their
@@ -136,7 +141,10 @@ How the core fills the tree:
 - `me.role`, `me.seat` and `me.op` are `""` out of a seat. `me.dead` and
   `me.downed` follow the game's events and stay set until the player spawns
   again. The contract's details are kept from the frame that last carried
-  them until a new contract's details arrive.
+  them until a new contract's details arrive. `me.contract.id` is the
+  contract's definition id (repeat accepts of one contract share it);
+  `me.contract.rev` is the game's revision counter, which changes whenever
+  the details do.
 - `ship` is present only for the pilot (the game sends the vehicle frame to
   the pilot seat); a gunner has `me` and `weapons`. `ship.ifcs.*` is `-1` for
   a setting the game didn't send.
@@ -365,7 +373,9 @@ window shows as it is. The one exception is `POST /api/pair`'s `403
   "pending": [{"id", "name", "kind", "pin", "addr"}],
   "network": {"public": false, "firewall": "ok|blocked|unknown", "name": "Home Wi-Fi"},
   "lights": {"outputs": [{"id", "kind", "name", "ok", "error", "enabled"}], "mode": "calm"},
-  "settings": {"language", "discoverable", "autostart", "updateCheck", "gameDir", "pcName"},
+  "settings": {"language", "discoverable", "autostart", "updateCheck", "gameDir", "pcName",
+               "cargo": {"on", "log", "wallet", "community"},
+               "assistant": {"on", "run", "location", "wallet", "player", "propose", "file"}},
   "update": {"available": false, "version": "3.0.1", "url": "https://github.com/…", "notes": "…"},
   "log": [{"at", "level", "text"}] }               // the last 200 lines
 ```
@@ -477,7 +487,10 @@ unknown id):
   `fr` or `de`; `pcName` 1 to 40 characters; a `gameDir` that doesn't hold Star Citizen is
   refused (`""` goes back to finding it). `autostart` writes or removes SpoolUp in the
   player's Run key (`"…\SpoolUp.exe" --background`); the tray's "Start with Windows" does
-  the same and the setting follows, and at start the Run key wins.
+  the same and the setting follows, and at start the Run key wins. `cargo {"on", "log",
+  "wallet", "community"}` and `assistant {"on", "run", "location", "wallet", "player",
+  "propose"}` (any subset of each) are SpoolUp Cargo's and the assistant's switches (section
+  9); turning `assistant.on` on makes a new token in `assistant.json`, off removes it.
 - `POST /api/bridge/network/fix` asks Windows (with an elevation prompt) to allow SpoolUp on
   this network: it removes inbound rules for SpoolUp's executable (a block rule wins over an
   allow) and adds an allow rule for the local subnet on Private and Public networks
@@ -492,6 +505,20 @@ unknown id):
   running one this through the tray's window message, or this route while the first is still
   starting) → `{"ok", "core"}`
 - `POST /api/bridge/quit` lets go of every key, then stops SpoolUp.
+- `GET /api/bridge/cargo/export?scope=all|run|route|fleet|prefs&run=<id>&player=1&wallet=1&notes=1`
+  → a `.spoolup` bundle (`application/zip`, section 9.5). The private switches are off unless
+  given.
+- `POST /api/bridge/cargo/import[?dry=1][&choices=<JSON>]` with the bundle as
+  `application/zip` (up to 64 MiB; the one Bridge route that isn't JSON) → the import report;
+  `dry=1` changes nothing. `409` for a bundle from a newer SpoolUp.
+- `POST /api/bridge/cargo/undo {"src"}` takes an import (`"import:<sha>"` from its report) back
+  → `{"events"}`.
+
+Routes with a device's token (as the WebSocket):
+
+- `POST /api/cargo/fleet[?format=auto|xplorer-json|xplorer-csv|fleetyards|paste]`, the file as
+  the body (up to 1 MiB) → `{"import": {"format", "rows", "skipped", "dropped"}, "added"}`.
+  Pledge fields are read past and never stored; a ship already in the fleet isn't added twice.
 
 ### Lighting outputs
 
@@ -526,3 +553,179 @@ installs an update.
 
 A catalog action's `state` may also be `{"assumed": "<group>", "set": true|false}` for
 explicit on/off actions of an assumed toggle.
+
+## 9. SpoolUp Cargo
+
+SpoolUp Cargo tracks hauling contracts, the cargo lines in them, the run's
+stops, payouts, learned travel times, the fleet and the player's
+preferences, and plans the run. It reads the state tree, `Game.log` and the
+player's own inputs; it presses nothing. Contributors: `docs/CARGO.md`.
+
+### 9.1 Evidence
+
+Every field SpoolUp Cargo shows carries a tag for where its value came from:
+
+| tag | source |
+|---|---|
+| `seen` | the game's telemetry |
+| `logged` | a `Game.log` line (or community data, source `uex`) |
+| `told` | the player: a correction, an offer they described, a file they imported, an answer |
+| `est` | SpoolUp's own inference (where a contract was accepted, a leg not flown yet) |
+| `unknown` | nothing yet |
+
+A stronger tag replaces a weaker one (told > seen > logged > est); equal tags,
+the newer value. A `seen` value that disagrees with a `told` one doesn't
+replace it: it raises a question (`ask`, kind `conflict`). A line's state and
+its delivered SCU only move forward on the game's word, whatever the tags.
+
+### 9.2 The `cargo` root and messages
+
+The root comes only to clients that name it in `want`. It is `null` when
+SpoolUp Cargo is off (`settings.cargo.on`), `{"on": true}` with nothing
+tracked. Each leaf is one JSON value that travels whole at its path:
+
+```
+cargo
+  on         true
+  run        {id, state "open"|"recovery"|"ended", ship, cap, started, contracts, earned}
+  now        {phase "idle"|"board"|"load"|"route"|"drop"|"qtexit", place, placeCode,
+              next, nextCode, eta(s), slack {tag: s}, hold, cap, ship, qt}
+  lines      [{id, tag, color, title, cargo, scu, boxes, from, to (stop codes), due, pay,
+               moved, state "waiting"|"aboard"|"delivered"|"lost"|"withdrawn"|"failed", risk,
+               t {field: tag}}]
+  plan       {rev, solver "exact"|"heuristic"|"pinned", ok, total(s), pay, perHour, peak, cap,
+              capEst, late [tags], digs [tags], held ["HELD B · NEVER GHX"], breaks ["AVOID LOR"],
+              stops [{code, arrive(unix ms), drops [tags], loads [tags, deepest first], hold, est, reason}]}
+  offer      the last offer check (below) | absent
+  fleet      {ships, live, selected, name, cap}
+  prefs      {prefer, avoid, never}
+  ask        {id, kind "loaded"|"aboard"|"interdicted"|"conflict", text, i18n, tag,
+              options [{id, label}]} | absent: the newest open question
+  proposals  [{id, from "assistant"|"offer", kind "plan"|"pref"|"fix"|"offer", summary}] | absent
+```
+
+`now` changes at most once a second (the countdowns). The whole lists come as
+messages, after `snap` and when they change:
+
+- `cargo.run` `{run, asks}`: contracts and lines with every field's evidence
+  (`ev {field: {t, src, at}}`) and the values it replaced (`trail`), stops
+  made, payouts (`amount`, `expected`, `short`), the journal (labels:
+  `ACCEPT A`, `ARRIVE BJP`, `LEG RMS>BJP 31s`, `PAID A 41500`, `SHORT B
+  25000/30000`, `DEATH`…), all open questions.
+- `cargo.plan` `{plan}`: the stops with arrive/depart times, drops and loads as
+  tags and line ids (loads in stow order: first is deepest), hold and fill,
+  `est` where the leg isn't learned yet, transit places (`via`) when a NEVER
+  leg is flown around, late and dug lines, one reason per stop, held lines
+  and breaks, and slack per line.
+- `cargo.fleet` `{fleet, prefs}`: ships `{id, class, name, maker, nick, cap,
+  capTag, src "file"|"paste"|"tick"|"live", selected, live, pref}` and every
+  preference row `{kind, key, level, src}`.
+
+### 9.3 Commands
+
+`{"t": "cargo", "op": …, "n": 7, …}`, answered `{"t": "cack", "n": 7, "ok",
+"err", "data"}`. `line` is a tag letter, a contract id or a line id.
+
+| op | fields | does |
+|---|---|---|
+| `tell` | `line`, `field` (`cargo`, `scu`, `boxes`, `from`, `to`, `moved`, `state`; `title`, `giver`, `pay`, `due`, `type`), `value` | sets the field, `told` |
+| `offer` | `offer {giver, title, type, cargo, scu, from, to, pay, due_min \| due}` | checks it (TAKE / PASS, below); kept as a proposal |
+| `tick` / `untick` | `stop` (place name, id or stop code) | the stop's drops delivered and loads aboard (`told`), or back |
+| `pref` | `kind` (`place`, `leg` "a\|b", `giver`, `type`, `ship`, `commodity`, `juris`), `key`, `level` (`prefer`, `avoid`, `never`, `""` clears) | sets a preference |
+| `run` | `do` `start` \| `end` | |
+| `line` | `do` `add` (with `offer`) \| `remove` \| `restore`, `line` | a contract by hand (`told`); set aside; back |
+| `answer` | `ask`, `option` | answers a question |
+| `keep` / `drop` | `proposal` | keeps (applies) or drops a proposal |
+| `fleet` | `do` `select` \| `remove` \| `add` \| `cap` \| `import`; `ship`, `name`, `nickname`, `cap`, `format`, `text` | the fleet |
+| `note` | `text`, `about` | a note |
+
+Offer check: the run is planned with and without the offer. TAKE when it
+fits the hold, makes no line late that wasn't, and keeps the hour's rate at
+98 % or better; else PASS with the reasons (`LATE B`, `RATE 91%`, `HELD NEVER
+GHX`). The result: `{verdict, dt_s, d_per_hour, per_hour, per_hour_with, peak,
+cap, late, new_late, digs, held, why, offer}`.
+
+Preferences in the plan: NEVER leaves a contract out (HELD with the reason),
+flies a NEVER leg around, hides a NEVER ship; AVOID costs 300 s per stop,
+flight or contract and shows as a BREAK when the plan still uses it; PREFER is
+−60 s, a tie-breaker.
+
+### 9.4 Payouts
+
+A completion (`Contract Complete` in `Game.log`, or the tracked contract's
+objectives all done) opens an 8 s window. The `Awarded N aUEC` line in it is
+the promised pay (`logged`, unless the player told one); a balance rise in it
+(`me.uec`, only with `settings.cargo.wallet` on) is the payout (`seen`). Paid
+more than 2 % under the promise: SHORT. A balance rise with no completion is
+listed as unassigned (`+N ASSIGN`).
+
+### 9.5 The store and bundles
+
+SpoolUp Cargo keeps its data in the shared store, `data\` in the SpoolUp folder:
+`events.jsonl` (one JSON event per line, append-only) and `snapshot-<seq>.json`
+(every 500 events and at quit; the newest three kept). The demo keeps its own
+in memory and never writes there.
+
+A bundle (`.spoolup`) is a zip: `manifest.json` `{"format": "spoolup-bundle",
+"v": 1, "made", "core", "scope", "include", "private": {"player", "wallet",
+"notes"}, "count"}`, `entities.jsonl` (one entity per line: `{"k", "id", "f":
+{field: {"v", "t", "src", "at"}}, "c"}`), and `checksums.txt` (sha256 per file).
+The player's name, wallet figures (payout amounts, balances) and notes are left
+out unless the export asks for them. An import merges field by field (the
+stronger tag wins; ties keep the receiving side unless `choices` says
+`{"kind|id": "theirs"}`), unites leg samples, matches ships by class and
+nickname, lists changed preferences (`{"pref|<id>": "accept"}` takes one),
+refuses a newer format, and writes every change as one group (`src
+"import:<sha>"`) that `cargo/undo` takes back.
+
+### 9.6 The assistant (MCP)
+
+A local Model Context Protocol server lets an assistant the player chooses
+read SpoolUp Cargo. It is off until `settings.assistant.on`; the switches say
+what it may see: `run` (run, lines, plan, legs, fleet, preferences),
+`location` (where the player is, quantum), `wallet` (balance, pay, payouts,
+rates), `player` (the handle), `propose` (proposals and notes). A switch
+that is off leaves its fields out of every answer (absent, not masked) and its
+tools out of the list. Defaults: run, location and propose on; wallet and
+player off.
+
+- Streamable HTTP: `POST /mcp` on the core's port, this PC only (loopback
+  peer and `Host`), with `Authorization: Bearer <token>` from
+  `assistant.json` in the SpoolUp folder (`{"port", "token", "url"}`, written
+  when the assistant is turned on; a new token each time). One JSON-RPC message
+  per POST, answered as JSON (no event stream); `Mcp-Session-Id` from
+  `initialize`; `DELETE` ends a session. An `Origin` that isn't this PC is
+  `403`. The token opens nothing else: not the WebSocket, not a data route.
+- stdio: `SpoolUp.exe --mcp` reads `assistant.json` and passes each line of
+  its input to `/mcp`, each answer to its output. Client config:
+  `{"command": "SpoolUp.exe", "args": ["--mcp"]}`.
+
+Methods: `initialize` (protocol `2025-06-18`; `2025-03-26` and `2024-11-05`
+accepted), `ping`, `tools/list`, `tools/call`, `resources/list`,
+`resources/read`, `prompts/list`, `prompts/get`.
+
+Tools (fixed in `internal/mcp/tools.go` and checked by a test; none acts in
+the game, and none can reach the press path):
+
+| tool | switch | |
+|---|---|---|
+| `cargo.get_now` | run | phase, next stop, ETA, slack, hold |
+| `cargo.get_run` | run | contracts and lines with evidence and trail, stops, payouts, journal |
+| `cargo.get_plan` | run | the plan and the constraints that bind (`DUE A slack 4m`, `CAP 46/46`, `DIG B`, `HELD …`, `AVOID …`, `EST LEG …`) |
+| `cargo.check_offer` | run | `{offer}` → TAKE / PASS with the numbers |
+| `cargo.list_contracts` | run | `{state?}` |
+| `cargo.get_fleet` | run | ships, SCU and its tag, live and selected |
+| `cargo.get_preferences` | run | preference rows |
+| `cargo.get_legs` | run | `{from, to, ship?}` → estimate, P75, median, prior, samples, tag |
+| `cargo.recover` | run | `{assume {lost?, ship_lost?, from?}}` → up to three ways on |
+| `cargo.list_places` | run | known places and stop codes |
+| `cargo.propose_plan` | propose | `{order [tags in drop order], summary?}` → scored proposal |
+| `cargo.propose_preference` | propose | `{kind, key, level}` → proposal |
+| `cargo.propose_fix` | propose | `{line, field, value}` → proposal |
+| `cargo.add_note` | propose | `{text, about?}` → note (the assistant's) |
+| `spoolup.get_state` | each field by its switch | the state tree without `link` and `assumed` |
+
+A proposal changes nothing until the player keeps it on a device (`keep`).
+Resources: `cargo://run/current`, `cargo://plan`, `cargo://places`,
+`cargo://fleet`, `cargo://glossary`. Prompts: `preflight`, `debrief`,
+`plan-session` (`hours`, `ship`).

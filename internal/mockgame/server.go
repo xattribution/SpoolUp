@@ -39,6 +39,11 @@ type Options struct {
 	// Unspawned starts on the loading screen with no character, as the game
 	// does after it connects: the action list is empty until Spawn.
 	Unspawned bool
+	// Speed runs the simulated clock this many times faster than real time
+	// (tests); 1 when 0.
+	Speed float64
+	// GameLog is where the haul scenario writes its Game.log ("" none).
+	GameLog string
 	// Logf receives one line per TriggerGameAction and per stream; nil
 	// discards them.
 	Logf func(format string, args ...any)
@@ -51,6 +56,7 @@ type Server struct {
 	ln       net.Listener
 	srv      *http.Server
 	interval time.Duration
+	speed    float64
 	stop     chan struct{}
 	ran      chan struct{}
 	stopOnce sync.Once
@@ -97,11 +103,18 @@ func Start(addr string, opt Options) (*Server, error) {
 		sim:      sim,
 		ln:       ln,
 		interval: time.Duration(float64(time.Second) / hz),
+		speed:    max(opt.Speed, 1),
 		stop:     make(chan struct{}),
 		ran:      make(chan struct{}),
 		pass:     opt.Passphrase,
 		actions:  opt.Actions,
 		tick:     make(chan struct{}),
+	}
+	if opt.GameLog != "" {
+		if err := sim.SetGameLog(opt.GameLog); err != nil {
+			ln.Close()
+			return nil, err
+		}
 	}
 	if opt.Unspawned {
 		sim.Set(func(w *World) {
@@ -190,7 +203,7 @@ func (s *Server) run() {
 			return
 		case <-t.C:
 		}
-		s.sim.Step(s.interval)
+		s.sim.Step(time.Duration(float64(s.interval) * s.speed))
 		s.publish()
 	}
 }

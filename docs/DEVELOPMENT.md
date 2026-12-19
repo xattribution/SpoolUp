@@ -74,7 +74,13 @@ State only ever flows outward to displays; the only way into the game is
 | `internal/tray` | notification-area icon and menu, Start with Windows, the single-instance lock (and `--instance` names) |
 | `internal/update` | the daily GitHub release check |
 | `internal/lights` | lighting outputs (WLED, Hue, Govee, Razer Chroma, OpenRGB, Home Assistant) |
-| `internal/mockgame` | a simulated game serving the telemetry protocol |
+| `internal/mockgame` | a simulated game serving the telemetry protocol (and, for `haul`, writing a Game.log) |
+| `internal/store` | the shared local store every module uses: event log, snapshots, migrations, `.spoolup` bundles ([CARGO.md](CARGO.md#the-store)) |
+| `internal/cargo` | SpoolUp Cargo: contracts, lines, runs, payouts, leg book, fleet, preferences, its view ([CARGO.md](CARGO.md)) |
+| `internal/cargo/plan` | the run planner (pickup and delivery with deadlines, capacity and a LIFO hold) |
+| `internal/cargo/uex` | optional community trade data (UEX), off by default |
+| `internal/mcp` | the assistant's MCP server (`/mcp`, `SpoolUp.exe --mcp`) with its fixed read-and-propose tools |
+| `internal/gamelog` | the shape of one Game.log entry, shared by the reader and SpoolUp Cargo |
 | `internal/sdplugin/…` | the Stream Deck plugin: its link to the core, rendering, the Stream Deck app protocol |
 | `internal/winres` | writes the `.syso` with the icon, version and manifest |
 | `cmd/scmock`, `cmd/traytest`, `internal/lights/cmd/lightstest` | development tools (below) |
@@ -143,6 +149,14 @@ go run ./cmd/scmock -addr 127.0.0.1:2942 -passphrase test -scenario combat     #
 go run ./cmd/scmock -client 127.0.0.1:2942 -passphrase <the game's>            # watch a real stream
 go run ./cmd/scmock -client 127.0.0.1:2942 -passphrase <…> -press v_toggle_landing_system   # one press
 ```
+
+Scenarios: `idle`, `flight`, `combat`, `onfoot`, `tour` and `haul`. `haul` is a cargo run
+for SpoolUp Cargo (three contracts, two quantum jumps, a payout in full, a
+failed contract, a death with cargo aboard, a payout paid short) and writes
+a synthetic Game.log to a temporary folder that the core reads as it would
+the game's; `--demo haul` keeps cargo's store in memory, so a demo never
+writes the player's data. SpoolUp Cargo's design, inference rules, planner
+and tests are in [CARGO.md](CARGO.md).
 
 The deck also has its own simulated game for the website and tests
 (`deck/js/core/demo.js`, `?demo`), with no core at all.

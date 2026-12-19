@@ -5,7 +5,7 @@
 //	            [--telemetry HOST:PORT] [--demo [SCENARIO]] [--no-discovery]
 //	            [--no-window] [--background] [--no-tray] [--console]
 //	            [--instance NAME] [--ui-scale F]
-//	            [--diagnose] [--undo-game-setup] [--version]
+//	            [--diagnose] [--undo-game-setup] [--version] [--mcp]
 //
 // Build a release with scripts/build.ps1: it writes the icon and version
 // resource (rsrc_windows_amd64.syso, not committed since it carries the
@@ -33,6 +33,7 @@ import (
 
 	"spoolup/internal/app"
 	"spoolup/internal/config"
+	"spoolup/internal/mcp"
 	"spoolup/internal/mockgame"
 	"spoolup/internal/scfiles"
 	"spoolup/internal/tray"
@@ -62,6 +63,7 @@ func run(args []string) int {
 	diagnose := fs.Bool("diagnose", false, "print a report for a bug report (no IP addresses, names or secrets) and quit")
 	undo := fs.Bool("undo-game-setup", false, "remove SpoolUp's lines from every Star Citizen user.cfg and its keybind profile file, print what it did, and quit")
 	version := fs.Bool("version", false, "print the version and quit")
+	mcpMode := fs.Bool("mcp", false, "be the assistant's MCP server on stdin/stdout: a bridge to the running SpoolUp (Settings > Assistant must be on)")
 	parsed := demoArg(args)
 	for _, a := range parsed {
 		if a == "-h" || a == "--help" || a == "-help" {
@@ -82,6 +84,9 @@ func run(args []string) int {
 	if *version {
 		fmt.Println("SpoolUp", app.Version)
 		return 0
+	}
+	if *mcpMode {
+		return runMCP(o.DataDir)
 	}
 	if *undo {
 		return runUndo(o.DataDir)
@@ -194,6 +199,39 @@ func run(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := a.Run(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+		return 1
+	}
+	return 0
+}
+
+// runMCP bridges an assistant's stdio to the running core's MCP endpoint,
+// with the token assistant.json holds. Nothing else of SpoolUp starts: no
+// window, no tray, no second core.
+func runMCP(dataDir string) int {
+	if dataDir == "" {
+		d, err := config.DefaultDir()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+			return 1
+		}
+		dataDir = d
+	}
+	var af struct {
+		URL   string `json:"url"`
+		Token string `json:"token"`
+	}
+	if raw, err := os.ReadFile(filepath.Join(dataDir, app.AssistantFile)); err == nil {
+		_ = json.Unmarshal(raw, &af)
+	}
+	if af.URL == "" {
+		// Answered per request by the bridge: the assistant shows why.
+		fmt.Fprintln(os.Stderr, "SpoolUp: the assistant is off or SpoolUp isn't running (Settings > Assistant)")
+		af.URL = "http://127.0.0.1:1/mcp"
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := mcp.Bridge(ctx, os.Stdin, os.Stdout, af.URL, af.Token, nil); err != nil && ctx.Err() == nil {
 		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
 		return 1
 	}

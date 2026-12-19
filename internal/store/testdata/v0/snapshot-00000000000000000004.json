@@ -1,0 +1,7 @@
+{"version":0,"seq":4,"made":1765000000000,"items":[
+ {"kind":"haul","id":"H1","created":1,"values":{
+   "title":{"value":"Covalex - Medical Supplies Delivery","tag":"log","source":"gamelog","at":1765000000000},
+   "giver":{"value":"Covalex Shipping","tag":"telemetry","source":"telemetry","at":1765000001000},
+   "scu":{"value":64,"tag":"guess","source":"objective","at":1765000001000}}},
+ {"kind":"trip","id":"T1","created":3,"values":{"ship":{"value":"S1","tag":"player","source":"tap","at":1765000002000}}}
+]}

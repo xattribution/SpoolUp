@@ -183,6 +183,8 @@ type App struct {
 	upd     *update.Checker
 	picking sync.Mutex // one folder picker at a time
 
+	cargo *cargoCore // SpoolUp Cargo, nil when it couldn't start
+
 	releaseOnce sync.Once
 	wake        chan struct{} // nudges the game watcher (a setting changed)
 	alertWake   chan struct{}
@@ -244,6 +246,7 @@ func New(o Options) (*App, error) {
 	a.defaults = loadDefaults(a.dataFS, a.log)
 
 	a.store = state.NewStore(nil)
+	a.setupCargo()
 	a.setupKeys()
 	var focusCheck func() bool
 	if !o.DryRun {
@@ -427,6 +430,7 @@ func (a *App) Run(ctx context.Context) error {
 			return err
 		}
 	}
+	a.runCargo()
 	// discovery listens on the network too, so it waits as the server does (quiet.go)
 	if cfg.Discoverable && !a.o.NoDiscovery && !a.loopbackOnly() {
 		a.startDiscovery()
@@ -492,6 +496,7 @@ func (a *App) shutdown() {
 	if a.mock != nil {
 		a.mock.Close()
 	}
+	a.stopCargo()
 	if err := a.cfg.RemoveLocal(); err != nil {
 		a.log.warnf("local.json: %v", err)
 	}
@@ -531,6 +536,16 @@ func (a *App) startDemo(scenario string) error {
 	pass := hex16()
 	mo := mockgame.Options{Passphrase: pass, Scenario: scenario, Actions: true,
 		Logf: func(format string, args ...any) { a.log.add("debug", format, args...) }}
+	if scenario == "haul" && a.cargo != nil {
+		// The haul run writes a Game.log for cargo to read, in a folder of
+		// its own that goes when SpoolUp quits.
+		dir, err := os.MkdirTemp("", "spoolup-haul-")
+		if err != nil {
+			return fmt.Errorf("demo: %w", err)
+		}
+		a.cargo.demoDir, a.cargo.demoLog = dir, filepath.Join(dir, "Game.log")
+		mo.GameLog = a.cargo.demoLog
+	}
 	if a.o.demoMock != nil {
 		a.o.demoMock(&mo)
 	}

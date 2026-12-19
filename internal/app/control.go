@@ -93,6 +93,28 @@ type SettingsChange struct {
 	UpdateCheck  *bool   `json:"updateCheck"`
 	GameDir      *string `json:"gameDir"`
 	PCName       *string `json:"pcName"`
+	// SpoolUp Cargo and the assistant (MCP): nil fields stay.
+	Cargo     *CargoChange     `json:"cargo"`
+	Assistant *AssistantChange `json:"assistant"`
+}
+
+// CargoChange names SpoolUp Cargo's settings to change.
+type CargoChange struct {
+	On        *bool `json:"on"`
+	Log       *bool `json:"log"`
+	Wallet    *bool `json:"wallet"`
+	Community *bool `json:"community"`
+}
+
+// AssistantChange names the assistant's switches to change. Turning it on
+// makes a new token (assistant.json); turning it off removes it.
+type AssistantChange struct {
+	On       *bool `json:"on"`
+	Run      *bool `json:"run"`
+	Location *bool `json:"location"`
+	Wallet   *bool `json:"wallet"`
+	Player   *bool `json:"player"`
+	Propose  *bool `json:"propose"`
 }
 
 // Status is the Bridge's whole picture (PROTOCOL §8).

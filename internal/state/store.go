@@ -76,8 +76,9 @@ type Store struct {
 
 	lastSent [NumLeaves]int64 // unix nanos
 
-	subs    []*sub
-	nextSub int
+	subs     []*sub
+	nextSub  int
+	watchers []watcher
 
 	timer   *time.Timer
 	timerAt int64
@@ -233,6 +234,22 @@ func (s *Store) SetLink(l Link) {
 	s.flushLocked()
 }
 
+// CargoLeaves maps the cargo root's leaf names (cargo.Leaves) to leaves.
+var CargoLeaves = map[string]int{"on": CargoOn, "run": CargoRun, "now": CargoNow, "lines": CargoLines, "plan": CargoPlan,
+	"offer": CargoOffer, "fleet": CargoFleet, "prefs": CargoPrefs, "ask": CargoAsk, "proposals": CargoProposals}
+
+// SetCargo replaces the cargo root: name → JSON (a leaf not in the map
+// becomes unknown; nil makes the whole root null, as when cargo is off).
+// A leaf that didn't change sends nothing.
+func (s *Store) SetCargo(leaves map[string][]byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, leaf := range CargoLeaves {
+		s.cur.v[leaf] = RawValue(leaves[name])
+	}
+	s.flushLocked()
+}
+
 // SetAssumed sets an assumed toggle (an explicit on or off action).
 func (s *Store) SetAssumed(group string, on bool) {
 	s.mu.Lock()
@@ -308,6 +325,32 @@ func (s *Store) Subscribe(mask int, snap func([]byte), fn func(patch []byte)) (c
 	}
 }
 
+type watcher struct {
+	mask int
+	fn   func()
+}
+
+// Watch calls fn (with the store locked: it must only nudge) when a flush
+// sends a change under mask. Unlike Subscribe it costs no encoding, so a
+// reader inside the core (SpoolUp Cargo) adds nothing per frame when no
+// deck is connected.
+func (s *Store) Watch(mask int, fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watchers = append(s.watchers, watcher{mask, fn})
+}
+
+func (s *Store) notifyWatchers() {
+	for _, w := range s.watchers {
+		for i := range s.entries {
+			if w.mask&entryRoot(&s.entries[i]) != 0 {
+				w.fn()
+				break
+			}
+		}
+	}
+}
+
 // Subscribers is how many are subscribed.
 func (s *Store) Subscribers() int {
 	s.mu.Lock()
@@ -320,7 +363,7 @@ func (s *Store) Subscribers() int {
 func (s *Store) Snapshot() []byte {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cur.AppendJSON(nil, AllRoots)
+	return s.cur.AppendJSON(nil, EveryRoot)
 }
 
 func (s *Store) onTimer() {
@@ -348,6 +391,9 @@ func (s *Store) flushLocked() {
 		} else {
 			s.timer.Reset(d)
 		}
+	}
+	if len(s.entries) > 0 && len(s.watchers) > 0 {
+		s.notifyWatchers()
 	}
 	if len(s.entries) == 0 || len(s.subs) == 0 {
 		return

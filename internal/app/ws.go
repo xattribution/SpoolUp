@@ -32,10 +32,11 @@ type session struct {
 	c   *hub.Client
 	dev auth.Device
 
-	mu     sync.Mutex
-	hello  bool
-	kind   string
-	cancel func()
+	mu        sync.Mutex
+	hello     bool
+	kind      string
+	cancel    func()
+	wantCargo bool // asked for the cargo root: gets the cargo.* messages too
 
 	lastSeen atomic.Int64 // unix nanos
 	silent   atomic.Bool  // its holds were released for silence
@@ -165,6 +166,14 @@ func (a *App) onMessage(c *hub.Client, data []byte) {
 			}
 		}
 		a.sessMu.Unlock()
+	case "cargo":
+		// A player's cargo input (a correction, an offer, a tick…): never a
+		// press. Answered with cack, off the reader's goroutine.
+		raw := append([]byte(nil), data...)
+		go func() {
+			defer a.recoverConn(c)
+			a.cargoMessage(s, raw, m.N)
+		}()
 	case "ack-alert":
 		// The player dismissed an alert on that device; nothing on the PC
 		// depends on it yet.
@@ -262,6 +271,11 @@ func (a *App) hello(s *session, m *inMsg) {
 	}
 	s.hello = true
 	s.kind = m.Kind
+	for _, w := range m.Want {
+		if w == "cargo" {
+			s.wantCargo = true
+		}
+	}
 	s.mu.Unlock()
 
 	cfg := a.cfg.Get()
@@ -301,8 +315,12 @@ func (a *App) hello(s *session, m *inMsg) {
 	}, func(p []byte) { _ = c.SendRaw(p) })
 	s.mu.Lock()
 	s.cancel = cancel
+	wantCargo := s.wantCargo
 	s.mu.Unlock()
 	a.alertsMu.Unlock()
+	if wantCargo {
+		a.cargoHello(s)
+	}
 	a.bridgeChanged()
 }
 

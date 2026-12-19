@@ -119,6 +119,18 @@ func (a *App) Diagnostics() string {
 	for _, o := range st.Lights.Outputs {
 		line("  %s: %s%s", o.Kind, map[bool]string{true: "ok", false: "not answering"}[o.OK], map[bool]string{true: "", false: " (off)"}[o.Enabled])
 	}
+	if c := a.cargo; c == nil {
+		line("Cargo: not running")
+	} else {
+		ss, es := c.st.Stats(), c.eng.Stats()
+		line("Cargo: %s; log %s; wallet %s; community %s; store format %d%s, %d events, %d contracts, %d legs; run %s, plan %s rev %d; log entries dropped %d; assistant %s",
+			onOff(st.Settings.Cargo.On), onOff(st.Settings.Cargo.Log), onOff(st.Settings.Cargo.Wallet), onOff(st.Settings.Cargo.Community),
+			ss.Version, map[bool]string{true: " (read-only)", false: ""}[ss.ReadOnly], ss.Seq, ss.Entities["contract"], ss.Entities["leg"],
+			yes(es.Run != ""), orUnknown(es.Solver), es.PlanRev, es.LogDropped, onOff(st.Settings.Assistant.On))
+		if ss.WriteError != "" || ss.Torn > 0 || ss.Corrupt > 0 {
+			line("  store: %d torn, %d unreadable lines at load; write error: %s", ss.Torn, ss.Corrupt, orUnknown(ss.WriteError))
+		}
+	}
 	upd := "off"
 	if st.Settings.UpdateCheck {
 		upd = "on"
@@ -141,7 +153,9 @@ func (a *App) Diagnostics() string {
 }
 
 func orUnknown(s string) string { return orText(s, "unknown") }
-func orNone(s string) string    { return orText(s, "none") }
+
+func onOff(v bool) string    { return map[bool]string{true: "on", false: "off"}[v] }
+func orNone(s string) string { return orText(s, "none") }
 func orText(s, alt string) string {
 	if strings.TrimSpace(s) == "" {
 		return alt

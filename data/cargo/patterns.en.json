@@ -1,0 +1,35 @@
+{
+  "lang": "en",
+  "about": "Game.log notification lines and HUD objective wordings SpoolUp Cargo reads. 'seen' is the game version the wording was observed in; 'planned' wordings are from the plan and not yet seen in a real log. Order matters: the first pattern that matches wins.",
+  "log": {
+    "notificationTag": "SHUDEvent_OnNotification",
+    "notification": "^Added notification \"(?s:(?P<msg>.*))\" \\[(?P<n>\\d+)\\] to queue\\. New queue size: (?P<q>\\d+)(?:, MissionId: \\[(?P<mid>[0-9A-Fa-f-]*)\\])?(?:, ObjectiveId: \\[(?P<oid>[^\\]]*)\\])?",
+    "categories": [
+      { "id": "accepted", "prefix": "Contract Accepted", "seen": "4.x" },
+      { "id": "objective", "prefix": "New Objective", "seen": "4.x" },
+      { "id": "objective-done", "prefix": "Objective Complete", "seen": "4.x" },
+      { "id": "objective-withdrawn", "prefix": "Objective Withdrawn", "seen": "4.x" },
+      { "id": "complete", "prefix": "Contract Complete", "seen": "4.x" },
+      { "id": "failed", "prefix": "Contract Failed", "seen": "4.x" },
+      { "id": "shared", "prefix": "Contract Shared", "seen": "4.x" },
+      { "id": "available", "prefix": "Contract Available", "seen": "4.x" }
+    ],
+    "awarded": { "re": "^Awarded (?P<amount>[0-9][0-9,]*) aUEC$", "seen": "4.x" }
+  },
+  "objectives": [
+    { "id": "deliver-scu", "kind": "deliver", "unit": "scu", "seen": "4.x",
+      "re": "^(?:Deliver|Drop off) (?P<n>\\d+)/(?P<m>\\d+) SCU (?:of )?(?P<cargo>.+?) (?:to|at) (?P<place>.+?)\\.?$" },
+    { "id": "deliver-boxes", "kind": "deliver", "unit": "box", "seen": "planned",
+      "re": "^Deliver (?P<n>\\d+)/(?P<m>\\d+) (?:boxes|containers|packages|crates)(?: of (?P<cargo>.+?))? to (?P<place>.+?)\\.?$" },
+    { "id": "deliver-items", "kind": "deliver", "unit": "item", "seen": "4.x",
+      "re": "^Deliver (?P<n>\\d+)/(?P<m>\\d+) (?P<cargo>.+?) to (?P<place>.+?)\\.?$" },
+    { "id": "deliver-total", "kind": "deliver", "unit": "scu", "seen": "planned",
+      "re": "^(?:Deliver|Drop off) (?P<m>\\d+) SCU(?: of (?P<cargo>.+?))? (?:to|at) (?P<place>.+?)\\.?$" },
+    { "id": "pickup-scu", "kind": "pickup", "unit": "scu", "seen": "planned",
+      "re": "^(?:Pick ?up|Pick-up|Collect|Load) (?P<n>\\d+)(?:/(?P<m>\\d+))? SCU(?: of (?P<cargo>.+?))? (?:from|at) (?P<place>.+?)\\.?$" },
+    { "id": "pickup-boxes", "kind": "pickup", "unit": "box", "seen": "planned",
+      "re": "^(?:Pick ?up|Collect) (?P<n>\\d+)(?:/(?P<m>\\d+))? (?:boxes|containers|packages|crates)(?: of (?P<cargo>.+?))? (?:from|at) (?P<place>.+?)\\.?$" },
+    { "id": "travel", "kind": "travel", "unit": "", "seen": "4.x",
+      "re": "^(?:Go to|Travel to|Return to) (?:the )?(?P<place>.+?)\\.?$" }
+  ]
+}

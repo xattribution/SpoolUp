@@ -183,6 +183,36 @@ func TestEveryIconTheWindowUsesParses(t *testing.T) {
 	}
 }
 
+func TestAssistantSwitches(t *testing.T) {
+	st := baseStatus()
+	rows := assistantRows(st)
+	if len(rows) != 1 || rows[0].Key != "set.asst.on" || rows[0].On {
+		t.Fatalf("off: %+v", rows)
+	}
+	ch := rows[0].Set(true)
+	if ch.Assistant == nil || ch.Assistant.On == nil || !*ch.Assistant.On || ch.Assistant.Run != nil {
+		t.Fatalf("turning it on changes only On: %+v", ch.Assistant)
+	}
+	st.Settings.Assistant.On, st.Settings.Assistant.Run, st.Settings.Assistant.Propose = true, true, true
+	rows = assistantRows(st)
+	keys := []string{}
+	for _, r := range rows {
+		keys = append(keys, r.Key)
+		if newTr("de").T(r.Key) == r.Key || newTr("es").T(r.Key) == r.Key || newTr("fr").T(r.Key) == r.Key {
+			t.Errorf("%s has no translation", r.Key)
+		}
+	}
+	if strings.Join(keys, ",") != "set.asst.on,set.asst.run,set.asst.loc,set.asst.wallet,set.asst.player,set.asst.propose" {
+		t.Fatalf("rows %v", keys)
+	}
+	if !rows[1].On || rows[3].On {
+		t.Error("switch states")
+	}
+	if w := rows[3].Set(true); w.Assistant.Wallet == nil || !*w.Assistant.Wallet || w.Assistant.On != nil {
+		t.Errorf("wallet switch: %+v", w.Assistant)
+	}
+}
+
 func TestSplitURL(t *testing.T) {
 	h, q := splitURL("http://192.168.1.20:8765/?pair=1a2b3c4d")
 	if h != "http://192.168.1.20:8765/" || q != "?pair=1a2b3c4d" {

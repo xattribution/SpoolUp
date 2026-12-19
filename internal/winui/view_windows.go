@@ -977,6 +977,16 @@ func (w *Window) sheetSettings(b *builder, box rect) int32 {
 	y += rh + p(26)
 	w.sep(b, "set.s4", box, y)
 
+	// Assistant: the MCP server's switches, labels only.
+	y += p(14)
+	b.label("set.asst", rect{box.L, y, box.R, y + p(22)}, t.T("set.asst"), fSmall, colDim, dtLeft)
+	y += p(22)
+	for _, r := range assistantRows(st) {
+		r := r
+		toggle(r.Key, t.T(r.Key), r.On, r.Set)
+	}
+	w.sep(b, "set.s4b", box, y)
+
 	// Open deck, Quit.
 	open := t.T("set.open")
 	obw := b.buttonWidth(open, "external", fontButtonSm)

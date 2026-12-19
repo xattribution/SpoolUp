@@ -398,3 +398,36 @@ func splitURL(u string) (string, string) {
 	}
 	return u, ""
 }
+
+// switchRow is one switch of a settings section: its label key, whether it
+// is on, and the change that flips it.
+type switchRow struct {
+	Key string // i18n key, also the control's key
+	On  bool
+	Set func(on bool) app.SettingsChange
+}
+
+// assistantRows are the Assistant section's switches (the assistant an MCP
+// client connects as): on/off, then what it may read and do. The category
+// switches show only while it is on.
+func assistantRows(st *app.Status) []switchRow {
+	a := st.Settings.Assistant
+	ch := func(set func(c *app.AssistantChange, v *bool)) func(bool) app.SettingsChange {
+		return func(on bool) app.SettingsChange {
+			c := &app.AssistantChange{}
+			set(c, &on)
+			return app.SettingsChange{Assistant: c}
+		}
+	}
+	rows := []switchRow{{"set.asst.on", a.On, ch(func(c *app.AssistantChange, v *bool) { c.On = v })}}
+	if !a.On {
+		return rows
+	}
+	return append(rows,
+		switchRow{"set.asst.run", a.Run, ch(func(c *app.AssistantChange, v *bool) { c.Run = v })},
+		switchRow{"set.asst.loc", a.Location, ch(func(c *app.AssistantChange, v *bool) { c.Location = v })},
+		switchRow{"set.asst.wallet", a.Wallet, ch(func(c *app.AssistantChange, v *bool) { c.Wallet = v })},
+		switchRow{"set.asst.player", a.Player, ch(func(c *app.AssistantChange, v *bool) { c.Player = v })},
+		switchRow{"set.asst.propose", a.Propose, ch(func(c *app.AssistantChange, v *bool) { c.Propose = v })},
+	)
+}

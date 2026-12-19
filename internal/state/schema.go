@@ -64,6 +64,8 @@ const (
 	MeContractDone
 	MeContractTotal
 	MeContractEnds
+	MeContractID
+	MeContractRev
 
 	ShipName
 	ShipCls
@@ -142,6 +144,19 @@ const (
 	WeaponsCMDecoy
 	WeaponsCMNoise
 
+	// The cargo root: SpoolUp Cargo's view, each leaf a JSON value the core
+	// encodes whole (not telemetry; see SetCargo).
+	CargoOn
+	CargoRun
+	CargoNow
+	CargoLines
+	CargoPlan
+	CargoOffer
+	CargoFleet
+	CargoPrefs
+	CargoAsk
+	CargoProposals
+
 	NumLeaves
 )
 
@@ -212,6 +227,8 @@ var fields = [NumLeaves]field{
 	MeContractDone:  discrete("me.contract.done"),
 	MeContractTotal: discrete("me.contract.total"),
 	MeContractEnds:  discrete("me.contract.ends"),
+	MeContractID:    discrete("me.contract.id"),
+	MeContractRev:   discrete("me.contract.rev"),
 
 	ShipName:          discrete("ship.name"),
 	ShipCls:           discrete("ship.cls"),
@@ -289,6 +306,17 @@ var fields = [NumLeaves]field{
 	WeaponsList:       discrete("weapons.list"),
 	WeaponsCMDecoy:    discrete("weapons.cm.decoy"),
 	WeaponsCMNoise:    discrete("weapons.cm.noise"),
+
+	CargoOn:        discrete("cargo.on"),
+	CargoRun:       discrete("cargo.run"),
+	CargoNow:       discrete("cargo.now"),
+	CargoLines:     discrete("cargo.lines"),
+	CargoPlan:      discrete("cargo.plan"),
+	CargoOffer:     discrete("cargo.offer"),
+	CargoFleet:     discrete("cargo.fleet"),
+	CargoPrefs:     discrete("cargo.prefs"),
+	CargoAsk:       discrete("cargo.ask"),
+	CargoProposals: discrete("cargo.proposals"),
 }
 
 // Roots of the tree, for a client's `want` list. Assumed is not in the leaf
@@ -300,14 +328,20 @@ const (
 	RootShip
 	RootWeapons
 	RootAssumed
+	RootCargo
 
+	// AllRoots is what a client gets when it names none: every root but
+	// cargo, which is asked for by name (want: ["cargo"]) so decks that
+	// don't show it never receive it.
 	AllRoots = RootLink | RootGame | RootMe | RootShip | RootWeapons | RootAssumed
+	// EveryRoot includes cargo (snapshots for the Bridge and tests).
+	EveryRoot = AllRoots | RootCargo
 )
 
 var rootNames = []struct {
 	name string
 	bit  int
-}{{"link", RootLink}, {"game", RootGame}, {"me", RootMe}, {"ship", RootShip}, {"weapons", RootWeapons}, {"assumed", RootAssumed}}
+}{{"link", RootLink}, {"game", RootGame}, {"me", RootMe}, {"ship", RootShip}, {"weapons", RootWeapons}, {"assumed", RootAssumed}, {"cargo", RootCargo}}
 
 // RootMask turns a hello's `want` list into a mask; an empty list is all.
 func RootMask(want []string) int {

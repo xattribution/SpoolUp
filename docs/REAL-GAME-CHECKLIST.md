@@ -208,3 +208,28 @@ On a Prospector, Star Citizen 5.0.
 - [ ] Sign the Android 3.0 APK with the 2.x key.
 - [ ] Game 4.10.3 with `GRPC_CLIENT_SERVER_ENABLED=true` (community report,
       unverified, undocumented): note behavior; don't recommend it.
+
+## Cargo (SpoolUp Cargo, back end)
+
+No screens yet: watch the `cargo` root from a client that asks for
+`want: ["cargo"]`, or turn the assistant on and call `cargo.get_run`.
+Record line formats only; don't paste mission ids, names or amounts into an
+issue.
+
+- [ ] Accept two hauling contracts. `Game.log` shows `<SHUDEvent_OnNotification>
+      Added notification "Contract Accepted: …"` with a `MissionId`, then `New
+      Objective: Deliver 0/N SCU of … to …` with an `ObjectiveId` (seen on 4.x,
+      not yet on 5.0). `cargo.lines` gets both, tagged `logged`.
+- [ ] Track one: `me.contract.id` and `rev` appear; the contract's title,
+      giver and due turn `seen`; `link` is `time` or `title`.
+- [ ] Note the exact objective wording for a pickup, if the HUD shows one, and
+      for box or crate counts (`data/cargo/patterns.en.json` marks those
+      `planned`).
+- [ ] Leave the pickup: the lines turn aboard (`est`) and `A,B LOADED?` asks.
+- [ ] Quantum to the drop: a leg sample appears (`LEG … s` in the journal).
+- [ ] Deliver: `Objective Complete`, `Contract Complete`, `Awarded N aUEC`
+      lines; the payout matches within 8 s; a short payout is SHORT.
+- [ ] Exit quantum early far from the destination: `INTERDICTED?` (speculative).
+- [ ] Die with cargo aboard: `CARGO ABOARD?`; the run is in recovery.
+- [ ] Check that `game_time_unix_ms` and the `Game.log` timestamps are the
+      same clock (the payout window compares them).

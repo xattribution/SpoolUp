@@ -140,6 +140,7 @@ and presses go through the game's API where it offers one.
 
 ### Under the hood
 
+- SpoolUp Cargo back end (no screens yet).
 - Star Citizen 5.0 control changes: binds for door and port actions are found
   in either copy; release-triggered toggles work with SpoolUp's tap. Flight,
   quantum, docking and power in a remote turret show "Not available here".

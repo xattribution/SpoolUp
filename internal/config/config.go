@@ -48,9 +48,37 @@ type Config struct {
 	// Lights is owned by the lighting outputs; kept raw so this package needn't
 	// know their shape.
 	Lights json.RawMessage `json:"lights,omitempty"`
+	// Cargo is SpoolUp Cargo; Assistant the local MCP server that lets an
+	// assistant the player chose read it.
+	Cargo     Cargo     `json:"cargo"`
+	Assistant Assistant `json:"assistant"`
 
 	// extra holds keys this version doesn't know, written back unchanged.
 	extra map[string]json.RawMessage
+}
+
+// Cargo is SpoolUp Cargo's settings.
+type Cargo struct {
+	On        bool   `json:"on"`        // track contracts and plan runs
+	Log       bool   `json:"log"`       // read Game.log's contract notices
+	Wallet    bool   `json:"wallet"`    // read the balance to reconcile payouts
+	Community bool   `json:"community"` // fetch community trade data (UEX): off until turned on
+	UEXToken  string `json:"uexToken,omitempty"`
+}
+
+// Assistant is the MCP server's switches. Off until the player turns it on;
+// each category is what an enabled assistant may read (or, for Propose, do:
+// propose and write notes).
+type Assistant struct {
+	On       bool `json:"on"`
+	Run      bool `json:"run"`      // run, manifest, plan, legs, fleet, preferences
+	Location bool `json:"location"` // where the player is, quantum state
+	Wallet   bool `json:"wallet"`   // balance, pay, payouts, aUEC/h
+	Player   bool `json:"player"`   // the player's handle
+	Propose  bool `json:"propose"`  // proposals and notes
+	// TokenHash is the hash of the token an assistant connects with
+	// (assistant.json holds the token itself for SpoolUp.exe --mcp).
+	TokenHash string `json:"tokenHash,omitempty"`
 }
 
 // Window is the window's restored (not maximized) rectangle in screen pixels,
@@ -74,6 +102,8 @@ func Defaults() Config {
 		Discoverable: true,
 		Theme:        "hud",
 		UpdateCheck:  true,
+		Cargo:        Cargo{On: true, Log: true, Wallet: true},
+		Assistant:    Assistant{Run: true, Location: true, Propose: true},
 	}
 }
 

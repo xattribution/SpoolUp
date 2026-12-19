@@ -28,6 +28,10 @@ func (a *App) routes() http.Handler {
 
 	m.Get("/api/pair", a.pairGet)
 	m.Post("/api/pair", a.pairPost)
+	// SpoolUp Cargo: a fleet file from a paired device; the assistant's MCP
+	// endpoint (this PC, its own token).
+	m.Post("/api/cargo/fleet", a.cargoFleet)
+	m.Handle("", "/mcp", a.mcpHandler())
 	// Anything else under /api answers JSON too, never the deck's 404 page.
 	m.Handle("", "/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.Error(w, http.StatusNotFound, "Unknown request. The page and SpoolUp may be different versions.")
@@ -59,6 +63,10 @@ func (a *App) routes() http.Handler {
 	b(http.MethodPost, "release", a.bridgeRelease)
 	b(http.MethodPost, "show", a.bridgeShow)
 	b(http.MethodPost, "quit", a.bridgeQuit)
+	b(http.MethodGet, "cargo/export", a.bridgeCargoExport)
+	b(http.MethodPost, "cargo/undo", a.bridgeCargoUndo)
+	// A bundle is a zip, not JSON: its own checks (loopback, same site, zip).
+	m.Handle(http.MethodPost, "/api/bridge/cargo/import", http.HandlerFunc(a.bridgeCargoImport))
 	return a.guard(m)
 }
 
@@ -79,7 +87,11 @@ func (a *App) guard(h http.Handler) http.Handler {
 			}
 		}()
 		if r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+			limit := int64(maxBody)
+			if l, ok := bodyLimits[r.URL.Path]; ok {
+				limit = l
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		h.ServeHTTP(w, r)
 	})
