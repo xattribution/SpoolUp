@@ -23,3 +23,6 @@ promo/
 
 # scratch: screenshots and interaction checks made while building
 .audit/
+
+# Go's temporary build files for local work (GOTMPDIR), kept inside the checkout.
+.gotmp/

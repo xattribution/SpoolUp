@@ -9,9 +9,6 @@ import (
 // so turning it on needs no administrator.
 const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 
-// runValue names SpoolUp's entry; tests swap in their own name.
-var runValue = "SpoolUp"
-
 const (
 	keySetValue = 0x0002
 	regSZ       = 1

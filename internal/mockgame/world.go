@@ -275,7 +275,8 @@ func gauge(cur, max float64) *telemetry.Gauge {
 }
 
 func avail(fitted, on, core bool) *telemetry.Availability {
-	return &telemetry.Availability{Enabled: fitted, Active: fitted && on && core}
+	// Enabled is the switch, Active whether it is in effect (see Availability.Tri).
+	return &telemetry.Availability{Enabled: fitted && on, Active: fitted && on && core}
 }
 
 func deploy(s telemetry.DeploymentState) *telemetry.DeploymentState { return &s }

@@ -77,9 +77,21 @@ reports from the real game are welcome.
 
 ### Setup
 
-- **One portable `SpoolUp.exe`** (about 10 MB) instead of an installer. Run it;
+- **One portable `SpoolUp.exe`** (about 11 MB) instead of an installer. Run it;
   there's nothing else to install. It lives in the notification area and opens
-  the SpoolUp window (the Bridge), which checks the setup and says what to fix.
+  the SpoolUp window, which checks the setup and says what to fix.
+- **The SpoolUp window is SpoolUp's own:** a native Windows window, not a
+  browser, light enough to sit beside the game (about 10 MB of the program's
+  memory, no processor time while nothing changes, nothing at all while it's
+  closed to the tray). It shows your devices, SpoolUp and Star Citizen with
+  their state, the setup with one button where something needs doing, the QR
+  code and pairing requests with their PIN, and your devices; Lights,
+  Settings, About and the log open beside it. It follows the display's scale,
+  works with the keyboard (Tab, Enter, Esc puts it away), remembers its size
+  and place, and speaks English, Spanish, French and German.
+- **Paste the telemetry passphrase** when the game runs with live data on but
+  its profile doesn't hold one SpoolUp can read: SpoolUp keeps it encrypted
+  for your Windows account.
 - **Turn on live data** with one click: SpoolUp adds the documented telemetry
   settings to the game's `user.cfg`, with a backup, and **Undo** takes them out.
   A `user.cfg` linked between game channels is left alone (SpoolUp lists the
@@ -139,7 +151,11 @@ reports from the real game are welcome.
   core and the Stream Deck plugin.
 - `SpoolUp.exe --demo` runs a simulated game for trying SpoolUp out; it
   presses no keys and leaves Star Citizen's files alone unless you choose a
-  game folder in Settings.
+  game folder in Settings. `--instance`, `--listen 127.0.0.1` and `--ui-scale`
+  run a test copy beside your own SpoolUp, off the network.
+- The window draws with the Saira fonts it carries inside `SpoolUp.exe`; the
+  browser profile earlier 3.0 builds made for their window
+  (`%LOCALAPPDATA%\SpoolUp\window`) is removed at start.
 
 ### Removed
 

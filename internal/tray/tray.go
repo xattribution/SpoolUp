@@ -1,7 +1,7 @@
-// Package tray is SpoolUp's face on the Windows desktop: the notification-area
-// icon and its menu, the Bridge window (the core's /bridge/ page in a
-// chromeless Edge app window), "Start with Windows", and the single-instance
-// lock that lets a second launch bring the first one's window forward.
+// Package tray is SpoolUp's place on the Windows desktop: the notification-area
+// icon and its menu, "Start with Windows", and the single-instance lock that
+// lets a second launch bring the first one's window forward. The window
+// itself is internal/winui; the tray asks for it through Options.OnOpen.
 //
 // Everything is Win32 through syscall, with no resource compiler: the icon is
 // embedded as an .ico and turned into icons at run time. On other systems the
@@ -10,7 +10,6 @@ package tray
 
 import (
 	"errors"
-	"strconv"
 	"strings"
 )
 
@@ -19,8 +18,9 @@ var ErrUnsupported = errors.New("tray: only on Windows")
 
 // Options configure Run. Every func may be nil.
 type Options struct {
-	// Port is the core's HTTP port; the Bridge opens at http://127.0.0.1:<Port>/bridge/.
-	Port int
+	// OnOpen shows SpoolUp's window: a click on the icon or its notification,
+	// the menu's Open, or a second start of SpoolUp. It must not block.
+	OnOpen func()
 	// Tooltip gives the icon's hover text, read every couple of seconds
 	// (Windows shows at most 127 characters).
 	Tooltip func() string
@@ -35,7 +35,7 @@ type Options struct {
 	// OnAutostart is told after the player toggles "Start with Windows" in the
 	// menu, so the core's settings can follow.
 	OnAutostart func(on bool)
-	// Background starts quietly (Windows autostart): no Bridge window at start.
+	// Background starts quietly (Windows autostart): no window at start.
 	Background bool
 	// Language returns the menu's language ("en", "es", "fr", "de"); read each
 	// time the menu opens. Nil or unknown means English.
@@ -44,10 +44,32 @@ type Options struct {
 	Logf func(string, ...any)
 }
 
-// BridgeURL is where the core serves the Bridge page. Loopback by address, not
-// "localhost", because the Bridge routes answer only a loopback Host header.
-func BridgeURL(port int) string {
-	return "http://127.0.0.1:" + strconv.Itoa(port) + "/bridge/"
+// The names one SpoolUp goes by in the Windows session; SetInstance gives a
+// second, isolated SpoolUp (development, tests) names of its own.
+var (
+	// mutexName is per Windows session: another user signed in on the same
+	// PC runs their own SpoolUp.
+	mutexName       = `Local\SpoolUp3`
+	showMessageName = "SpoolUp3.Show"
+	// className names the hidden window. A second SpoolUp finds the first by it.
+	className = "SpoolUp3Tray"
+	// runValue names SpoolUp's "Start with Windows" entry.
+	runValue = "SpoolUp"
+)
+
+// SetInstance names an isolated SpoolUp: its own single-instance lock, its
+// own hand-off message and its own "Start with Windows" entry, so it runs
+// beside the player's SpoolUp without touching it. "" is the player's.
+// Call it before anything else in this package.
+func SetInstance(name string) {
+	suffix := ""
+	if name != "" {
+		suffix = "." + name
+	}
+	mutexName = `Local\SpoolUp3` + suffix
+	showMessageName = "SpoolUp3.Show" + suffix
+	className = "SpoolUp3Tray" + suffix
+	runValue = "SpoolUp" + suffix
 }
 
 // commandLine builds the Run-key value: the exe always quoted (paths have

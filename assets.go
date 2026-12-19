@@ -12,6 +12,15 @@ import (
 //go:embed deck data
 var assets embed.FS
 
+// The window on the PC draws with these: the Saira fonts as TrueType (GDI
+// can't read the deck's WOFF2) and the app icon.
+//
+//go:embed assets/fonts/*.ttf assets/icon/spoolup.ico
+var desktop embed.FS
+
+// Desktop holds assets/fonts/*.ttf and assets/icon/spoolup.ico.
+func Desktop() fs.FS { return desktop }
+
 // Deck is the deck/ folder: the deck at its root, the Bridge at bridge/.
 func Deck() fs.FS { return sub("deck") }
 

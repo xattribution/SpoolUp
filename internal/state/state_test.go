@@ -144,7 +144,7 @@ func TestNormalizeEnumsAndAbsence(t *testing.T) {
 				Shld: telemetry.AnnMinorOn, Cool: telemetry.AnnMajorFlashing, Qdrv: telemetry.AnnMajorOn},
 			Flight: &telemetry.VehicleFlight{
 				State:    &telemetry.VehicleFlightState{Gear: &gear},
-				Settings: &telemetry.VehicleFlightSettings{Coupled: &telemetry.Availability{Enabled: true, Active: true}, ESP: &telemetry.Availability{Enabled: true}},
+				Settings: &telemetry.VehicleFlightSettings{Coupled: &telemetry.Availability{Enabled: true, Active: true}, ESP: &telemetry.Availability{}},
 			},
 			QuantumTravel: &telemetry.VehicleQuantumTravel{State: telemetry.QuantumAligning, SpoolRatio: 0.5},
 		}},

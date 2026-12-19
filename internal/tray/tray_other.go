@@ -9,7 +9,6 @@ import "context"
 
 func Run(ctx context.Context, o Options) error                   { return ErrUnsupported }
 func Notify(title, text string)                                  {}
-func OpenBridge()                                                {}
 func AcquireSingleInstance() (release func(), already bool)      { return func() {}, false }
 func SignalShow() error                                          { return ErrUnsupported }
 func Autostart() (bool, error)                                   { return false, nil }

@@ -107,7 +107,7 @@ ship                        (null when not in a vehicle)
   ann {pwr, wpn, thr, shld, cool, qdrv, radr, prox, hit, misl}
         each 0 nominal, 1 off, 2 minor flashing, 3 minor, 4 major flashing, 5 major
   ifcs {coupled, esp, gcomp, gsafe, cruise, limiter, prox, proxland, stability, core, wind, command}
-        each -1 not fitted, 0 off, 1 on;   plus  lamp(bool) light amplification
+        each -1 not reported, 0 off, 1 on (the switch, even while it waits for the engines);   plus  lamp(bool) light amplification
 weapons                     (null without weapon controls)
   preset presetName gimbalsLocked staggered
   list [{name, powered, ready, inPreset}]    cm {decoy, noise}
@@ -296,8 +296,13 @@ Open routes (no token), used by a deck before it is paired:
 - `GET /api/pair?check=1` with a token → `200 {"ok": true}` or `401`.
 - A WebSocket whose token stops being valid is closed with code `4401`.
 
-The Bridge is the page the PC shows the player (`/bridge/`, served from
-`deck/bridge/`). The page and its routes answer only the PC itself: the TCP
+The Bridge API is what the PC's own window shows and does. SpoolUp's window
+(`internal/winui`, a native window inside `SpoolUp.exe`) calls the same
+operations in-process through `app.Control`, so the routes below and the
+window can't disagree. The Bridge page (`/bridge/`, served from
+`deck/bridge/`) is the older browser front end for these routes; it is still
+served, but SpoolUp no longer opens it. The page and its routes answer only
+the PC itself: the TCP
 peer and the `Host` header must both be loopback (anything else gets `403`).
 They need no token. A request with an `Origin` must come from the same host,
 and every `POST` must be sent as `application/json` (an empty body is fine), so
@@ -315,11 +320,12 @@ Bridge shows as it is. The one exception is `POST /api/pair`'s `403
 
 ```
 { "core": "3.0.0", "pc": {"id", "name"}, "port": 8765,
-  "urls": ["http://192.168.1.20:8765"],          // best LAN address first
+  "urls": ["http://192.168.1.20:8765"],          // best LAN address first (only the --listen address when one is given)
   "pair": {"url": "http://192.168.1.20:8765/?pair=CODE", "qr": "<svg…>"},
   "game": {"installs": [{"channel", "version", "running"}], "channel": "LIVE", "version": "4.10.3", "running": false},
   "telemetry": {"state": "off|disabled|denied|connecting|live|stale", "supported": true | false | null,
-                "enabledInFile": false, "actionsInFile": false, "hasPassphrase": false, "triggerable": 193,
+                "enabledInFile": false, "actionsInFile": false, "hasPassphrase": false,
+                "savedPassphrase": false, "needPassphrase": false, "triggerable": 193,
                 "detail": "", "service": "", "port": 2942},
   "keys": {"ok": true, "binds": 241, "custom": 12, "cleared": 0, "focus": false, "adminMismatch": false,
            "dryRun": false, "needProfile": 25, "profileInstalled": false},
@@ -409,6 +415,13 @@ unknown id):
   first). Both refuse (`500` with a sentence) a `user.cfg` that is a link or has a second name
   (players link one between channels; rewriting it would cut the tie, so the sentence lists the
   lines to add by hand) and one saved as UTF-16, with or without its byte-order mark.
+- `POST /api/bridge/telemetry/passphrase {"passphrase"}` keeps a telemetry passphrase the
+  player pasted, for a game whose profile (`attributes.xml`) and `user.cfg` hold none SpoolUp
+  can read: it is stored in the data folder as `telemetry-passphrase.bin`, encrypted for the
+  signed-in Windows account (DPAPI), never logged or shown, and used only when the game's own
+  files give no passphrase. `""` forgets it. A passphrase the game wouldn't take (not printable
+  ASCII, over 128 characters) is `400`. `telemetry.needPassphrase` is true while the game runs
+  with telemetry on and no passphrase is known; the window then shows a field for it.
 - `POST /api/bridge/profile/install {"channel"}` writes the "SpoolUp Keyboard" control profile
   to `<install>\USER\Client\0\Controls\Mappings\SpoolUp-Keyboard.xml`, the folder the game
   imports profiles from, and nowhere else → `{"ok", "path", "added", "kept", "moved":
@@ -442,7 +455,7 @@ unknown id):
   `critical`. Kinds: `wled`, `hue`, `govee`, `chroma`, `openrgb`, `homeassistant`. A
   `token` is never shown back. A light that can't be reached answers `502` with a sentence.
 - `POST /api/bridge/release` lets go of every held key and hold
-- `POST /api/bridge/show` shows the Bridge window (a second start of SpoolUp.exe asks the
+- `POST /api/bridge/show` shows SpoolUp's window (a second start of SpoolUp.exe asks the
   running one this through the tray's window message, or this route while the first is still
   starting) → `{"ok", "core"}`
 - `POST /api/bridge/quit` lets go of every key, then stops SpoolUp.

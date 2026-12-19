@@ -1,8 +1,6 @@
 package tray
 
 import (
-	"os"
-	"strings"
 	"syscall"
 	"testing"
 )
@@ -36,38 +34,6 @@ func TestAutostartRoundTrip(t *testing.T) {
 	}
 	if on, _ := Autostart(); on {
 		t.Fatal("still on after removing")
-	}
-}
-
-func TestFindBrowser(t *testing.T) {
-	p, err := findBrowser("msedge.exe")
-	if err != nil {
-		t.Skip("Edge isn't installed here:", err)
-	}
-	if !strings.EqualFold(p[len(p)-len("msedge.exe"):], "msedge.exe") {
-		t.Fatalf("odd path %q", p)
-	}
-	if _, err := os.Stat(p); err != nil {
-		t.Fatal(err)
-	}
-	t.Log("Edge:", p)
-	if _, err := findBrowser("no-such-browser.exe"); err == nil {
-		t.Error("found a browser that doesn't exist")
-	}
-}
-
-func TestBridgeTitle(t *testing.T) {
-	for title, want := range map[string]bool{
-		"SpoolUp":             true,
-		"SpoolUp · 2 devices": true,
-		"SpoolUp - Personal - Microsoft\u200b Edge": false,
-		"SpoolUp and 2 more pages - Google Chrome":  false,
-		"Spool":   false,
-		"Notepad": false,
-	} {
-		if isBridgeTitle(title) != want {
-			t.Errorf("isBridgeTitle(%q) != %v", title, want)
-		}
 	}
 }
 

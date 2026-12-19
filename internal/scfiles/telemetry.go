@@ -55,6 +55,10 @@ var (
 	ErrDamagedBlock = errors.New("scfiles: user.cfg has SpoolUp's telemetry lines without their end line; remove them by hand")
 )
 
+// CheckPassphrase applies the game's rules to a passphrase the player typed:
+// trimmed, printable ASCII, at most 128 bytes. An empty one is ("", nil).
+func CheckPassphrase(s string) (string, error) { return checkPassphrase(s) }
+
 // checkPassphrase applies the game's rules: trimmed, printable ASCII, at most 128 bytes.
 // An empty one is ("", nil).
 func checkPassphrase(s string) (string, error) {

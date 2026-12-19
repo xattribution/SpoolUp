@@ -52,6 +52,7 @@ func (a *App) routes() http.Handler {
 	b(http.MethodPost, "devices/rename", a.bridgeRename)
 	b(http.MethodPost, "telemetry/enable", a.bridgeTelemetry(true))
 	b(http.MethodPost, "telemetry/disable", a.bridgeTelemetry(false))
+	b(http.MethodPost, "telemetry/passphrase", a.bridgePassphrase)
 	b(http.MethodPost, "profile/install", a.bridgeProfileInstall)
 	b(http.MethodPost, "profile/remove", a.bridgeProfileRemove)
 	b(http.MethodPost, "game/locate", a.bridgeGameLocate)

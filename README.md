@@ -23,7 +23,7 @@ project.
 <td><img src="docs/img/deck-deadfront-brass.png" alt="The Deadfront Brass theme"></td>
 </tr>
 <tr>
-<td><img src="docs/img/bridge.png" alt="The SpoolUp window on the PC, with the QR code and setup checks"></td>
+<td><img src="docs/img/bridge.png" alt="The SpoolUp window on the PC: two devices linked, Star Citizen live, the setup checks and a QR code"></td>
 <td><img src="docs/img/phone.png" alt="The deck on a phone"></td>
 <td><img src="docs/img/streamdeck.png" alt="SpoolUp on a Stream Deck"></td>
 </tr>
@@ -44,13 +44,15 @@ home network.
    The SpoolUp window opens and an icon appears in the notification area.
    Windows may ask whether SpoolUp may use your network; allow it on private
    networks so your devices can reach the PC.
-2. **Click "Turn on live data"** in the SpoolUp window. This adds three
+2. **Click Turn on next to Live data** in the SpoolUp window. This adds three
    documented settings to the game's `user.cfg` (Game Telemetry on, Game
    Telemetry Actions on, and Game Telemetry Debug Info on, which adds frame
    rate and ping), keeping a backup; **Undo** takes them out again. It needs
    Star Citizen 5.0 or newer and takes effect the next time the game starts.
    On older versions SpoolUp presses your own keybinds instead, and the live
-   readouts stay dark.
+   readouts stay dark. If the game runs with live data on but SpoolUp can't
+   find its passphrase, the row asks you to paste it (Star Citizen shows it in
+   its telemetry options); SpoolUp keeps it encrypted for your Windows account.
 3. **Connect a device.** Scan the QR code in the SpoolUp window with the
    tablet's or phone's camera, or open the SpoolUp Android app, which finds the
    PC by itself (you confirm it with **Allow** in the SpoolUp window after
@@ -71,7 +73,7 @@ SpoolUp keeps its settings and paired devices in `%APPDATA%\SpoolUp` and its
 log in `%APPDATA%\SpoolUp\logs`. To remove SpoolUp, first click **Undo** for
 live data (if you want the game's `user.cfg` back as it was) and turn off
 **Start with Windows**, then quit it and delete `SpoolUp.exe` and that folder.
-A firewall rule added by **Fix it** is named "SpoolUp" in Windows Defender
+A firewall rule added by **Fix** is named "SpoolUp" in Windows Defender
 Firewall's inbound rules.
 
 ## What you get
@@ -196,7 +198,7 @@ SpoolUp window. The SpoolUp window and its settings answer only the PC itself.
   **Check for updates**. SpoolUp never downloads or installs anything itself.
 - **Lights** talk only to the devices you add, on your network or your PC.
 - Fonts are built in; the deck loads nothing from other sites.
-- **Copy diagnostics** (in the SpoolUp window) and `SpoolUp.exe --diagnose`
+- **Copy diagnostics** (in the SpoolUp window's **Log**) and `SpoolUp.exe --diagnose`
   make a report for a bug report with no IP addresses, names, tokens, codes or
   passphrase. Nothing leaves your PC unless you post it yourself.
 
@@ -208,7 +210,7 @@ The SpoolUp window checks the usual problems itself and says what to do. The
 common ones:
 
 - **"Windows marks this network Public" or "Windows Firewall blocks
-  SpoolUp":** devices can't reach the PC. Click **Fix it**; Windows asks you to
+  SpoolUp":** devices can't reach the PC. Click **Fix**; Windows asks you to
   confirm, then SpoolUp is allowed on your local network. (Or set your network
   to Private in Windows' settings.)
 - **"Star Citizen runs as administrator":** Windows then drops key presses
@@ -236,7 +238,7 @@ common ones:
   running or not.
 - **"No key bound":** the action has no key. Bind one in the
   game, or click **Install keybind profile** in the SpoolUp window.
-- **Anything else:** click **Copy diagnostics** in the SpoolUp window and paste
+- **Anything else:** click **Log** → **Copy diagnostics** in the SpoolUp window and paste
   it into an [issue](https://github.com/xattribution/SpoolUp/issues). The log
   is in `%APPDATA%\SpoolUp\logs\spoolup.log`.
 

@@ -302,12 +302,13 @@ func (a *App) readPassphrase() {
 	active := g.active
 	g.passReadAt = time.Now()
 	g.mu.Unlock()
-	if active == nil {
-		return
+	var p string
+	if active != nil {
+		p, _ = scfiles.ReadPassphrase(*active)
 	}
-	p, err := scfiles.ReadPassphrase(*active)
-	if err != nil {
-		p = ""
+	// The game's own files win; the one the player pasted fills in.
+	if p == "" {
+		p = a.savedPassphrase()
 	}
 	if old := a.pass.Load().(string); old != p {
 		a.pass.Store(p)

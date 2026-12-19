@@ -44,10 +44,9 @@ const ProtocolVersion = 3
 
 // ---------- seams for the desktop side ----------
 
-// Shell is the desktop side of SpoolUp: the tray icon and the Bridge window.
-// cmd/spoolup wraps internal/tray in one and plugs it in through
-// Options.Shell; without one (tests, --no-tray) nothing shows on the desktop
-// and the Bridge opens in the default browser.
+// Shell is the desktop side of SpoolUp: the tray icon and SpoolUp's window.
+// cmd/spoolup wraps internal/tray and internal/winui in one and plugs it in
+// through Options.Shell; without one (tests) nothing shows on the desktop.
 type Shell interface {
 	// Run runs the shell until ctx ends (the tray's message loop). It may call
 	// App.Quit to stop SpoolUp.
@@ -56,10 +55,16 @@ type Shell interface {
 	Notify(title, text string)
 }
 
-// BridgeOpener is optional for a Shell: it shows the Bridge window. Without it
-// the Bridge opens in the player's default browser.
+// BridgeOpener is optional for a Shell: it shows SpoolUp's window. Without it
+// nothing opens; the Bridge page stays reachable at BridgeURL on this PC.
 type BridgeOpener interface {
 	OpenBridge(url string)
+}
+
+// PendingNotifier is optional for a Shell: it tells the player a device asks
+// to connect in their own words, instead of Notify's English sentence.
+type PendingNotifier interface {
+	NotifyPending(name, pin string)
 }
 
 type noShell struct{}
@@ -155,6 +160,11 @@ type App struct {
 	game gameWatch
 	mock *mockgame.Server
 	pass atomic.Value // string: the telemetry passphrase; never logged
+	// saved is the passphrase the player pasted (passphrase.go); never logged.
+	saved struct {
+		once sync.Once
+		v    atomic.Value // string
+	}
 
 	bridge bridgeState
 	disc   *discovery.Responder
@@ -481,9 +491,7 @@ func (a *App) openBridge() {
 		op.OpenBridge(a.BridgeURL())
 		return
 	}
-	if err := openURL(a.BridgeURL()); err != nil {
-		a.log.warnf("can't open the Bridge: %v (open %s)", err, a.BridgeURL())
-	}
+	a.log.infof("no window to show; the Bridge page is at %s", a.BridgeURL())
 }
 
 func (a *App) startDemo(scenario string) error {

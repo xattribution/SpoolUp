@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -99,6 +100,11 @@ func (a *App) pairCode() string {
 
 // lanURLs are the addresses decks can reach this PC at, best first.
 func (a *App) lanURLs() []string {
+	// Listening on one address (--listen 127.0.0.1), that's the only one
+	// that answers.
+	if ip := net.ParseIP(a.o.Listen); ip != nil && !ip.IsUnspecified() {
+		return []string{"http://" + net.JoinHostPort(ip.String(), strconv.Itoa(a.port))}
+	}
 	var out []string
 	for _, ip := range discovery.LANAddrs() {
 		if ip.To4() == nil {
@@ -136,13 +142,13 @@ func (a *App) qrFor(u string) string {
 
 // ---------- status ----------
 
-type statusInstall struct {
+type StatusInstall struct {
 	Channel string `json:"channel"`
 	Version string `json:"version"`
 	Running bool   `json:"running"`
 }
 
-type statusDevice struct {
+type StatusDevice struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
@@ -151,7 +157,7 @@ type statusDevice struct {
 	LastSeen int64  `json:"lastSeen"`
 }
 
-type statusPending struct {
+type StatusPending struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Kind string `json:"kind"`
@@ -170,7 +176,7 @@ type Status struct {
 		QR  string `json:"qr"`
 	} `json:"pair"`
 	Game struct {
-		Installs []statusInstall `json:"installs"`
+		Installs []StatusInstall `json:"installs"`
 		Channel  string          `json:"channel"`
 		Version  string          `json:"version"`
 		Running  bool            `json:"running"`
@@ -181,7 +187,12 @@ type Status struct {
 		EnabledInFile bool   `json:"enabledInFile"`
 		ActionsInFile bool   `json:"actionsInFile"`
 		HasPassphrase bool   `json:"hasPassphrase"`
-		Triggerable   int    `json:"triggerable"`
+		// SavedPassphrase: the player pasted one (SavePassphrase).
+		SavedPassphrase bool `json:"savedPassphrase"`
+		// NeedPassphrase: the game runs with telemetry on, and neither its
+		// files nor the player gave SpoolUp the passphrase.
+		NeedPassphrase bool `json:"needPassphrase"`
+		Triggerable    int  `json:"triggerable"`
 		// Detail says more about the state, as a word the Bridge translates:
 		// see telemetryDetail.
 		Detail string `json:"detail"`
@@ -202,8 +213,8 @@ type Status struct {
 		NeedProfile      int  `json:"needProfile"`
 		ProfileInstalled bool `json:"profileInstalled"`
 	} `json:"keys"`
-	Devices  []statusDevice  `json:"devices"`
-	Pending  []statusPending `json:"pending"`
+	Devices  []StatusDevice  `json:"devices"`
+	Pending  []StatusPending `json:"pending"`
 	Network  netStatus       `json:"network"`
 	Lights   LightsStatus    `json:"lights"`
 	Settings struct {
@@ -226,9 +237,9 @@ func (a *App) status() *Status {
 
 	g := &a.game
 	g.mu.Lock()
-	s.Game.Installs = []statusInstall{}
+	s.Game.Installs = []StatusInstall{}
 	for _, in := range g.installs {
-		s.Game.Installs = append(s.Game.Installs, statusInstall{in.Channel, in.Version, in.Running})
+		s.Game.Installs = append(s.Game.Installs, StatusInstall{in.Channel, in.Version, in.Running})
 	}
 	var active *scfiles.Install
 	if g.active != nil {
@@ -240,7 +251,9 @@ func (a *App) status() *Status {
 	s.Game.Running = g.running || a.mock != nil
 	s.Telemetry.State = g.link.Telemetry
 	s.Telemetry.EnabledInFile, s.Telemetry.ActionsInFile = g.tcfg.Enabled, g.tcfg.Actions
-	s.Telemetry.HasPassphrase = g.tcfg.HasPassphrase || a.mock != nil
+	saved := a.savedPassphrase() != ""
+	s.Telemetry.SavedPassphrase = saved
+	s.Telemetry.HasPassphrase = g.tcfg.HasPassphrase || saved || a.mock != nil
 	tstatus := g.status
 	facts := g.logFacts
 	external := g.tcfg.External || facts.External
@@ -250,6 +263,8 @@ func (a *App) status() *Status {
 	if s.Telemetry.State == "" {
 		s.Telemetry.State = "off"
 	}
+	s.Telemetry.NeedPassphrase = a.mock == nil && s.Game.Running && !s.Telemetry.HasPassphrase &&
+		(s.Telemetry.EnabledInFile || s.Telemetry.State == "denied" || tstatus == telemetry.Unavailable)
 	s.Telemetry.Triggerable = a.disp.Triggerable()
 	s.Telemetry.Service = facts.Service
 	if _, p, err := net.SplitHostPort(a.telemetryAddr()); err == nil {
@@ -278,13 +293,13 @@ func (a *App) status() *Status {
 		online[x.c.DeviceID] = true
 	}
 	a.sessMu.Unlock()
-	s.Devices = []statusDevice{}
+	s.Devices = []StatusDevice{}
 	for _, d := range a.devices.List() {
-		s.Devices = append(s.Devices, statusDevice{d.ID, d.Name, d.Kind, d.Local, online[d.ID], d.LastSeen.UnixMilli()})
+		s.Devices = append(s.Devices, StatusDevice{d.ID, d.Name, d.Kind, d.Local, online[d.ID], d.LastSeen.UnixMilli()})
 	}
-	s.Pending = []statusPending{}
+	s.Pending = []StatusPending{}
 	for _, p := range a.devices.Pending() {
-		s.Pending = append(s.Pending, statusPending{p.ID, p.Name, p.Kind, p.PIN, p.Remote})
+		s.Pending = append(s.Pending, StatusPending{p.ID, p.Name, p.Kind, p.PIN, p.Remote})
 	}
 	a.bridge.mu.Lock()
 	s.Network = a.bridge.net
@@ -423,11 +438,17 @@ func (a *App) bridgeQR(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(a.qrFor(u)))
 }
 
-func (a *App) bridgePairNew(w http.ResponseWriter, r *http.Request) {
+// NewPairCode replaces the code on show, so the QR code a stranger may have
+// seen stops working.
+func (a *App) NewPairCode() {
 	a.bridge.mu.Lock()
 	a.bridge.code, a.bridge.codeAt = a.devices.MintCode(), time.Now()
 	a.bridge.mu.Unlock()
 	a.bridgeChanged()
+}
+
+func (a *App) bridgePairNew(w http.ResponseWriter, r *http.Request) {
+	a.NewPairCode()
 	u := a.lanURLs()[0] + "/?pair=" + a.pairCode()
 	web.JSON(w, http.StatusOK, map[string]string{"url": u, "qr": a.qrFor(u)})
 }
@@ -437,78 +458,90 @@ type idBody struct {
 	Name string `json:"name"`
 }
 
-// idRoute runs fn on a body with an id; gone is the sentence for an unknown id.
-func (a *App) idRoute(w http.ResponseWriter, r *http.Request, gone string, fn func(b idBody) error) {
+// idRoute runs fn on a body with an id.
+func (a *App) idRoute(w http.ResponseWriter, r *http.Request, fn func(b idBody) error) {
 	var b idBody
 	if !readBody(w, r, &b) {
 		return
 	}
-	if err := fn(b); err != nil {
-		if errors.Is(err, auth.ErrNotFound) {
-			web.Error(w, http.StatusNotFound, gone)
-			return
-		}
-		var ue userError
-		if errors.As(err, &ue) {
-			web.Error(w, http.StatusBadRequest, ue.Error())
-			return
-		}
-		a.log.warnf("%v", err)
-		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't save that change. Check that its folder isn't full or read-only.")
-		return
-	}
-	a.bridgeChanged()
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, fn(b), okBody)
 }
 
-// userError is a plain sentence for the player, answered with 400.
-type userError string
+// deviceChange turns a devices-store error into the player's sentence; gone
+// is the one for an id that no longer exists.
+func (a *App) deviceChange(err error, gone string) error {
+	switch {
+	case err == nil:
+		a.bridgeChanged()
+		return nil
+	case errors.Is(err, auth.ErrNotFound):
+		return fail(http.StatusNotFound, gone)
+	}
+	var f *Failure
+	if errors.As(err, &f) {
+		return err
+	}
+	a.log.warnf("%v", err)
+	return fail(http.StatusInternalServerError, "SpoolUp couldn't save that change. Check that its folder isn't full or read-only.")
+}
 
-func (e userError) Error() string { return string(e) }
+// ApproveDevice lets a device that asked to connect in.
+func (a *App) ApproveDevice(id string) error {
+	return a.deviceChange(a.devices.Approve(id), "That request has expired. Ask the device to try again.")
+}
+
+// DenyDevice turns a device's request down.
+func (a *App) DenyDevice(id string) error {
+	return a.deviceChange(a.devices.Deny(id), "That request has already gone.")
+}
+
+// RemoveDevice forgets a paired device and closes its connections.
+func (a *App) RemoveDevice(id string) error {
+	err := a.devices.Revoke(id)
+	if err == nil {
+		a.closeDevice(id)
+		a.log.infof("a device was removed; it has to pair again")
+	}
+	return a.deviceChange(err, "That device is already gone.")
+}
+
+// RenameDevice gives a paired device a new name (1 to 40 characters).
+func (a *App) RenameDevice(id, name string) error {
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n == 0 || n > 40 {
+		return fail(http.StatusBadRequest, "Use a name of 1 to 40 characters.")
+	}
+	return a.deviceChange(a.devices.Rename(id, name), "That device is gone.")
+}
 
 func (a *App) bridgeApprove(w http.ResponseWriter, r *http.Request) {
-	a.idRoute(w, r, "That request has expired. Ask the device to try again.", func(b idBody) error { return a.devices.Approve(b.ID) })
+	a.idRoute(w, r, func(b idBody) error { return a.ApproveDevice(b.ID) })
 }
 
 func (a *App) bridgeDeny(w http.ResponseWriter, r *http.Request) {
-	a.idRoute(w, r, "That request has already gone.", func(b idBody) error { return a.devices.Deny(b.ID) })
+	a.idRoute(w, r, func(b idBody) error { return a.DenyDevice(b.ID) })
 }
 
 func (a *App) bridgeRevoke(w http.ResponseWriter, r *http.Request) {
-	a.idRoute(w, r, "That device is already gone.", func(b idBody) error {
-		if err := a.devices.Revoke(b.ID); err != nil {
-			return err
-		}
-		a.closeDevice(b.ID)
-		a.log.infof("a device was removed; it has to pair again")
-		return nil
-	})
+	a.idRoute(w, r, func(b idBody) error { return a.RemoveDevice(b.ID) })
 }
 
 func (a *App) bridgeRename(w http.ResponseWriter, r *http.Request) {
-	a.idRoute(w, r, "That device is gone.", func(b idBody) error {
-		name := strings.TrimSpace(b.Name)
-		if n := utf8.RuneCountInString(name); n == 0 || n > 40 {
-			return userError("Use a name of 1 to 40 characters.")
-		}
-		return a.devices.Rename(b.ID, name)
-	})
+	a.idRoute(w, r, func(b idBody) error { return a.RenameDevice(b.ID, b.Name) })
 }
 
-// installToChange is installFor for the routes that write into the game's
-// folder; it answers the request itself when there is nothing to change. The
-// demo plays a simulated game but still finds the real install, so it only
-// changes files in a game folder the player chose in Settings.
-func (a *App) installToChange(w http.ResponseWriter, channel string) (scfiles.Install, bool) {
+// installToChange is installFor for the actions that write into the game's
+// folder. The demo plays a simulated game but still finds the real install,
+// so it only changes files in a game folder the player chose in Settings.
+func (a *App) installToChange(channel string) (scfiles.Install, error) {
 	in, ok := a.installFor(channel)
 	switch {
 	case !ok:
-		web.Error(w, http.StatusNotFound, noInstall)
+		return in, fail(http.StatusNotFound, noInstall)
 	case a.o.Demo != "" && a.cfg.Get().GameDir == "":
-		web.Error(w, http.StatusConflict, "The demo leaves Star Citizen's files alone. To try this, choose a game folder in Settings.")
-		return scfiles.Install{}, false
+		return scfiles.Install{}, fail(http.StatusConflict, "The demo leaves Star Citizen's files alone. To try this, choose a game folder in Settings.")
 	}
-	return in, ok
+	return in, nil
 }
 
 // installFor picks the install a route means: the channel named, or with no
@@ -532,8 +565,37 @@ func (a *App) installFor(channel string) (scfiles.Install, bool) {
 
 const noInstall = "SpoolUp can't find that copy of Star Citizen. Choose its folder in Settings."
 
-// bridgeTelemetry turns the game's telemetry lines in user.cfg on or off. It
-// writes a game file only on this click.
+// SetTelemetry turns the game's telemetry lines in user.cfg on or off. It
+// writes a game file only on the player's click.
+func (a *App) SetTelemetry(channel string, on bool) (TelemetryResult, error) {
+	in, err := a.installToChange(channel)
+	if err != nil {
+		return TelemetryResult{}, err
+	}
+	var res TelemetryResult
+	var backup string
+	if on {
+		res.Changed, backup, res.Warning, err = scfiles.EnableTelemetry(in, scfiles.EnableOptions{DebugInfo: true})
+	} else {
+		res.Changed, err = scfiles.DisableTelemetry(in)
+	}
+	res.Backup = backup != ""
+	if res.Warning != "" {
+		a.log.warnf("%s", res.Warning)
+	}
+	if err != nil {
+		a.log.warnf("telemetry settings for %s: %v", in.Channel, err)
+		return res, fail(http.StatusInternalServerError, "SpoolUp couldn't change Star Citizen's user.cfg: "+plainErr(err))
+	}
+	if res.Changed {
+		verb := map[bool]string{true: "turned on", false: "turned off"}[on]
+		a.log.infof("game telemetry %s in %s's user.cfg; the game reads it when it starts", verb, in.Channel)
+	}
+	a.nudge(a.wake)
+	a.bridgeChanged()
+	return res, nil
+}
+
 func (a *App) bridgeTelemetry(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var b struct {
@@ -542,34 +604,19 @@ func (a *App) bridgeTelemetry(on bool) http.HandlerFunc {
 		if !readBody(w, r, &b) {
 			return
 		}
-		in, ok := a.installToChange(w, b.Channel)
-		if !ok {
-			return
-		}
-		var changed bool
-		var backup, warning string
-		var err error
-		if on {
-			changed, backup, warning, err = scfiles.EnableTelemetry(in, scfiles.EnableOptions{DebugInfo: true})
-		} else {
-			changed, err = scfiles.DisableTelemetry(in)
-		}
-		if warning != "" {
-			a.log.warnf("%s", warning)
-		}
-		if err != nil {
-			a.log.warnf("telemetry settings for %s: %v", in.Channel, err)
-			web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't change Star Citizen's user.cfg: "+plainErr(err))
-			return
-		}
-		if changed {
-			verb := map[bool]string{true: "turned on", false: "turned off"}[on]
-			a.log.infof("game telemetry %s in %s's user.cfg; the game reads it when it starts", verb, in.Channel)
-		}
-		a.nudge(a.wake)
-		a.bridgeChanged()
-		web.JSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed, "backup": backup != "", "warning": warning})
+		res, err := a.SetTelemetry(b.Channel, on)
+		answer(w, err, map[string]any{"ok": true, "changed": res.Changed, "backup": res.Backup, "warning": res.Warning})
 	}
+}
+
+func (a *App) bridgePassphrase(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Passphrase string `json:"passphrase"`
+	}
+	if !readBody(w, r, &b) {
+		return
+	}
+	answer(w, a.SavePassphrase(b.Passphrase), okBody)
 }
 
 // plainErr turns a file error into the end of a sentence without the path
@@ -594,27 +641,16 @@ func plainErr(err error) string {
 
 var languages = map[string]bool{"": true, "en": true, "es": true, "fr": true, "de": true}
 
-func (a *App) bridgeSettings(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Language     *string `json:"language"`
-		Discoverable *bool   `json:"discoverable"`
-		Autostart    *bool   `json:"autostart"`
-		UpdateCheck  *bool   `json:"updateCheck"`
-		GameDir      *string `json:"gameDir"`
-		PCName       *string `json:"pcName"`
-	}
-	if !readBody(w, r, &b) {
-		return
-	}
+// ChangeSettings checks and applies a settings change. A change that works
+// but couldn't be saved still takes effect for this session.
+func (a *App) ChangeSettings(b SettingsChange) error {
 	if b.Language != nil && !languages[*b.Language] {
-		web.Error(w, http.StatusBadRequest, "SpoolUp speaks English, Spanish, French and German.")
-		return
+		return fail(http.StatusBadRequest, "SpoolUp speaks English, Spanish, French and German.")
 	}
 	if b.PCName != nil {
 		name := strings.TrimSpace(*b.PCName)
 		if n := utf8.RuneCountInString(name); n == 0 || n > 40 {
-			web.Error(w, http.StatusBadRequest, "Use a name of 1 to 40 characters.")
-			return
+			return fail(http.StatusBadRequest, "Use a name of 1 to 40 characters.")
 		}
 		b.PCName = &name
 	}
@@ -623,8 +659,7 @@ func (a *App) bridgeSettings(w http.ResponseWriter, r *http.Request) {
 		if dir != "" {
 			found, ok := gameFolder(dir)
 			if !ok {
-				web.Error(w, http.StatusBadRequest, notGameFolder)
-				return
+				return fail(http.StatusBadRequest, notGameFolder)
 			}
 			dir = found
 		}
@@ -654,10 +689,17 @@ func (a *App) bridgeSettings(w http.ResponseWriter, r *http.Request) {
 	a.applySettings(old, cfg)
 	if err != nil {
 		a.log.warnf("settings: %v", err)
-		web.Error(w, http.StatusInternalServerError, "The change works until SpoolUp quits, but it couldn't be saved: "+plainErr(err))
+		return fail(http.StatusInternalServerError, "The change works until SpoolUp quits, but it couldn't be saved: "+plainErr(err))
+	}
+	return nil
+}
+
+func (a *App) bridgeSettings(w http.ResponseWriter, r *http.Request) {
+	var b SettingsChange
+	if !readBody(w, r, &b) {
 		return
 	}
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, a.ChangeSettings(b), okBody)
 }
 
 // applySettings makes a settings change take effect.
@@ -705,14 +747,14 @@ func gameFolder(dir string) (string, bool) {
 	return "", false
 }
 
-func (a *App) bridgeNetworkFix(w http.ResponseWriter, r *http.Request) {
+// FixNetwork asks Windows (one elevation prompt) to let decks reach SpoolUp,
+// then looks at the network again once the player has had time to answer.
+func (a *App) FixNetwork() error {
 	if err := fixFirewall(); err != nil {
 		a.log.warnf("network: %v", err)
-		web.Error(w, http.StatusInternalServerError, sentence(err))
-		return
+		return fail(http.StatusInternalServerError, sentence(err))
 	}
 	a.log.infof("network: asked Windows to allow SpoolUp on this network")
-	// look again once the player has had time to answer the prompt
 	go func() {
 		for _, d := range []time.Duration{5 * time.Second, 15 * time.Second} {
 			select {
@@ -723,7 +765,11 @@ func (a *App) bridgeNetworkFix(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	return nil
+}
+
+func (a *App) bridgeNetworkFix(w http.ResponseWriter, r *http.Request) {
+	answer(w, a.FixNetwork(), okBody)
 }
 
 // sentence makes an error read as a sentence.
@@ -740,16 +786,66 @@ func sentence(err error) string {
 
 // ---------- lights ----------
 
-func (a *App) bridgeLightsDiscover(w http.ResponseWriter, r *http.Request) {
-	found, err := a.o.Lights.Discover(r.Context())
+// DiscoverLights looks for lights on the network and on this PC.
+func (a *App) DiscoverLights(ctx context.Context) ([]LightFound, error) {
+	found, err := a.o.Lights.Discover(ctx)
 	if err != nil {
-		web.Error(w, http.StatusBadGateway, sentence(err))
-		return
+		return nil, fail(http.StatusBadGateway, sentence(err))
 	}
 	if found == nil {
 		found = []LightFound{}
 	}
-	web.JSON(w, http.StatusOK, map[string]any{"found": found})
+	return found, nil
+}
+
+// SaveLight adds a light (empty ID) or changes one, and returns its id.
+func (a *App) SaveLight(c LightConfig) (string, error) {
+	known := false
+	for _, k := range LightKinds {
+		known = known || k == c.Kind
+	}
+	if !known {
+		return "", fail(http.StatusBadRequest, "Choose what kind of light this is.")
+	}
+	id, err := a.o.Lights.Save(c)
+	if err != nil {
+		return "", fail(http.StatusBadRequest, sentence(err))
+	}
+	a.log.infof("lights: %s saved", c.Kind)
+	a.bridgeChanged()
+	return id, nil
+}
+
+// RemoveLight forgets a light.
+func (a *App) RemoveLight(id string) error {
+	if err := a.o.Lights.Remove(id); err != nil {
+		return fail(http.StatusNotFound, sentence(err))
+	}
+	a.bridgeChanged()
+	return nil
+}
+
+// TestLight shows a scene on one light ("" is identify).
+func (a *App) TestLight(ctx context.Context, id, scene string) error {
+	if scene == "" {
+		scene = "identify"
+	}
+	ok := false
+	for _, s := range LightScenes {
+		ok = ok || s == scene
+	}
+	if !ok {
+		return fail(http.StatusBadRequest, "That isn't a scene SpoolUp knows.")
+	}
+	if err := a.o.Lights.Test(ctx, id, scene); err != nil {
+		return fail(http.StatusBadGateway, sentence(err))
+	}
+	return nil
+}
+
+func (a *App) bridgeLightsDiscover(w http.ResponseWriter, r *http.Request) {
+	found, err := a.DiscoverLights(r.Context())
+	answer(w, err, map[string]any{"found": found})
 }
 
 func (a *App) bridgeLightsSave(w http.ResponseWriter, r *http.Request) {
@@ -757,22 +853,8 @@ func (a *App) bridgeLightsSave(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &c) {
 		return
 	}
-	known := false
-	for _, k := range LightKinds {
-		known = known || k == c.Kind
-	}
-	if !known {
-		web.Error(w, http.StatusBadRequest, "Choose what kind of light this is.")
-		return
-	}
-	id, err := a.o.Lights.Save(c)
-	if err != nil {
-		web.Error(w, http.StatusBadRequest, sentence(err))
-		return
-	}
-	a.log.infof("lights: %s saved", c.Kind)
-	a.bridgeChanged()
-	web.JSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
+	id, err := a.SaveLight(c)
+	answer(w, err, map[string]any{"ok": true, "id": id})
 }
 
 func (a *App) bridgeLightsRemove(w http.ResponseWriter, r *http.Request) {
@@ -780,12 +862,7 @@ func (a *App) bridgeLightsRemove(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &b) {
 		return
 	}
-	if err := a.o.Lights.Remove(b.ID); err != nil {
-		web.Error(w, http.StatusNotFound, sentence(err))
-		return
-	}
-	a.bridgeChanged()
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, a.RemoveLight(b.ID), okBody)
 }
 
 func (a *App) bridgeLightsTest(w http.ResponseWriter, r *http.Request) {
@@ -796,22 +873,7 @@ func (a *App) bridgeLightsTest(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &b) {
 		return
 	}
-	if b.Scene == "" {
-		b.Scene = "identify"
-	}
-	ok := false
-	for _, s := range LightScenes {
-		ok = ok || s == b.Scene
-	}
-	if !ok {
-		web.Error(w, http.StatusBadRequest, "That isn't a scene SpoolUp knows.")
-		return
-	}
-	if err := a.o.Lights.Test(r.Context(), b.ID, b.Scene); err != nil {
-		web.Error(w, http.StatusBadGateway, sentence(err))
-		return
-	}
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, a.TestLight(r.Context(), b.ID, b.Scene), okBody)
 }
 
 // ---------- the PC's own buttons ----------
@@ -820,22 +882,18 @@ func (a *App) bridgeLightsTest(w http.ResponseWriter, r *http.Request) {
 func (a *App) bridgeRelease(w http.ResponseWriter, r *http.Request) {
 	a.releaseAll("released")
 	a.log.infof("every key released")
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	web.JSON(w, http.StatusOK, okBody)
 }
 
-// bridgeShow opens the Bridge window: a second start of SpoolUp asks the
+// bridgeShow shows SpoolUp's window: a second start of SpoolUp asks the
 // running one to do this instead of starting again.
 func (a *App) bridgeShow(w http.ResponseWriter, r *http.Request) {
 	web.JSON(w, http.StatusOK, map[string]any{"ok": true, "core": Version})
-	if _, ok := a.o.Shell.(BridgeOpener); !ok && a.o.NoWindow {
-		a.log.infof("asked to show the Bridge (started with --no-window): %s", a.BridgeURL())
-		return
-	}
 	go a.openBridge()
 }
 
 func (a *App) bridgeQuit(w http.ResponseWriter, r *http.Request) {
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	web.JSON(w, http.StatusOK, okBody)
 	go func() {
 		time.Sleep(100 * time.Millisecond) // let the answer go out
 		a.Quit()
@@ -845,44 +903,36 @@ func (a *App) bridgeQuit(w http.ResponseWriter, r *http.Request) {
 // bridgeDeckOpen opens the deck on this PC, already paired: a fresh one-time
 // code in the link, as the QR code carries.
 func (a *App) bridgeDeckOpen(w http.ResponseWriter, r *http.Request) {
-	if err := a.OpenDeck(); err != nil {
-		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't open the deck: "+plainErr(err))
-		return
-	}
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, a.OpenDeck(), okBody)
 }
 
 // OpenDeck opens the deck in the default browser, paired by a one-time code.
 func (a *App) OpenDeck() error {
 	u := "http://127.0.0.1:" + strconv.Itoa(a.port) + "/?pair=" + a.devices.MintCode()
 	if err := openURL(u); err != nil {
-		return err
+		return fail(http.StatusInternalServerError, "SpoolUp couldn't open the deck: "+plainErr(err))
 	}
 	a.log.infof("opened the deck on this PC")
 	return nil
 }
 
-// bridgeGameLocate asks Windows for the game's folder (its folder picker, on
-// the PC) and remembers it when it holds Star Citizen.
-func (a *App) bridgeGameLocate(w http.ResponseWriter, r *http.Request) {
+// LocateGame asks Windows for the game's folder (its folder picker, on the
+// PC) and remembers it when it holds Star Citizen.
+func (a *App) LocateGame() (string, error) {
 	if !a.picking.TryLock() {
-		web.Error(w, http.StatusConflict, "The folder picker is already open. Look for it behind this window.")
-		return
+		return "", fail(http.StatusConflict, "The folder picker is already open. Look for it behind this window.")
 	}
 	defer a.picking.Unlock()
 	dir, err := pickFolder("Choose the StarCitizen folder (the one with LIVE in it)", a.cfg.Get().GameDir)
 	switch {
 	case errors.Is(err, errCanceled):
-		web.JSON(w, http.StatusOK, map[string]any{"ok": true, "gameDir": "", "canceled": true})
-		return
+		return "", errCanceled
 	case err != nil:
-		web.Error(w, http.StatusInternalServerError, "Windows couldn't show the folder picker. Type the folder in Settings instead.")
-		return
+		return "", fail(http.StatusInternalServerError, "Windows couldn't show the folder picker. Type the folder in Settings instead.")
 	}
 	found, ok := gameFolder(dir)
 	if !ok {
-		web.Error(w, http.StatusBadRequest, notGameFolder)
-		return
+		return "", fail(http.StatusBadRequest, notGameFolder)
 	}
 	old := a.cfg.Get()
 	cfg, err := a.cfg.Update(func(c *config.Config) { c.GameDir = found })
@@ -891,7 +941,16 @@ func (a *App) bridgeGameLocate(w http.ResponseWriter, r *http.Request) {
 		a.log.warnf("settings: %v", err)
 	}
 	a.log.infof("Star Citizen folder chosen")
-	web.JSON(w, http.StatusOK, map[string]any{"ok": true, "gameDir": found})
+	return found, nil
+}
+
+func (a *App) bridgeGameLocate(w http.ResponseWriter, r *http.Request) {
+	dir, err := a.LocateGame()
+	if errors.Is(err, errCanceled) {
+		web.JSON(w, http.StatusOK, map[string]any{"ok": true, "gameDir": "", "canceled": true})
+		return
+	}
+	answer(w, err, map[string]any{"ok": true, "gameDir": dir})
 }
 
 // onPending tells the shell about a device that asks to connect.
@@ -918,8 +977,12 @@ func (a *App) onPending() {
 	}
 	b.mu.Unlock()
 	for _, p := range fresh {
-		a.log.infof("%s asks to connect; allow or deny it in the Bridge", p.Name)
-		a.o.Shell.Notify("SpoolUp", p.Name+" wants to connect · "+p.PIN)
+		a.log.infof("%s asks to connect; allow or deny it in SpoolUp's window", p.Name)
+		if pn, ok := a.o.Shell.(PendingNotifier); ok {
+			pn.NotifyPending(p.Name, p.PIN)
+		} else {
+			a.o.Shell.Notify("SpoolUp", p.Name+" wants to connect · "+p.PIN)
+		}
 	}
 	a.bridgeChanged()
 }

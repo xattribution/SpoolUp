@@ -40,12 +40,26 @@ type Config struct {
 	GameDir      string `json:"gameDir"`      // Star Citizen folder override, "" finds it
 	UpdateCheck  bool   `json:"updateCheck"`  // the one outgoing call, to GitHub
 	Autostart    bool   `json:"autostart"`    // start with Windows (the Run key mirrors it)
+	// Window is where SpoolUp's window was last, nil before it was ever moved.
+	Window *Window `json:"window,omitempty"`
 	// Lights is owned by the lighting outputs; kept raw so this package needn't
 	// know their shape.
 	Lights json.RawMessage `json:"lights,omitempty"`
 
 	// extra holds keys this version doesn't know, written back unchanged.
 	extra map[string]json.RawMessage
+}
+
+// Window is the window's restored (not maximized) rectangle in screen pixels,
+// with the DPI it was measured at, so a change of display scale doesn't
+// leave it tiny or huge.
+type Window struct {
+	X         int  `json:"x"`
+	Y         int  `json:"y"`
+	W         int  `json:"w"`
+	H         int  `json:"h"`
+	DPI       int  `json:"dpi"`
+	Maximized bool `json:"maximized,omitempty"`
 }
 
 // Defaults returns the settings of a fresh install. PCID is left empty: Open
@@ -79,6 +93,10 @@ func NewPCID() string {
 // clone returns a copy that shares no memory with c.
 func (c Config) clone() Config {
 	out := c
+	if c.Window != nil {
+		w := *c.Window
+		out.Window = &w
+	}
 	if c.Lights != nil {
 		out.Lights = append(json.RawMessage(nil), c.Lights...)
 	}

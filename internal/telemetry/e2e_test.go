@@ -147,7 +147,7 @@ func TestE2EFramesDecode(t *testing.T) {
 	if !vs.Flight.State.Landed || gear(f) != telemetry.Deployed || *vs.Flight.State.VTOL != telemetry.Retracted {
 		t.Fatalf("flight state %+v", vs.Flight.State)
 	}
-	if vs.Flight.Settings.WindCompensation.Tri() != 1 || vs.Flight.Settings.CommandBehavior.Tri() != -1 || vs.Flight.Settings.CruiseMode.Tri() != 0 {
+	if vs.Flight.Settings.WindCompensation.Tri() != 1 || vs.Flight.Settings.CommandBehavior.Tri() != 0 || vs.Flight.Settings.CruiseMode.Tri() != 0 {
 		t.Fatal("IFCS tri-states")
 	}
 	if len(vs.Shields.Faces) != 4 || vs.Shields.Level != 1 || *vs.Health != 1 {

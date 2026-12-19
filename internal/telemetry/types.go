@@ -35,12 +35,18 @@ type Availability struct {
 	Active  bool `pb:"2"`
 }
 
-// Tri folds an Availability into -1 (not fitted, or not sent), 0 off, 1 on.
+// Tri folds an Availability into -1 (not sent), 0 off, 1 on.
+//
+// Seen on the real game (5.0, a Prospector): Enabled is the pilot's switch
+// and Active is whether the setting is in effect right now. Decoupling
+// turned Coupled's Enabled off; G-safe stayed Enabled with the engines off
+// and only became Active once they ran. So the switch position is Enabled,
+// and a setting that is on but waiting for the engines still reads as on.
 func (a *Availability) Tri() int {
 	switch {
-	case a == nil || !a.Enabled:
+	case a == nil:
 		return -1
-	case a.Active:
+	case a.Enabled:
 		return 1
 	}
 	return 0

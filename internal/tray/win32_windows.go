@@ -33,13 +33,6 @@ var (
 	pGetCursorPos                = user32.NewProc("GetCursorPos")
 	pSetForegroundWindow         = user32.NewProc("SetForegroundWindow")
 	pAllowSetForegroundWindow    = user32.NewProc("AllowSetForegroundWindow")
-	pSwitchToThisWindow          = user32.NewProc("SwitchToThisWindow")
-	pShowWindow                  = user32.NewProc("ShowWindow")
-	pIsIconic                    = user32.NewProc("IsIconic")
-	pIsWindowVisible             = user32.NewProc("IsWindowVisible")
-	pGetWindowTextW              = user32.NewProc("GetWindowTextW")
-	pGetWindowThreadProcessId    = user32.NewProc("GetWindowThreadProcessId")
-	pEnumWindows                 = user32.NewProc("EnumWindows")
 	pFindWindowW                 = user32.NewProc("FindWindowW")
 	pGetSystemMetrics            = user32.NewProc("GetSystemMetrics")
 	pGetSystemMetricsForDpi      = user32.NewProc("GetSystemMetricsForDpi")
@@ -49,12 +42,9 @@ var (
 	pDestroyIcon                 = user32.NewProc("DestroyIcon")
 
 	pShellNotifyIconW = shell32.NewProc("Shell_NotifyIconW")
-	pShellExecuteW    = shell32.NewProc("ShellExecuteW")
 
-	pGetModuleHandleW           = kernel32.NewProc("GetModuleHandleW")
-	pCreateMutexW               = kernel32.NewProc("CreateMutexW")
-	pOpenProcess                = kernel32.NewProc("OpenProcess")
-	pQueryFullProcessImageNameW = kernel32.NewProc("QueryFullProcessImageNameW")
+	pGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
+	pCreateMutexW     = kernel32.NewProc("CreateMutexW")
 
 	pRegSetValueExW  = advapi32.NewProc("RegSetValueExW")
 	pRegDeleteValueW = advapi32.NewProc("RegDeleteValueW")
@@ -102,7 +92,6 @@ const (
 
 	wsPopup       = 0x80000000
 	wsExToolWin   = 0x00000080
-	swRestore     = 9
 	smCxIcon      = 11
 	smCxSmIcon    = 49
 	lrDefaultClr  = 0
@@ -110,8 +99,6 @@ const (
 	asfwAny       = 0xFFFFFFFF
 	errAlreadyExs = 183
 	errClassExs   = 1410
-
-	processQueryLimited = 0x1000
 )
 
 type point struct{ X, Y int32 }

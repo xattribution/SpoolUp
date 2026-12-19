@@ -27,9 +27,9 @@ built and signed. The rules every change keeps are in
 
 | process | where | what |
 |---|---|---|
-| `SpoolUp.exe` (the core) | the gaming PC | one Go program: the telemetry client, the press path, the alert engine, the HTTP/WebSocket server for decks, DNS-SD, lights, the tray icon and the Bridge window |
+| `SpoolUp.exe` (the core) | the gaming PC | one Go program: the telemetry client, the press path, the alert engine, the HTTP/WebSocket server for decks, DNS-SD, lights, the tray icon and SpoolUp's window |
 | Star Citizen | the gaming PC | serves Game Telemetry (gRPC, `127.0.0.1:2942`) when it's turned on; receives `TriggerGameAction` calls and `SendInput` keys |
-| the Bridge window | the gaming PC | the core's `/bridge/` page (`deck/bridge/`) in a chromeless Edge app window (Chrome, else the default browser); loopback only |
+| SpoolUp's window | the gaming PC | a native Win32 window inside `SpoolUp.exe` (`internal/winui`), drawn by SpoolUp itself with GDI and GDI+; no browser engine. The older Bridge page (`/bridge/`, `deck/bridge/`) is still served on loopback, but nothing opens it |
 | decks | tablets, phones, the PC | the deck page from the core (`deck/`), in a browser or the Android app's WebView |
 | `spoolup-sd.exe` | the gaming PC | the Stream Deck plugin, started by the Stream Deck app; a protocol client of the core |
 
@@ -52,9 +52,10 @@ State only ever flows outward to displays; the only way into the game is
 
 | package | one line |
 |---|---|
-| `spoolup` (root, `assets.go`) | embeds `deck/` and `data/`, so the core is one file |
-| `cmd/spoolup` | `SpoolUp.exe`: flags, the single-instance lock, tray shell, log file, `--diagnose` |
-| `internal/app` | the composition root: settings, pairing, catalog, state, rules, press path, game watcher, HTTP routes, the Bridge API, diagnostics |
+| `spoolup` (root, `assets.go`) | embeds `deck/`, `data/` and the window's fonts and icon (`assets/`), so the core is one file |
+| `cmd/spoolup` | `SpoolUp.exe`: flags, the single-instance lock, the desktop shell (window and tray), log file, `--diagnose` |
+| `internal/app` | the composition root: settings, pairing, catalog, state, rules, press path, game watcher, HTTP routes, `Control` (what the window and the Bridge routes call), diagnostics |
+| `internal/winui` | SpoolUp's window: its own thread and message loop, a small retained widget layer over GDI+ (shapes, icons from SVG paths) and GDI (ClearType text in Saira), per-monitor DPI, real EDIT controls for text fields; repaints only what changed |
 | `internal/dispatch` | the one press path: `TriggerGameAction` when listed, else the player's bind by keys with the focus check |
 | `internal/keys` | binds to scancodes, `SendInput`, press scheduling and guaranteed releases |
 | `internal/telemetry` | the Game Telemetry client: gRPC over cleartext HTTP/2 on `net/http` |
@@ -70,7 +71,7 @@ State only ever flows outward to displays; the only way into the game is
 | `internal/discovery` | DNS-SD responder for `_spoolup._tcp` |
 | `internal/qr` | QR codes for the pairing link |
 | `internal/config` | settings in `%APPDATA%\SpoolUp\config.json`, `local.json` for local plugins |
-| `internal/tray` | notification-area icon, menu, Bridge window, Start with Windows, single instance |
+| `internal/tray` | notification-area icon and menu, Start with Windows, the single-instance lock (and `--instance` names) |
 | `internal/update` | the daily GitHub release check |
 | `internal/lights` | lighting outputs (WLED, Hue, Govee, Razer Chroma, OpenRGB, Home Assistant) |
 | `internal/mockgame` | a simulated game serving the telemetry protocol |
@@ -85,14 +86,17 @@ State only ever flows outward to displays; the only way into the game is
 `local.json` with the port and a token for plugins on the same PC, and
 `logs\spoolup.log`, which rolls over at 2 MB), finds the game (the running
 game, the RSI Launcher's log, the usual folders on every fixed drive), listens
-on port 8765 on all interfaces, answers DNS-SD, and opens the Bridge window.
+on port 8765 on all interfaces, answers DNS-SD, and opens its window.
 Windows may ask whether to allow it on the network; if devices still can't
-reach it, the Bridge shows why (a Public network, or a firewall block) and its
+reach it, the window shows why (a Public network, or a firewall block) and its
 **Fix it** asks Windows, with an elevation prompt, to remove SpoolUp's inbound
 rules and add one allowing the local subnet on Private and Public networks.
 Start with Windows is off by default (the setting and the tray item write the
 player's Run key, `"…\SpoolUp.exe" --background`). A second start brings the
-first one's Bridge forward.
+first one's window forward. Closing the window (or Esc) puts it away; SpoolUp
+keeps running in the tray until Quit. While hidden the window costs nothing:
+it reads no status and frees its drawing buffer. The window remembers its size
+and place in `config.json` (`window`).
 
 ## Running from source
 
@@ -108,15 +112,18 @@ Flags (`SpoolUp.exe --help`):
 
 | flag | what |
 |---|---|
-| `--port N` | port for decks and the Bridge (default the setting, 8765) |
+| `--port N` | port for decks (default the setting, 8765) |
+| `--listen ADDR` | the address to listen on (default all interfaces; `127.0.0.1` keeps a test copy off the network and away from Windows' firewall prompt) |
 | `--data-dir DIR` | settings and devices folder (default `%APPDATA%\SpoolUp`) |
 | `--dev REPO` | serve `deck/` and `data/` from this folder instead of the embedded copies |
 | `--dry-run` | press no keys and trigger nothing; log what would be pressed |
 | `--telemetry HOST:PORT` | the game's telemetry address (default `127.0.0.1` and the port from `user.cfg`, 2942) |
 | `--demo [SCENARIO]` | a simulated game (`idle`, `flight`, `combat`, `onfoot`, `tour`; default `tour`); implies `--dry-run`; writes into the game's folder (live data, the keybind profile) only when one is set in Settings |
 | `--no-discovery` | don't answer DNS-SD |
-| `--no-window`, `--background` | don't open the Bridge at start (`--background` is what Windows starts at sign-in) |
+| `--no-window`, `--background` | don't show the window at start (`--background` is what Windows starts at sign-in) |
 | `--no-tray` | no tray icon and no single-instance lock (several cores side by side) |
+| `--instance NAME` | a second, isolated SpoolUp beside the player's: its own single-instance lock, window class and Start with Windows entry (use with `--data-dir` and `--port`) |
+| `--ui-scale F` | draw the window at this scale (1.25, 1.5, 2) instead of the display's, to check layouts on one screen |
 | `--console` | show the log in a console window or the terminal |
 | `--diagnose` | print the diagnostics report (from the running SpoolUp, or a four-second look) and quit |
 | `--version` | print the version and quit |
@@ -158,9 +165,11 @@ published `.proto` files when it can find them: set `SC_TELEMETRY_PROTO` to the
 SDK's `crates/sc-telemetry-proto/proto/sc/game/telemetry/v1` folder (they are
 not in this repository). Without them that test skips.
 
-`cmd/traytest` runs the tray alone against the Bridge mock
-(`node deck/bridge/dev-server.mjs`). The deck's dev server, `node
-deck/dev-server.mjs`, serves the deck without a core.
+`cmd/traytest` runs the tray alone. To try the window next to a running
+SpoolUp without touching it, run a test copy:
+`SpoolUp.exe --demo tour --instance test --port 8860 --data-dir <temp> --listen 127.0.0.1 --no-discovery`.
+The deck's dev server, `node deck/dev-server.mjs`, serves the deck without a
+core.
 
 CI (`.github/workflows/ci.yml`) runs gofmt, `node --check`, the checks above and
 an unsigned build on every push and pull request, and the Android unit tests,
@@ -381,7 +390,7 @@ schema says which fields exist; unknown stays unknown).
 The core has been tested against the simulated game only. The first time a
 telemetry-capable build is available, go through
 [REAL-GAME-CHECKLIST.md](REAL-GAME-CHECKLIST.md) in order. Where to look when
-something is off: the Bridge window (its setup checks and **Activity** log),
+something is off: SpoolUp's window (its setup checks and **Log**),
 `SpoolUp.exe --diagnose`, and `%APPDATA%\SpoolUp\logs\spoolup.log`.
 
 ## iOS

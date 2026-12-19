@@ -272,7 +272,7 @@ func TestAvailabilityTri(t *testing.T) {
 	for _, c := range []struct {
 		a    *Availability
 		want int
-	}{{none, -1}, {&Availability{}, -1}, {&Availability{Enabled: true}, 0}, {&Availability{Enabled: true, Active: true}, 1}} {
+	}{{none, -1}, {&Availability{}, 0}, {&Availability{Enabled: true}, 1}, {&Availability{Enabled: true, Active: true}, 1}} {
 		if got := c.a.Tri(); got != c.want {
 			t.Errorf("%+v: %d", c.a, got)
 		}

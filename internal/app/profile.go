@@ -10,7 +10,6 @@ import (
 	"spoolup/internal/keys"
 	"spoolup/internal/profile"
 	"spoolup/internal/scfiles"
-	"spoolup/internal/web"
 )
 
 // The optional "SpoolUp Keyboard" keybind profile: a key for every catalog
@@ -63,35 +62,26 @@ func newestGameActions(data fs.FS) string {
 	return names[len(names)-1]
 }
 
-// bridgeProfileInstall writes the merged profile for one install. It is the
-// only file SpoolUp writes into the game's folder besides user.cfg, and only
-// on this click.
-func (a *App) bridgeProfileInstall(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Channel string `json:"channel"`
-	}
-	if !readBody(w, r, &b) {
-		return
-	}
-	in, ok := a.installToChange(w, b.Channel)
-	if !ok {
-		return
+// InstallProfile writes the merged profile for one install. It is the only
+// file SpoolUp writes into the game's folder besides user.cfg, and only on
+// the player's click.
+func (a *App) InstallProfile(channel string) (ProfileResult, error) {
+	in, err := a.installToChange(channel)
+	if err != nil {
+		return ProfileResult{}, err
 	}
 	pin, err := a.profileInput(in)
 	if err != nil {
-		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't read your keybinds: "+plainErr(err))
-		return
+		return ProfileResult{}, fail(http.StatusInternalServerError, "SpoolUp couldn't read your keybinds: "+plainErr(err))
 	}
 	res, err := profile.Build(pin)
 	if err != nil {
-		web.Error(w, http.StatusConflict, "Your keybind file looks unfinished (Star Citizen may be saving it). Try again in a moment.")
-		return
+		return ProfileResult{}, fail(http.StatusConflict, "Your keybind file looks unfinished (Star Citizen may be saving it). Try again in a moment.")
 	}
 	path, err := profile.Write(in.Dir, res.XML)
 	if err != nil {
 		a.log.warnf("keybind profile: %v", err)
-		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't write the profile: "+plainErr(err))
-		return
+		return ProfileResult{}, fail(http.StatusInternalServerError, "SpoolUp couldn't write the profile: "+plainErr(err))
 	}
 	moved := res.Moved
 	if moved == nil {
@@ -99,7 +89,32 @@ func (a *App) bridgeProfileInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	a.log.infof("keybind profile for %s written (%d keys added, %d of yours kept, %d on other keys); load it in Star Citizen", in.Channel, res.Added, res.Kept, len(moved))
 	a.bridgeChanged()
-	web.JSON(w, http.StatusOK, map[string]any{"ok": true, "path": path, "added": res.Added, "kept": res.Kept, "moved": moved})
+	return ProfileResult{Path: path, Added: res.Added, Kept: res.Kept, Moved: moved}, nil
+}
+
+// RemoveProfile deletes the profile file from one install.
+func (a *App) RemoveProfile(channel string) error {
+	in, err := a.installToChange(channel)
+	if err != nil {
+		return err
+	}
+	if err := profile.Remove(in.Dir); err != nil {
+		return fail(http.StatusInternalServerError, "SpoolUp couldn't remove the profile: "+plainErr(err))
+	}
+	a.log.infof("keybind profile for %s removed; binds already loaded in the game stay until you change them there", in.Channel)
+	a.bridgeChanged()
+	return nil
+}
+
+func (a *App) bridgeProfileInstall(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Channel string `json:"channel"`
+	}
+	if !readBody(w, r, &b) {
+		return
+	}
+	res, err := a.InstallProfile(b.Channel)
+	answer(w, err, map[string]any{"ok": true, "path": res.Path, "added": res.Added, "kept": res.Kept, "moved": res.Moved})
 }
 
 func (a *App) bridgeProfileRemove(w http.ResponseWriter, r *http.Request) {
@@ -109,15 +124,5 @@ func (a *App) bridgeProfileRemove(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &b) {
 		return
 	}
-	in, ok := a.installToChange(w, b.Channel)
-	if !ok {
-		return
-	}
-	if err := profile.Remove(in.Dir); err != nil {
-		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't remove the profile: "+plainErr(err))
-		return
-	}
-	a.log.infof("keybind profile for %s removed; binds already loaded in the game stay until you change them there", in.Channel)
-	a.bridgeChanged()
-	web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	answer(w, a.RemoveProfile(b.Channel), okBody)
 }

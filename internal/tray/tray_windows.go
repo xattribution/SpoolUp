@@ -11,14 +11,11 @@ import (
 	"unsafe"
 )
 
-// className names the hidden window. A second SpoolUp finds the first by it.
-const className = "SpoolUp3Tray"
-
 const (
 	wmTrayIcon = wmApp + 1 // the icon's callback
 	wmNotify   = wmApp + 2 // a queued Notify
 	wmStop     = wmApp + 3 // the context is done
-	wmOpen     = wmApp + 4 // OpenBridge from another goroutine
+	wmOpen     = wmApp + 4 // the window at start
 
 	timerTip   = 1
 	timerRetry = 2
@@ -43,7 +40,6 @@ type tray struct {
 var (
 	mu     sync.Mutex
 	active *tray // the running tray, nil outside Run
-	port   int
 	notes  []note
 
 	// One callback for the life of the process: Windows keeps the pointer and
@@ -67,7 +63,7 @@ func Run(ctx context.Context, o Options) error {
 		return errors.New("tray: already running")
 	}
 	t := &tray{o: o}
-	active, port = t, o.Port
+	active = t
 	mu.Unlock()
 	defer func() {
 		mu.Lock()
@@ -145,7 +141,7 @@ func Run(ctx context.Context, o Options) error {
 }
 
 // Notify shows a Windows notification from the tray icon (a toast on Windows
-// 10 and 11). Clicking it opens the Bridge. Safe from any goroutine; dropped
+// 10 and 11). Clicking it opens SpoolUp's window. Safe from any goroutine; dropped
 // if the tray isn't running.
 func Notify(title, text string) {
 	mu.Lock()
@@ -170,7 +166,7 @@ func wndProc(hwnd, m, wp, lp uintptr) uintptr {
 		// NOTIFYICON_VERSION_4: the event is in the low word of lParam.
 		switch lp & 0xFFFF {
 		case ninSelect, ninKeySelect, ninBalloonUserClick:
-			openBridge(t.o.Port, t.logf)
+			t.open()
 		case wmContextMenu:
 			t.showMenu()
 		}
@@ -195,12 +191,10 @@ func wndProc(hwnd, m, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case wmOpen:
-		openBridge(t.o.Port, t.logf)
+		t.open()
 		return 0
 	case wmStop:
-		// The core is shutting down (the Bridge's own Quit ends up here too):
-		// don't leave a window talking to nothing.
-		closeBridgeWindows()
+		// The core is shutting down (the window's own Quit ends up here too).
 		pDestroyWindow.Call(hwnd)
 		return 0
 	case wmDestroy:
@@ -220,11 +214,18 @@ func wndProc(hwnd, m, wp, lp uintptr) uintptr {
 	}
 	if msgShow != 0 && uint32(m) == msgShow {
 		t.logf("tray: another SpoolUp asked to show the window")
-		openBridge(t.o.Port, t.logf)
+		t.open()
 		return 0
 	}
 	r, _, _ := pDefWindowProcW.Call(hwnd, m, wp, lp)
 	return r
+}
+
+// open asks for SpoolUp's window.
+func (t *tray) open() {
+	if t.o.OnOpen != nil {
+		t.o.OnOpen()
+	}
 }
 
 func (t *tray) logf(format string, args ...any) {
@@ -362,7 +363,7 @@ func (t *tray) showMenu() {
 
 	switch cmd {
 	case cmdOpen:
-		openBridge(t.o.Port, t.logf)
+		t.open()
 	case cmdDeck:
 		if t.o.OnOpenDeck != nil {
 			go t.o.OnOpenDeck()
@@ -382,7 +383,6 @@ func (t *tray) showMenu() {
 		}
 	case cmdQuit:
 		t.quit = true
-		closeBridgeWindows()
 		pDestroyWindow.Call(t.hwnd)
 	}
 }

@@ -93,8 +93,14 @@ func TestMenuLabels(t *testing.T) {
 	}
 }
 
-func TestBridgeURL(t *testing.T) {
-	if g := BridgeURL(8765); g != "http://127.0.0.1:8765/bridge/" {
-		t.Error(g)
+func TestInstanceNames(t *testing.T) {
+	defer SetInstance("")
+	SetInstance("test")
+	if mutexName != `Local\SpoolUp3.test` || className != "SpoolUp3Tray.test" || showMessageName != "SpoolUp3.Show.test" || runValue != "SpoolUp.test" {
+		t.Errorf("instance names: %s %s %s %s", mutexName, className, showMessageName, runValue)
+	}
+	SetInstance("")
+	if mutexName != `Local\SpoolUp3` || runValue != "SpoolUp" {
+		t.Error("SetInstance(\"\") didn't restore the names")
 	}
 }

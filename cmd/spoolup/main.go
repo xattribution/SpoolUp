@@ -1,9 +1,10 @@
 // Command spoolup is SpoolUp.exe: the core that links a Star Citizen player's
 // tablets, phones and Stream Deck to the game (docs/PROTOCOL.md).
 //
-//	SpoolUp.exe [--port N] [--data-dir DIR] [--dev REPO] [--dry-run]
+//	SpoolUp.exe [--port N] [--listen ADDR] [--data-dir DIR] [--dev REPO] [--dry-run]
 //	            [--telemetry HOST:PORT] [--demo [SCENARIO]] [--no-discovery]
 //	            [--no-window] [--background] [--no-tray] [--console]
+//	            [--instance NAME] [--ui-scale F]
 //	            [--diagnose] [--undo-game-setup] [--version]
 //
 // Build a release with scripts/build.ps1: it writes the icon and version
@@ -44,16 +45,19 @@ func main() {
 func run(args []string) int {
 	fs := flag.NewFlagSet("SpoolUp", flag.ContinueOnError)
 	var o app.Options
-	fs.IntVar(&o.Port, "port", 0, "port for decks and the Bridge (default: the settings', 8765)")
+	fs.IntVar(&o.Port, "port", 0, "port for decks (default: the settings', 8765)")
+	fs.StringVar(&o.Listen, "listen", "", "the address to listen on (default all interfaces, which decks on the network need; 127.0.0.1 keeps it to this PC)")
 	fs.StringVar(&o.DataDir, "data-dir", "", `folder for settings and paired devices (default %APPDATA%\SpoolUp)`)
 	fs.StringVar(&o.DevDir, "dev", "", "serve deck/ and data/ from this repository folder (front-end work)")
 	fs.BoolVar(&o.DryRun, "dry-run", false, "press no keys: log what would be pressed")
 	fs.StringVar(&o.Telemetry, "telemetry", "", "the game's telemetry address (default 127.0.0.1 and the port in user.cfg, 2942)")
 	fs.StringVar(&o.Demo, "demo", "", "run with a simulated game: "+strings.Join(mockgame.Scenarios(), ", ")+" (default tour); implies --dry-run")
 	fs.BoolVar(&o.NoDiscovery, "no-discovery", false, "don't announce this PC on the network (DNS-SD)")
-	fs.BoolVar(&o.NoWindow, "no-window", false, "don't open the Bridge at start")
-	background := fs.Bool("background", false, "start quietly, as Windows does at sign-in: no Bridge window")
+	fs.BoolVar(&o.NoWindow, "no-window", false, "don't show SpoolUp's window at start")
+	background := fs.Bool("background", false, "start quietly, as Windows does at sign-in: no window")
 	noTray := fs.Bool("no-tray", false, "no tray icon and no single-instance lock (development, several cores side by side)")
+	instance := fs.String("instance", "", "run as a separate SpoolUp of this name beside the usual one: its own single-instance lock and Start with Windows entry (use with --data-dir and --port)")
+	uiScale := fs.Float64("ui-scale", 0, "draw the window at this scale (1.25, 1.5…) instead of the display's (checking layouts)")
 	console := fs.Bool("console", false, "show the log in a console window (or the terminal SpoolUp was started from)")
 	diagnose := fs.Bool("diagnose", false, "print a report for a bug report (no IP addresses, names or secrets) and quit")
 	undo := fs.Bool("undo-game-setup", false, "remove SpoolUp's lines from every Star Citizen user.cfg and its keybind profile file, print what it did, and quit")
@@ -93,7 +97,10 @@ func run(args []string) int {
 		o.NoWindow = true
 	}
 
-	// One SpoolUp per player: a second start brings the first one's Bridge
+	if *instance != "" {
+		tray.SetInstance(*instance)
+	}
+	// One SpoolUp per player: a second start brings the first one's window
 	// forward. The window message works once the first has its tray icon; a
 	// first SpoolUp still starting is asked over HTTP instead.
 	useTray := !*noTray && runtime.GOOS == "windows"
@@ -114,7 +121,7 @@ func run(args []string) int {
 		}
 		defer release()
 	} else if showRunning(o.DataDir) {
-		fmt.Fprintln(os.Stderr, "SpoolUp is already running; opened its Bridge.")
+		fmt.Fprintln(os.Stderr, "SpoolUp is already running; showed its window.")
 		return 0
 	}
 
@@ -154,13 +161,18 @@ func run(args []string) int {
 	o.Lights = newLights(dataDir, logf)
 
 	var shell *trayShell
-	if useTray {
-		// The tray opens the Bridge itself once its window exists; the core
-		// asks it to for every later "show".
-		shell = &trayShell{background: o.NoWindow, logf: logf}
+	if runtime.GOOS == "windows" {
+		// The shell shows the window itself at start; the core asks it to
+		// for every later "show".
+		shell = &trayShell{background: o.NoWindow, noTray: !useTray, scale: *uiScale, instance: *instance, logf: logf}
 		o.Shell = shell
 		o.NoWindow = true
-		o.Autostart = setAutostart
+		if useTray {
+			o.Autostart = setAutostart
+		}
+		if *instance == "" {
+			go removeOldWindowProfile(logf)
+		}
 	}
 
 	a, err := app.New(o)
@@ -175,7 +187,9 @@ func run(args []string) int {
 	core.Store(a)
 	if shell != nil {
 		shell.app.Store(a)
-		syncAutostart(a, logf)
+		if useTray {
+			syncAutostart(a, logf)
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -326,7 +340,7 @@ func runningPort(dataDir string) (int, bool) {
 }
 
 // showRunning asks a SpoolUp already running for this data folder to show
-// its Bridge. It reports whether one did.
+// its window. It reports whether one did.
 func showRunning(dataDir string) bool {
 	port, ok := runningPort(dataDir)
 	if !ok {
