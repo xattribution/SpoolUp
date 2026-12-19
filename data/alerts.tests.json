@@ -1,0 +1,551 @@
+{
+  "about": "Test vectors for the alert rules (deck/js/core/rules.js semantics). Run by internal/rules (Go) and deck/js/core/rules.test.mjs (node); both must pass. Each case has inline `rules` or `ruleset: \"alerts\"` (data/alerts.json). Each step: t (unix ms), state (or same: true to keep the previous one), expect = the exact ordered changes of that step ({id, on} plus any of key, sev, text, args, ttl, at), and optionally active = the ids that are on afterward.",
+  "cases": [
+    { "name": "eq number: strict, unknown is false",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "eq", "value": 3 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 3 }, "expect": [ { "id": "x", "on": true, "key": "x", "sev": "info", "text": "X", "args": {}, "ttl": 0, "at": 1000 } ] },
+        { "t": 1100, "state": { "a": 3 }, "expect": [] },
+        { "t": 1200, "state": { "a": 4 }, "expect": [ { "id": "x", "on": false, "text": "X", "at": 1200, "ttl": 0 } ] },
+        { "t": 1300, "state": { "a": "3" }, "expect": [] },
+        { "t": 1400, "state": {}, "expect": [] },
+        { "t": 1500, "state": { "a": null }, "expect": [] },
+        { "t": 1600, "state": { "a": 3.0 }, "expect": [ { "id": "x", "on": true, "at": 1600 } ] } ] },
+
+    { "name": "eq string",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "eq", "value": "down" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": "down" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": "DOWN" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": "down" }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "eq bool is not eq 1",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "eq", "value": true } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": true }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": true }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": false }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "eq against an object is never true",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "eq", "value": {} } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": {} }, "expect": [] },
+        { "t": 1100, "state": { "a": [] }, "expect": [] } ] },
+
+    { "name": "ne is false on unknown, true on an object",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "ne", "value": "up" } } ],
+      "steps": [
+        { "t": 1000, "state": {}, "expect": [] },
+        { "t": 1100, "state": { "a": null }, "expect": [] },
+        { "t": 1200, "state": { "a": "down" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": "up" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": {}, "expect": [] },
+        { "t": 1500, "state": { "a": { "b": 1 } }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1600, "state": { "a": null }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "lt: numbers only",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "lt", "value": 0.25 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 0.3 }, "expect": [] },
+        { "t": 1100, "state": { "a": 0.25 }, "expect": [] },
+        { "t": 1200, "state": { "a": 0.2499 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": "0.1" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "a": -5 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1500, "state": {}, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "le",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "le", "value": 5 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 5 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 5.0001 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": -1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": true }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "a": 0 }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "gt",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "gt", "value": 250 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 250 }, "expect": [] },
+        { "t": 1100, "state": { "a": 251 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1200, "state": { "a": null }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1300, "state": { "a": "300" }, "expect": [] } ] },
+
+    { "name": "ge",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "ge", "value": 2 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 2 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 1.999 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": 4 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": [4] }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "in: strings, unknown is false",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "in", "value": [ "up", "down" ] } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": "up" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": "down" }, "expect": [] },
+        { "t": 1200, "state": { "a": "lowering" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1300, "state": {}, "expect": [] },
+        { "t": 1400, "state": { "a": null }, "expect": [] },
+        { "t": 1500, "state": { "a": "down" }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "in: numbers and bools are strict",
+      "rules": [
+        { "id": "n", "key": "x", "sev": "info", "text": "N", "when": { "path": "a", "op": "in", "value": [ 1, 2 ] } },
+        { "id": "f", "key": "x", "sev": "info", "text": "F", "when": { "path": "a", "op": "in", "value": [ false, 0 ] } },
+        { "id": "e", "key": "x", "sev": "info", "text": "E", "when": { "path": "a", "op": "in", "value": [] } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 2 }, "expect": [ { "id": "n", "on": true } ] },
+        { "t": 1100, "state": { "a": "2" }, "expect": [ { "id": "n", "on": false } ] },
+        { "t": 1200, "state": { "a": false }, "expect": [ { "id": "f", "on": true } ] },
+        { "t": 1300, "state": { "a": 0 }, "expect": [] },
+        { "t": 1400, "state": { "a": "" }, "expect": [ { "id": "f", "on": false } ] },
+        { "t": 1500, "state": { "a": 1 }, "expect": [ { "id": "n", "on": true } ], "active": [ "n" ] } ] },
+
+    { "name": "truthy",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 0 }, "expect": [] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1200, "state": { "a": "" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1300, "state": { "a": "x" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1400, "state": { "a": false }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1500, "state": { "a": {} }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1600, "state": { "a": [] }, "expect": [] },
+        { "t": 1700, "state": {}, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1800, "state": { "a": true }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1900, "state": { "a": null }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 2000, "state": { "a": -0.5 }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "falsy: false, 0 or empty, never unknown",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "falsy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": false }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 0 }, "expect": [] },
+        { "t": 1200, "state": { "a": "" }, "expect": [] },
+        { "t": 1300, "state": {}, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "a": 0 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1500, "state": { "a": "no" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1600, "state": { "a": true }, "expect": [] },
+        { "t": 1700, "state": { "a": {} }, "expect": [] },
+        { "t": 1800, "state": { "a": [] }, "expect": [] },
+        { "t": 1900, "state": { "a": null }, "expect": [] } ] },
+
+    { "name": "soon: a time at most value ms ahead",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a", "op": "soon", "value": 300000 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 301000 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 2000, "state": { "a": 302001 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 3000, "state": { "a": 3000 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 4000, "state": { "a": 3999 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 5000, "state": { "a": "305000" }, "expect": [] },
+        { "t": 6000, "state": { "a": 305000 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 7000, "same": true, "expect": [] },
+        { "t": 305000, "same": true, "expect": [] },
+        { "t": 305001, "same": true, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "all of nothing is true, any of nothing is false",
+      "rules": [
+        { "id": "all", "key": "x", "sev": "info", "text": "A", "when": { "all": [] } },
+        { "id": "any", "key": "x", "sev": "info", "text": "B", "when": { "any": [] } } ],
+      "steps": [
+        { "t": 1000, "state": {}, "expect": [ { "id": "all", "on": true } ] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [], "active": [ "all" ] } ] },
+
+    { "name": "not turns unknown into true",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "not": { "path": "a", "op": "truthy" } } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": false }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": true }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": {}, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": null }, "expect": [] } ] },
+
+    { "name": "all and any nested",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "all": [
+        { "path": "a", "op": "gt", "value": 1 },
+        { "any": [ { "path": "b", "op": "eq", "value": "x" }, { "path": "c", "op": "truthy" } ] } ] } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 2, "b": "x" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 2, "b": "y" }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": 2, "c": 1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": 0, "c": 1 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "b": "x", "c": 1 }, "expect": [] } ] },
+
+    { "name": "a level rule without when is always on",
+      "rules": [ { "key": "x", "sev": "caution", "text": "ALWAYS" } ],
+      "steps": [
+        { "t": 1000, "state": {}, "expect": [ { "id": "x", "on": true, "sev": "caution", "text": "ALWAYS", "ttl": 0 } ] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [] } ] },
+
+    { "name": "paths: stepping into a primitive is unknown",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "when": { "path": "a.b", "op": "eq", "value": 1 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": { "b": 1 } }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1200, "state": { "a": "str" }, "expect": [] },
+        { "t": 1300, "state": { "a": { "b": 1 } }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1400, "state": { "a": null }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1500, "state": { "a": { "b": { "c": 1 } } }, "expect": [] } ] },
+
+    { "name": "paths: array elements by index",
+      "rules": [
+        { "id": "i2", "key": "x", "sev": "info", "text": "{where}", "args": { "where": "me.loc.path.2" },
+          "when": { "path": "me.loc.path.2", "op": "eq", "value": "Area18" } },
+        { "id": "lead0", "key": "x", "sev": "info", "text": "L", "when": { "path": "x.02", "op": "eq", "value": 5 } },
+        { "id": "objkey", "key": "x", "sev": "info", "text": "O", "when": { "path": "y.2", "op": "eq", "value": 5 } } ],
+      "steps": [
+        { "t": 1000, "state": { "me": { "loc": { "path": [ "Stanton", "ArcCorp", "Area18" ] } }, "x": [ 1, 1, 5 ], "y": { "2": 5 } },
+          "expect": [ { "id": "i2", "on": true, "text": "Area18", "args": { "where": "Area18" } }, { "id": "objkey", "on": true } ] },
+        { "t": 1100, "state": { "me": { "loc": { "path": [ "Stanton", "ArcCorp" ] } }, "y": [ 0, 0, 5 ] },
+          "expect": [ { "id": "i2", "on": false, "text": "Area18" } ] },
+        { "t": 1200, "state": { "me": { "loc": { "path": [ "Stanton", "ArcCorp", "Area18", "Riker" ] } }, "y": [ 0, 0, 4 ] },
+          "expect": [ { "id": "i2", "on": true }, { "id": "objkey", "on": false } ] } ] },
+
+    { "name": "for: held long enough",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "for": 1000, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [] },
+        { "t": 1500, "same": true, "expect": [] },
+        { "t": 1999, "same": true, "expect": [] },
+        { "t": 2000, "same": true, "expect": [ { "id": "x", "on": true, "at": 2000 } ] },
+        { "t": 2500, "state": { "a": 0 }, "expect": [ { "id": "x", "on": false, "at": 2500 } ] } ] },
+
+    { "name": "for: an interruption starts the wait again",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "for": 1000, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [] },
+        { "t": 1600, "state": { "a": 0 }, "expect": [] },
+        { "t": 1700, "state": { "a": 1 }, "expect": [] },
+        { "t": 2600, "same": true, "expect": [] },
+        { "t": 2699, "same": true, "expect": [] },
+        { "t": 2700, "same": true, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 2800, "state": {}, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 2900, "state": { "a": 1 }, "expect": [] },
+        { "t": 3900, "same": true, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "clear: hysteresis",
+      "rules": [ { "key": "x", "sev": "warning", "text": "LOW",
+        "when": { "path": "a", "op": "lt", "value": 0.25 }, "clear": { "path": "a", "op": "gt", "value": 0.4 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 0.2 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 0.3 }, "expect": [] },
+        { "t": 1200, "state": { "a": 0.4 }, "expect": [] },
+        { "t": 1300, "state": { "a": 0.41 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "a": 0.3 }, "expect": [] },
+        { "t": 1500, "state": { "a": 0.24 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1600, "state": {}, "expect": [] },
+        { "t": 1700, "state": { "a": 0.5 }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "clear releases even while when still holds",
+      "rules": [ { "key": "x", "sev": "info", "text": "X",
+        "when": { "path": "a", "op": "truthy" }, "clear": { "path": "b", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1100, "state": { "a": 0 }, "expect": [] },
+        { "t": 1200, "state": { "a": 1, "b": 1 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1300, "state": { "a": 1, "b": 0 }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "for with clear",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "for": 500,
+        "when": { "path": "a", "op": "gt", "value": 10 }, "clear": { "path": "a", "op": "lt", "value": 5 } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 11 }, "expect": [] },
+        { "t": 1500, "state": { "a": 12 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1600, "state": { "a": 7 }, "expect": [] },
+        { "t": 1700, "state": { "a": 4 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1800, "state": { "a": 20 }, "expect": [] },
+        { "t": 2300, "same": true, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "ttl on a level rule: shows for ttl, stays latched until released",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 500, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true, "ttl": 500 } ], "active": [ "x" ] },
+        { "t": 1400, "same": true, "expect": [] },
+        { "t": 1500, "same": true, "expect": [ { "id": "x", "on": false, "ttl": 500, "at": 1500 } ], "active": [] },
+        { "t": 1600, "same": true, "expect": [] },
+        { "t": 1700, "state": { "a": 0 }, "expect": [] },
+        { "t": 1800, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true, "at": 1800 } ] },
+        { "t": 1900, "state": { "a": 0 }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "ttl with cooldown",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 500, "cooldown": 1000, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1500, "same": true, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1600, "state": { "a": 0 }, "expect": [] },
+        { "t": 1700, "state": { "a": 1 }, "expect": [] },
+        { "t": 2499, "same": true, "expect": [] },
+        { "t": 2500, "same": true, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "cooldown blocks a quick return, then allows it",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "cooldown": 1500, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1200, "state": { "a": 0 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1300, "state": { "a": 1 }, "expect": [] },
+        { "t": 2600, "same": true, "expect": [] },
+        { "t": 2700, "same": true, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "cooldown with for",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "for": 500, "cooldown": 1000, "when": { "path": "a", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [] },
+        { "t": 1500, "same": true, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1600, "state": { "a": 0 }, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1700, "state": { "a": 1 }, "expect": [] },
+        { "t": 2200, "same": true, "expect": [] },
+        { "t": 2600, "same": true, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "edge: the first value is never an edge; ttl ends it",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 1000, "edge": { "path": "a", "from": false, "to": true } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": true }, "expect": [] },
+        { "t": 1100, "state": { "a": false }, "expect": [] },
+        { "t": 1200, "state": { "a": true }, "expect": [ { "id": "x", "on": true, "ttl": 1000, "at": 1200 } ] },
+        { "t": 1500, "same": true, "expect": [], "active": [ "x" ] },
+        { "t": 2199, "same": true, "expect": [] },
+        { "t": 2200, "same": true, "expect": [ { "id": "x", "on": false, "ttl": 1000, "at": 2200 } ], "active": [] } ] },
+
+    { "name": "edge: unknown in between is no edge; firing again while on turns off then on",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "edge": { "path": "a", "from": false, "to": true } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": false }, "expect": [] },
+        { "t": 1100, "state": { "a": null }, "expect": [] },
+        { "t": 1200, "state": { "a": true }, "expect": [] },
+        { "t": 1300, "state": { "a": false }, "expect": [] },
+        { "t": 1400, "state": { "a": true }, "expect": [ { "id": "x", "on": true, "ttl": 5000 } ] },
+        { "t": 1500, "state": {}, "expect": [] },
+        { "t": 1600, "state": { "a": false }, "expect": [] },
+        { "t": 1700, "state": { "a": true }, "expect": [ { "id": "x", "on": false, "at": 1700 }, { "id": "x", "on": true, "at": 1700 } ] },
+        { "t": 6699, "same": true, "expect": [] },
+        { "t": 6700, "same": true, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "edge: from one value to any of a list",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "edge": { "path": "q", "from": "travel", "to": [ "cool", "idle" ] } } ],
+      "steps": [
+        { "t": 1000, "state": { "q": "travel" }, "expect": [] },
+        { "t": 1100, "state": { "q": "cool" }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1200, "state": { "q": "idle" }, "expect": [] },
+        { "t": 1300, "state": { "q": "travel" }, "expect": [] },
+        { "t": 1400, "state": { "q": "align" }, "expect": [] },
+        { "t": 1500, "state": { "q": "travel" }, "expect": [] },
+        { "t": 1600, "state": { "q": "idle" }, "expect": [ { "id": "x", "on": false }, { "id": "x", "on": true } ] } ] },
+
+    { "name": "edge: from a list",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 100, "edge": { "path": "g", "from": [ "up", "raising" ], "to": "lowering" } } ],
+      "steps": [
+        { "t": 1000, "state": { "g": "down" }, "expect": [] },
+        { "t": 1100, "state": { "g": "lowering" }, "expect": [] },
+        { "t": 1200, "state": { "g": "raising" }, "expect": [] },
+        { "t": 1300, "state": { "g": "lowering" }, "expect": [ { "id": "x", "on": true, "ttl": 100 } ] },
+        { "t": 1400, "state": { "g": "up" }, "expect": [ { "id": "x", "on": false } ] } ] },
+
+    { "name": "edge without from or to: any change of a known value, types strict",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 300, "edge": { "path": "a" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [] },
+        { "t": 1100, "state": { "a": 1 }, "expect": [] },
+        { "t": 1200, "state": { "a": 2 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "state": { "a": "2" }, "expect": [ { "id": "x", "on": false }, { "id": "x", "on": true } ] },
+        { "t": 1600, "same": true, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1700, "state": { "a": true }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "edge with a when gate (the gated edge still moves on)",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "edge": { "path": "a", "from": false, "to": true }, "when": { "path": "b", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": false, "b": 0 }, "expect": [] },
+        { "t": 1100, "state": { "a": true, "b": 0 }, "expect": [] },
+        { "t": 1200, "state": { "a": true, "b": 1 }, "expect": [] },
+        { "t": 1300, "state": { "a": false, "b": 1 }, "expect": [] },
+        { "t": 1400, "state": { "a": true, "b": 1 }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "edge cooldown",
+      "rules": [ { "key": "x", "sev": "info", "text": "X", "ttl": 200, "cooldown": 1000, "edge": { "path": "a" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1 }, "expect": [] },
+        { "t": 1100, "state": { "a": 2 }, "expect": [ { "id": "x", "on": true } ] },
+        { "t": 1300, "same": true, "expect": [ { "id": "x", "on": false } ] },
+        { "t": 1400, "state": { "a": 3 }, "expect": [] },
+        { "t": 2299, "state": { "a": 4 }, "expect": [] },
+        { "t": 2300, "state": { "a": 5 }, "expect": [ { "id": "x", "on": true } ] } ] },
+
+    { "name": "text: args filled the way JavaScript writes them",
+      "rules": [ { "key": "x", "sev": "warning", "text": "C{lvl} R{ratio} B{flag} N{none} A{arr} {unk} {not a var} {{lvl}}",
+        "args": { "lvl": "me.crime", "ratio": "r", "flag": "b", "none": "nope", "arr": "arr" },
+        "when": { "path": "me.crime", "op": "gt", "value": 0 } } ],
+      "steps": [
+        { "t": 1000, "state": { "me": { "crime": 3 }, "r": 0.5, "b": true, "arr": [ 1, "x", null ] },
+          "expect": [ { "id": "x", "on": true, "text": "C3 R0.5 Btrue N A1,x,  {not a var} {3}",
+            "args": { "lvl": 3, "ratio": 0.5, "flag": true, "none": null, "arr": [ 1, "x", null ] } } ] },
+        { "t": 1100, "state": { "me": { "crime": 0 }, "r": 0.7 },
+          "expect": [ { "id": "x", "on": false, "text": "C3 R0.5 Btrue N A1,x,  {not a var} {3}",
+            "args": { "lvl": 3, "ratio": 0.5, "flag": true, "none": null, "arr": [ 1, "x", null ] } } ] } ] },
+
+    { "name": "text: number formats",
+      "rules": [ { "key": "x", "sev": "info", "text": "{a}|{b}|{c}|{d}|{e}|{f}|{g}|{h}|{i}|{j}",
+        "args": { "a": "n.a", "b": "n.b", "c": "n.c", "d": "n.d", "e": "n.e", "f": "n.f", "g": "n.g", "h": "n.h", "i": "n.i", "j": "n.j" } } ],
+      "steps": [
+        { "t": 1000, "state": { "n": { "a": 1e21, "b": 1e-7, "c": 0.000001, "d": 123456789012, "e": -2.5, "f": 100,
+          "g": 1.5e300, "h": 0.30000000000000004, "i": 1e20, "j": -0.0000012345 } },
+          "expect": [ { "id": "x", "on": true, "text": "1e+21|1e-7|0.000001|123456789012|-2.5|100|1.5e+300|0.30000000000000004|100000000000000000000|-0.0000012345" } ] } ] },
+
+    { "name": "ids: explicit and default, changes in rule order",
+      "rules": [
+        { "id": "first", "key": "k", "sev": "critical", "text": "1", "when": { "path": "a", "op": "truthy" } },
+        { "key": "k2", "sev": "info", "text": "2", "when": { "path": "a", "op": "truthy" } },
+        { "id": "third", "key": "k", "sev": "warning", "text": "3", "when": { "path": "b", "op": "truthy" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1, "b": 1 }, "expect": [
+          { "id": "first", "key": "k", "sev": "critical", "on": true },
+          { "id": "k2", "key": "k2", "sev": "info", "on": true },
+          { "id": "third", "key": "k", "sev": "warning", "on": true } ], "active": [ "first", "k2", "third" ] },
+        { "t": 1100, "state": { "b": 1 }, "expect": [ { "id": "first", "on": false }, { "id": "k2", "on": false } ], "active": [ "third" ] } ] },
+
+    { "name": "an expired level alert and a new edge in one step",
+      "rules": [
+        { "id": "lvl", "key": "x", "sev": "info", "text": "L", "ttl": 100, "when": { "path": "a", "op": "truthy" } },
+        { "id": "edg", "key": "y", "sev": "info", "text": "E", "ttl": 100, "edge": { "path": "b" } } ],
+      "steps": [
+        { "t": 1000, "state": { "a": 1, "b": 1 }, "expect": [ { "id": "lvl", "on": true } ] },
+        { "t": 1050, "state": { "a": 1, "b": 2 }, "expect": [ { "id": "edg", "on": true } ] },
+        { "t": 1100, "state": { "a": 1, "b": 2 }, "expect": [ { "id": "lvl", "on": false } ] },
+        { "t": 1150, "state": { "a": 1, "b": 3 }, "expect": [ { "id": "edg", "on": false }, { "id": "edg", "on": true } ] } ] },
+
+    { "name": "alerts.json: nothing fires on an empty state",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": {}, "expect": [] },
+        { "t": 5000, "state": { "link": { "game": "offline" }, "me": null, "ship": null }, "expect": [], "active": [] } ] },
+
+    { "name": "alerts.json: missile",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "ann": { "misl": 0 } } }, "expect": [] },
+        { "t": 1100, "state": { "ship": { "ann": { "misl": 4 } } }, "expect": [ { "id": "missile", "key": "missile", "sev": "critical", "on": true, "text": "MISSILE INBOUND", "ttl": 0 } ] },
+        { "t": 1200, "state": { "ship": { "ann": { "misl": 5 } } }, "expect": [] },
+        { "t": 1300, "state": { "ship": { "ann": { "misl": 1 } } }, "expect": [ { "id": "missile", "on": false } ] } ] },
+
+    { "name": "alerts.json: taking fire, with its cooldown",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "ann": { "hit": 4 } } }, "expect": [ { "id": "hit", "on": true, "sev": "warning", "text": "TAKING FIRE" } ] },
+        { "t": 1100, "state": { "ship": { "ann": { "hit": 0 } } }, "expect": [ { "id": "hit", "on": false } ] },
+        { "t": 1200, "state": { "ship": { "ann": { "hit": 4 } } }, "expect": [] },
+        { "t": 2599, "same": true, "expect": [] },
+        { "t": 2600, "same": true, "expect": [ { "id": "hit", "on": true } ] } ] },
+
+    { "name": "alerts.json: shields low (for, clear, power off)",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "shields": { "level": 0.2 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 1999, "same": true, "expect": [] },
+        { "t": 2000, "same": true, "expect": [ { "id": "shields-low", "on": true, "sev": "warning" } ] },
+        { "t": 2100, "state": { "ship": { "shields": { "level": 0.3 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 2200, "state": { "ship": { "shields": { "level": 0.45 }, "power": { "shgen": true }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
+        { "t": 2300, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 3300, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
+        { "t": 3400, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": false }, "landed": false } }, "expect": [ { "id": "shields-low", "on": false } ] },
+        { "t": 3500, "state": { "ship": null }, "expect": [] } ] },
+
+    { "name": "alerts.json: shields low releases when the ship goes away",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "shields": { "level": 0.1 }, "power": { "shgen": true }, "landed": false } }, "expect": [] },
+        { "t": 2000, "same": true, "expect": [ { "id": "shields-low", "on": true } ] },
+        { "t": 2100, "state": { "ship": null }, "expect": [ { "id": "shields-low", "on": false } ] } ] },
+
+    { "name": "alerts.json: gear up, low and slow",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "landed": false, "gear": "up", "alt": 500, "ralt": 40, "speed": 50, "vs": -2 } }, "expect": [] },
+        { "t": 1800, "same": true, "expect": [ { "id": "gear-up-low", "on": true, "text": "GEAR UP — LOW AND SLOW" } ] },
+        { "t": 1900, "state": { "ship": { "landed": false, "gear": "up", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [] },
+        { "t": 2000, "state": { "ship": { "landed": false, "gear": "lowering", "alt": 530, "ralt": 70, "speed": 50, "vs": 0.5 } }, "expect": [ { "id": "gear-up-low", "on": false } ] } ] },
+
+    { "name": "alerts.json: quantum arrival edge with args",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "q": { "state": "travel" } }, "me": { "loc": { "path": [ "Stanton", "ArcCorp" ] } } }, "expect": [] },
+        { "t": 1100, "state": { "ship": { "q": { "state": "cool" } }, "me": { "loc": { "path": [ "Stanton", "ArcCorp", "Baijini Point" ] } } },
+          "expect": [ { "id": "q-arrive", "on": true, "sev": "info", "text": "ARRIVED", "ttl": 6000, "args": { "where": "Baijini Point" } } ] },
+        { "t": 7099, "same": true, "expect": [] },
+        { "t": 7100, "same": true, "expect": [ { "id": "q-arrive", "on": false, "args": { "where": "Baijini Point" } } ] } ] },
+
+    { "name": "alerts.json: quantum ready",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "q": { "state": "align", "spool": 0.5, "cal": 1, "dest": "Baijini Point" } } }, "expect": [] },
+        { "t": 1100, "state": { "ship": { "q": { "state": "align", "spool": 1, "cal": 1, "dest": "Baijini Point" } } },
+          "expect": [ { "id": "q-ready", "on": true, "args": { "dest": "Baijini Point" } } ] },
+        { "t": 1200, "state": { "ship": { "q": { "state": "travel", "spool": 1, "cal": 1, "dest": "Baijini Point" } } }, "expect": [ { "id": "q-ready", "on": false } ] } ] },
+
+    { "name": "alerts.json: contract ends soon",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "contract": { "title": "Delivery", "ends": 400000 } } }, "expect": [] },
+        { "t": 100000, "same": true, "expect": [ { "id": "contract-time", "on": true, "args": { "title": "Delivery" } } ] },
+        { "t": 400000, "same": true, "expect": [] },
+        { "t": 400001, "same": true, "expect": [ { "id": "contract-time", "on": false } ] } ] },
+
+    { "name": "alerts.json: connection poor",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "game": { "ping": 300, "loss": 0 } }, "expect": [] },
+        { "t": 3999, "same": true, "expect": [] },
+        { "t": 4000, "same": true, "expect": [ { "id": "net-poor", "on": true } ] },
+        { "t": 4100, "state": { "game": { "ping": 200 } }, "expect": [] },
+        { "t": 4200, "state": { "game": { "ping": 150 } }, "expect": [ { "id": "net-poor", "on": false } ] },
+        { "t": 4300, "state": { "game": { "ping": 40, "loss": 6 } }, "expect": [] },
+        { "t": 7300, "same": true, "expect": [ { "id": "net-poor", "on": true } ] } ] },
+
+    { "name": "alerts.json: dead shows 8 s, latched until alive",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "dead": true, "downed": false } }, "expect": [ { "id": "dead", "on": true, "sev": "critical", "text": "YOU DIED", "ttl": 8000 } ] },
+        { "t": 9000, "same": true, "expect": [ { "id": "dead", "on": false } ] },
+        { "t": 9100, "same": true, "expect": [] },
+        { "t": 9200, "state": { "me": { "dead": false } }, "expect": [] },
+        { "t": 9300, "state": { "me": { "dead": true } }, "expect": [ { "id": "dead", "on": true, "at": 9300 } ] } ] },
+
+    { "name": "alerts.json: downed, then dead",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "hp": 0.08, "downed": true, "dead": false } },
+          "expect": [ { "id": "health-low", "on": true }, { "id": "downed", "on": true, "text": "INCAPACITATED" } ] },
+        { "t": 1100, "state": { "me": { "hp": 0, "downed": false, "dead": true } },
+          "expect": [ { "id": "health-low", "on": false }, { "id": "dead", "on": true }, { "id": "downed", "on": false } ] } ] },
+
+    { "name": "alerts.json: crimestat with its level",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "crime": 0 } }, "expect": [] },
+        { "t": 1100, "state": { "me": { "crime": 2 } }, "expect": [ { "id": "crime", "on": true, "text": "CRIMESTAT 2", "args": { "level": 2 }, "ttl": 8000 } ] },
+        { "t": 9100, "same": true, "expect": [ { "id": "crime", "on": false, "text": "CRIMESTAT 2" } ] },
+        { "t": 9200, "state": { "me": { "crime": 3 } }, "expect": [] } ] },
+
+    { "name": "alerts.json: armistice in and out",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "loc": { "armistice": true } } }, "expect": [] },
+        { "t": 1100, "state": { "me": { "loc": { "armistice": false } } }, "expect": [ { "id": "armistice-out", "on": true, "sev": "caution", "ttl": 6000 } ] },
+        { "t": 1200, "state": { "me": { "loc": { "armistice": true } } }, "expect": [ { "id": "armistice-in", "on": true, "sev": "info", "ttl": 5000 } ], "active": [ "armistice-in", "armistice-out" ] },
+        { "t": 6200, "same": true, "expect": [ { "id": "armistice-in", "on": false } ] },
+        { "t": 7100, "same": true, "expect": [ { "id": "armistice-out", "on": false } ], "active": [] } ] },
+
+    { "name": "alerts.json: annunciator faults share a key",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "ship": { "ann": { "pwr": 5, "wpn": 3, "cool": 4 } } },
+          "expect": [ { "id": "ann-pwr", "key": "ann-major", "on": true, "text": "POWER FAULT" }, { "id": "ann-cool", "key": "ann-major", "on": true, "text": "OVERHEATING" } ] },
+        { "t": 1100, "state": { "ship": { "ann": { "pwr": 0, "wpn": 3, "cool": 4 } } }, "expect": [ { "id": "ann-pwr", "on": false } ], "active": [ "ann-cool" ] } ] },
+
+    { "name": "alerts.json: unbreathable air while on foot",
+      "ruleset": "alerts",
+      "steps": [
+        { "t": 1000, "state": { "me": { "loco": "seat", "env": { "air": false } } }, "expect": [] },
+        { "t": 3000, "state": { "me": { "loco": "eva", "env": { "air": false } } }, "expect": [] },
+        { "t": 4500, "same": true, "expect": [ { "id": "no-air", "on": true, "ttl": 6000 } ] },
+        { "t": 10500, "same": true, "expect": [ { "id": "no-air", "on": false } ] },
+        { "t": 11000, "state": { "me": { "loco": "eva", "env": { "air": true } } }, "expect": [] } ] }
+  ]
+}

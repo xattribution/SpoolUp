@@ -136,6 +136,10 @@ func FindGame() (pid uint32, exePath string, ok bool) {
 	return pid, "", ok
 }
 
+// ProcessElevated reports whether a process runs as administrator, or above
+// SpoolUp (Windows won't say): either way Windows drops the keys SpoolUp sends it.
+func ProcessElevated(pid uint32) bool { return processElevated(pid) }
+
 // SelfElevated reports whether SpoolUp runs as administrator. Windows drops input sent to
 // a program that runs above the sender, so when Star Citizen is elevated and SpoolUp is
 // not, the app warns that key presses can't reach the game.

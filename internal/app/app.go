@@ -1,0 +1,526 @@
+// Package app is SpoolUp's composition root: it wires the settings, pairing,
+// the action catalog, the state tree, the alert rules, the press path, the
+// game watcher and the HTTP/WebSocket server into the one running core.
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	spoolup "spoolup"
+	"spoolup/internal/auth"
+	"spoolup/internal/catalog"
+	"spoolup/internal/config"
+	"spoolup/internal/discovery"
+	"spoolup/internal/dispatch"
+	"spoolup/internal/hub"
+	"spoolup/internal/keys"
+	"spoolup/internal/mockgame"
+	"spoolup/internal/rules"
+	"spoolup/internal/scfiles"
+	"spoolup/internal/state"
+)
+
+// Version is the core's version, sent in `hello`. Release builds set it with
+// -ldflags "-X spoolup/internal/app.Version=3.0.0".
+var Version = "3.0.0-dev"
+
+// ProtocolVersion is PROTOCOL.md's version.
+const ProtocolVersion = 3
+
+// ---------- seams for the desktop side ----------
+
+// Shell is the desktop side of SpoolUp: the tray icon and the Bridge window.
+// SEAM: internal/tray implements it (tray.Run) and cmd/spoolup plugs it in
+// through Options.Shell; until then the default does nothing and the Bridge
+// opens in the default browser.
+type Shell interface {
+	// Run runs the shell until ctx ends (the tray's message loop). It may call
+	// App.Quit to stop SpoolUp.
+	Run(ctx context.Context)
+	// Notify shows a desktop notification ("Pixel 8 wants to connect · 4821").
+	Notify(title, text string)
+}
+
+// BridgeOpener is optional for a Shell: it shows the Bridge window. Without it
+// the Bridge opens in the player's default browser.
+type BridgeOpener interface {
+	OpenBridge(url string)
+}
+
+type noShell struct{}
+
+func (noShell) Run(ctx context.Context) { <-ctx.Done() }
+func (noShell) Notify(string, string)   {}
+
+// Lights is the lighting outputs (keyboard, mouse, smart bulbs) that follow
+// the highest alert severity.
+// SEAM: a later lights package implements it; until then the Bridge shows no
+// outputs and the lights routes answer with nothing to do.
+type Lights interface {
+	// Status is the Bridge's "lights" object: {"outputs": [{id, kind, name, ok}]}.
+	Status() any
+	Discover(ctx context.Context) error
+	Save(raw json.RawMessage) error
+	Test(id, scene string) error
+	// Severity is told the highest active alert severity ("" when none).
+	Severity(sev string)
+}
+
+type noLights struct{}
+
+func (noLights) Status() any                    { return map[string]any{"outputs": []any{}} }
+func (noLights) Discover(context.Context) error { return nil }
+func (noLights) Save(json.RawMessage) error     { return nil }
+func (noLights) Test(string, string) error      { return errors.New("no lighting outputs yet") }
+func (noLights) Severity(string)                {}
+
+// ---------- options ----------
+
+// Options configure the core. The zero value is a normal start.
+type Options struct {
+	// Port to listen on; 0 takes the settings' port, negative any free port
+	// (tests). Listen is the host part
+	// ("" all interfaces, which decks on the network need; tests use 127.0.0.1).
+	Port   int
+	Listen string
+	// DataDir holds config.json, devices.json and local.json; "" is %APPDATA%\SpoolUp.
+	DataDir string
+	// DevDir serves deck/ and data/ from this repository folder instead of the
+	// copies built into the executable, so front-end edits show at once.
+	DevDir string
+	// DryRun presses no keys: the key sender records what it would press.
+	DryRun bool
+	// Telemetry is the game's telemetry address; "" takes the port from the
+	// game's user.cfg on 127.0.0.1.
+	Telemetry string
+	// Demo starts a simulated game (a mockgame scenario: idle, flight, combat,
+	// onfoot, tour) and points telemetry at it; it implies DryRun.
+	Demo string
+	// NoDiscovery keeps the PC off DNS-SD; NoWindow doesn't open the Bridge at start.
+	NoDiscovery bool
+	NoWindow    bool
+	// Shell and Lights plug in the tray and the lighting outputs (see the seams).
+	Shell  Shell
+	Lights Lights
+	// Log receives the log lines too (stderr when nil).
+	Log io.Writer
+
+	// For tests: Sender replaces the key sender; NoGameFiles skips looking for
+	// the game's installs and binds on this PC (the defaults still apply).
+	Sender      keys.Sender
+	NoGameFiles bool
+}
+
+// ---------- the app ----------
+
+// App is the running core.
+type App struct {
+	o   Options
+	log *logRing
+
+	cfg     *config.Store
+	devices *auth.Store
+	deckFS  fs.FS
+	dataFS  fs.FS
+	cat     *catalog.Catalog
+
+	store    *state.Store
+	alertsMu sync.Mutex // serializes the engine and the alert messages
+	engine   *rules.Engine
+	topSev   string
+
+	sender   keys.Sender
+	recorder *keys.Recorder
+	keysOK   bool
+	presser  *keys.Presser
+	disp     *dispatch.Dispatcher
+	defaults *scfiles.Defaults
+
+	hub  *hub.Hub
+	srv  *http.Server
+	ln   net.Listener
+	port int
+
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	sessMu   sync.Mutex
+	sessions map[string]*session // by connection id
+
+	game gameWatch
+	mock *mockgame.Server
+	pass atomic.Value // string: the telemetry passphrase; never logged
+
+	bridge bridgeState
+	disc   *discovery.Responder
+	discMu sync.Mutex
+
+	releaseOnce sync.Once
+	wake        chan struct{} // nudges the game watcher (a setting changed)
+	alertWake   chan struct{}
+}
+
+// New opens the settings and devices, loads the catalog and rules, and
+// starts listening, so Port is known when it returns. Run serves.
+func New(o Options) (*App, error) {
+	if o.Log == nil {
+		o.Log = os.Stderr
+	}
+	if o.Shell == nil {
+		o.Shell = noShell{}
+	}
+	if o.Lights == nil {
+		o.Lights = noLights{}
+	}
+	if o.Demo != "" {
+		o.DryRun = true
+	}
+	a := &App{o: o, log: newLogRing(o.Log), sessions: map[string]*session{},
+		wake: make(chan struct{}, 1), alertWake: make(chan struct{}, 1)}
+	a.ctx, a.cancel = context.WithCancel(context.Background())
+	a.log.onChange = a.bridgeChanged
+	a.pass.Store("")
+
+	if o.DevDir != "" {
+		a.deckFS = os.DirFS(filepath.Join(o.DevDir, "deck"))
+		a.dataFS = os.DirFS(filepath.Join(o.DevDir, "data"))
+	} else {
+		a.deckFS, a.dataFS = spoolup.Deck(), spoolup.Data()
+	}
+
+	var err error
+	if a.cfg, err = config.Open(o.DataDir); err != nil {
+		return nil, fmt.Errorf("settings: %w", err)
+	}
+	a.devices, err = auth.Open(auth.Options{Dir: a.cfg.Dir(), OnPending: a.onPending, OnChange: a.onDevicesChanged})
+	if err != nil {
+		return nil, fmt.Errorf("devices: %w", err)
+	}
+	if a.cat, err = catalog.Load(a.dataFS); err != nil {
+		return nil, err
+	}
+	raw, err := fs.ReadFile(a.dataFS, "alerts.json")
+	if err != nil {
+		return nil, err
+	}
+	rs, err := rules.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("alerts.json: %w", err)
+	}
+	a.engine = rules.New(rs)
+	a.defaults = loadDefaults(a.dataFS, a.log)
+
+	a.store = state.NewStore(nil)
+	a.setupKeys()
+	a.disp = dispatch.New(dispatch.Options{
+		Catalog: a.cat, Trigger: a.trigger, Presser: a.presser, DryRun: o.DryRun,
+		Focused: a.focused, GameRunning: a.gameRunning, OnPress: a.onPress, Logf: a.log.infof,
+	})
+	a.disp.SetBinds(a.defaults, nil)
+
+	a.hub = hub.New(hub.Options{
+		Authenticate: a.authenticate, OnOpen: a.onOpen, OnMessage: a.onMessage, OnClose: a.onClose,
+		Logf: a.log.infof,
+	})
+
+	port := o.Port
+	switch {
+	case port == 0:
+		port = a.cfg.Get().Port
+	case port < 0:
+		port = 0 // any free port (tests)
+	}
+	a.ln, err = net.Listen("tcp", net.JoinHostPort(o.Listen, strconv.Itoa(port)))
+	if err != nil {
+		return nil, fmt.Errorf("can't listen on port %d (is another program using it?): %w", port, err)
+	}
+	a.port = a.ln.Addr().(*net.TCPAddr).Port
+	a.srv = &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute,
+		ErrorLog: nil}
+	return a, nil
+}
+
+// loadDefaults reads the newest data/sc-actions-<version>.json: the game's
+// default keyboard binds.
+func loadDefaults(data fs.FS, log *logRing) *scfiles.Defaults {
+	names, _ := fs.Glob(data, "sc-actions-*.json")
+	sort.Slice(names, func(i, j int) bool { return versionLess(names[i], names[j]) })
+	for i := len(names) - 1; i >= 0; i-- {
+		raw, err := fs.ReadFile(data, names[i])
+		if err != nil {
+			continue
+		}
+		d, err := scfiles.LoadDefaults(raw)
+		if err != nil {
+			log.warnf("%s: %v", names[i], err)
+			continue
+		}
+		return d
+	}
+	log.warnf("no default keybinds (data/sc-actions-*.json)")
+	return nil
+}
+
+// versionLess orders "sc-actions-4.9.json" before "sc-actions-4.10.json".
+func versionLess(a, b string) bool {
+	num := func(s string) []int {
+		s = path.Base(s)
+		var out []int
+		n, in := 0, false
+		for _, r := range s {
+			if r >= '0' && r <= '9' {
+				n, in = n*10+int(r-'0'), true
+			} else if in {
+				out, n, in = append(out, n), 0, false
+			}
+		}
+		return out
+	}
+	x, y := num(a), num(b)
+	for i := 0; i < len(x) && i < len(y); i++ {
+		if x[i] != y[i] {
+			return x[i] < y[i]
+		}
+	}
+	return len(x) < len(y)
+}
+
+func (a *App) setupKeys() {
+	switch {
+	case a.o.Sender != nil:
+		a.sender, a.keysOK = a.o.Sender, true
+		if r, ok := a.o.Sender.(*keys.Recorder); ok {
+			a.recorder = r
+		}
+	case a.o.DryRun:
+		a.recorder = keys.NewRecorder()
+		a.recorder.OnEvents = func(ev []keys.Event) {
+			s := ""
+			for i, e := range ev {
+				if i > 0 {
+					s += " "
+				}
+				s += e.String()
+			}
+			a.log.infof("dry run: keys %s", s)
+		}
+		a.sender, a.keysOK = a.recorder, true
+	default:
+		s, err := keys.NewSendInput()
+		if err != nil {
+			a.log.warnf("the key sender can't start: %v", err)
+			a.recorder = keys.NewRecorder() // presses nothing; keeps the path whole
+			a.sender = a.recorder
+		} else {
+			a.sender, a.keysOK = s, true
+		}
+	}
+	opts := keys.PresserOptions{OnReleased: a.onReleased}
+	if !a.o.DryRun {
+		// The focus check of every press: keys only ever reach Star Citizen.
+		opts.Focused = keys.GameFocused
+	}
+	a.presser = keys.NewPresser(a.sender, opts)
+}
+
+// Port is the port the core listens on.
+func (a *App) Port() int { return a.port }
+
+// LocalURL is the core on this PC.
+func (a *App) LocalURL() string { return "http://localhost:" + strconv.Itoa(a.port) }
+
+// BridgeURL is the Bridge page.
+func (a *App) BridgeURL() string { return a.LocalURL() + "/bridge/" }
+
+// Recorder is the key recorder in a dry run (nil otherwise).
+func (a *App) Recorder() *keys.Recorder { return a.recorder }
+
+// Quit stops Run.
+func (a *App) Quit() { a.cancel() }
+
+// MockGame is the simulated game in demo mode (nil otherwise).
+func (a *App) MockGame() *mockgame.Server { return a.mock }
+
+// Run serves until ctx ends or Quit. Every held key is released before it
+// returns, also when something panics.
+func (a *App) Run(ctx context.Context) error {
+	defer a.releaseAll("quit")
+	defer func() {
+		if r := recover(); r != nil {
+			a.releaseAll("crash")
+			panic(r)
+		}
+	}()
+	stop := context.AfterFunc(ctx, a.cancel)
+	defer stop()
+
+	cfg := a.cfg.Get()
+	a.log.infof("SpoolUp %s on port %d%s", Version, a.port, map[bool]string{true: " (dry run: no keys are pressed)", false: ""}[a.o.DryRun])
+	if tok, err := a.devices.LocalToken(); err != nil {
+		a.log.warnf("local.json: %v", err)
+	} else if err := a.cfg.WriteLocal(a.port, tok); err != nil {
+		a.log.warnf("local.json: %v", err)
+	}
+	a.bridge.init(a)
+
+	if a.o.Demo != "" {
+		if err := a.startDemo(a.o.Demo); err != nil {
+			return err
+		}
+	}
+	if cfg.Discoverable && !a.o.NoDiscovery {
+		a.startDiscovery()
+	}
+
+	errc := make(chan error, 1)
+	go func() {
+		if err := a.srv.Serve(a.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errc <- err
+		}
+	}()
+	a.goSafe(a.superviseGame)
+	a.goSafe(a.watchFocus)
+	a.goSafe(a.alertClock)
+	a.goSafe(a.watchdog)
+	shellDone := make(chan struct{})
+	go func() { defer close(shellDone); a.o.Shell.Run(a.ctx) }()
+	if !a.o.NoWindow {
+		a.openBridge()
+	}
+
+	var err error
+	select {
+	case <-a.ctx.Done():
+	case err = <-errc:
+		a.cancel()
+	}
+	a.shutdown()
+	<-shellDone
+	return err
+}
+
+// shutdown lets go of every key first, then says goodbye on the network and
+// closes the connections.
+func (a *App) shutdown() {
+	a.releaseAll("quit")
+	a.log.infof("SpoolUp is stopping")
+	a.stopDiscovery()
+	a.hub.Shutdown()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = a.srv.Shutdown(ctx)
+	a.stopTelemetry()
+	if a.mock != nil {
+		a.mock.Close()
+	}
+	if err := a.cfg.RemoveLocal(); err != nil {
+		a.log.warnf("local.json: %v", err)
+	}
+}
+
+// releaseAll lets go of every hold and every key the sender holds. A key that
+// went down must come up, whatever else happens.
+func (a *App) releaseAll(why string) {
+	if a.disp != nil {
+		a.disp.ReleaseAll(why)
+	}
+	if a.sender != nil {
+		a.sender.ReleaseAll()
+	}
+}
+
+// goSafe runs fn on a goroutine that releases every key if fn panics.
+func (a *App) goSafe(fn func()) {
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				a.releaseAll("crash")
+				panic(r)
+			}
+		}()
+		fn()
+	}()
+}
+
+func (a *App) openBridge() {
+	if op, ok := a.o.Shell.(BridgeOpener); ok {
+		op.OpenBridge(a.BridgeURL())
+		return
+	}
+	if err := openURL(a.BridgeURL()); err != nil {
+		a.log.warnf("can't open the Bridge: %v (open %s)", err, a.BridgeURL())
+	}
+}
+
+func (a *App) startDemo(scenario string) error {
+	pass := hex16()
+	srv, err := mockgame.Start("127.0.0.1:0", mockgame.Options{Passphrase: pass, Scenario: scenario, Actions: true,
+		Logf: func(format string, args ...any) { a.log.add("debug", format, args...) }})
+	if err != nil {
+		return fmt.Errorf("demo: %w", err)
+	}
+	a.mock = srv
+	a.pass.Store(pass)
+	a.log.infof("demo: a simulated game (%s) on %s; keys are recorded, not pressed", scenario, srv.Addr())
+	return nil
+}
+
+func (a *App) startDiscovery() {
+	a.discMu.Lock()
+	defer a.discMu.Unlock()
+	if a.disc != nil {
+		return
+	}
+	cfg := a.cfg.Get()
+	r := discovery.New(discovery.Options{Port: a.port, ID: cfg.PCID, Name: cfg.PCName, Logf: a.log.infof})
+	if err := r.Start(); err != nil {
+		a.log.warnf("discovery is off: %v", err)
+		return
+	}
+	a.disc = r
+}
+
+func (a *App) stopDiscovery() {
+	a.discMu.Lock()
+	r := a.disc
+	a.disc = nil
+	a.discMu.Unlock()
+	if r != nil {
+		r.Stop()
+	}
+}
+
+// onPress flips the assumed toggle of an action that reached the game.
+func (a *App) onPress(owner string, act *catalog.Action) {
+	s := act.State
+	if s == nil || s.Assumed == "" {
+		return
+	}
+	if s.Set != nil {
+		a.store.SetAssumed(s.Assumed, *s.Set)
+	} else {
+		a.store.FlipAssumed(s.Assumed)
+	}
+}
+
+func (a *App) nudge(ch chan struct{}) {
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}

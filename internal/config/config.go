@@ -39,6 +39,7 @@ type Config struct {
 	Theme        string `json:"theme"`        // the deck's default theme
 	GameDir      string `json:"gameDir"`      // Star Citizen folder override, "" finds it
 	UpdateCheck  bool   `json:"updateCheck"`  // the one outgoing call, to GitHub
+	Autostart    bool   `json:"autostart"`    // start with Windows (the Run key mirrors it)
 	// Lights is owned by the lighting outputs; kept raw so this package needn't
 	// know their shape.
 	Lights json.RawMessage `json:"lights,omitempty"`

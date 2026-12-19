@@ -23,8 +23,11 @@ A device gets its token in one of three ways:
 1. **QR code or link.** The Bridge window shows a QR code with
    `http://<pc>:8765/?pair=<one-time code>`. The deck trades the code:
    `POST /api/pair {"code": "...", "name": "iPad", "kind": "deck"}` →
-   `{"token": "...", "pc": {"id": "...", "name": "..."}}`. A code works once
-   and expires after 10 minutes; the Bridge mints a new one each time.
+   `{"token": "...", "pc": {"id": "...", "name": "..."}, "device": {"id": "...", "name": "..."}}`,
+   or `403 {"error": "code"}` for a wrong or spent code (it counts toward the
+   rate limit). A code works once and expires after 10 minutes; the Bridge
+   shows a fresh one as soon as its code is used, and replaces it a minute
+   before it would expire.
 2. **Approve on the PC.** A client with no code asks:
    `POST /api/pair {"name": "Pixel 8", "kind": "deck"}` → `{"request": "<id>",
    "pin": "4821"}`. The Bridge window shows "Pixel 8 wants to connect · 4821"
@@ -47,9 +50,9 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 
 | `t` | fields | meaning |
 |---|---|---|
-| `hello` | `kind` (`deck`, `streamdeck`, `plugin`), `name`, `v` (protocol), `want` (optional list of state roots, default all) | First message. The core answers `hello`, `catalog` (if asked with `"catalog": true`) and `snap`. |
-| `act` | `id` (action id), `ph` (`tap`, `down`, `up`), `n` (client counter) | One press of one action. `tap` presses and releases once. `down`/`up` hold an action marked `hold` in the catalog. There are no sequences, repeats or timers: one message is one press, and it must come from a deliberate touch, key, dial step or spoken phrase. |
-| `hb` | `n` | Heartbeat, every 1.5 s. The core echoes it. A client silent for 5 s has its held actions released. |
+| `hello` | `kind` (`deck`, `streamdeck`, `plugin`), `name`, `v` (protocol), `catalog` (bool), `want` (optional list of state roots: `link`, `game`, `me`, `ship`, `weapons`, `assumed`; default all) | First message; a second `hello` on one connection is ignored. The core answers `hello`, `catalog` (if asked with `"catalog": true`) and `snap`, then sends patches and alerts. |
+| `act` | `id` (action id), `ph` (`tap`, `down`, `up`; default `tap`), `n` (client counter, echoed in the `ack`) | One press of one action. `tap` presses and releases once. `down`/`up` hold an action marked `hold` in the catalog; `down` on any other action is a tap and its `up` does nothing. There are no sequences, repeats or timers: one message is one press, and it must come from a deliberate touch, key, dial step or spoken phrase. |
+| `hb` | `n` | Heartbeat, every 1.5 s. The core echoes it. A client silent for 5 s (no message of any kind) has its held actions released. |
 | `view` | `station` | Tells other devices which station this device shows (for follow mode). Display only. |
 | `ack-alert` | `id` | The player dismissed an alert on this device. |
 
@@ -58,13 +61,13 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 | `t` | fields | meaning |
 |---|---|---|
 | `hello` | `v`, `core` (version), `pc` `{id, name}`, `device` `{id, name}` | Sent once. |
-| `catalog` | `actions`, `stations`, `rev` | The action catalog and stations (section 5). Sent on request and again when it changes. |
-| `snap` | `s` (the whole state, section 4), `alerts` (active alerts) | Sent after `hello` and after a reconnect. |
-| `p` | `d` (object of changed paths → new value) | State patch. A path is dotted (`"ship.gear"`); a value of `null` removes that subtree. Analog values are sent at most 10 times a second; discrete changes at once. |
-| `ack` | `n`, `ok`, `via` (`game`, `keys`), `err` | Answer to `act`. `err`: `offline` (no way to reach the game), `unbound` (no bind and not triggerable), `focus` (keys path and Star Citizen is not in front), `filtered` (the game refused: menu open, incapacitated…), `inactive` (the action's map is not active: wrong seat or mode), `rate`, `unknown`. |
-| `alert` | `a` `{id, key, sev, on, text, args, at, ttl}` | An alert turned on or off (section 6). |
-| `released` | `id`, `why` | The core let go of a hold (`focus`, `timeout`, `gone`). |
-| `view` | `station`, `from` | Another device changed station. |
+| `catalog` | `actions`, `stations`, `rev` (string) | The action catalog and stations (section 5), as in `data/actions.json` and `data/stations.json`. Sent on request; `rev` changes with any of the catalog files. |
+| `snap` | `s` (the whole state, section 4), `alerts` (active alerts) | Sent after `hello` and after a reconnect. A root that is not known is `null`; inside a known object, unknown members are left out. |
+| `p` | `d` (object of changed paths → new value) | State patch, one message per change batch. A path is dotted (`"ship.gear"`); a value of `null` removes that subtree (`"ship": null` when the player leaves the ship). Lists (`me.loc.path`, `ship.shields.faces`, `weapons.list`) travel whole at their own path. Analog values are rounded (see section 4) and each is sent at most 10 times a second; discrete changes at once. Patches never overtake the `snap`. |
+| `ack` | `n`, `ok`, `via` (`game`, `keys`), `err` | Answer to `act`. `via` is left out when the press never reached a path (`unknown`, `offline`, `rate` from the core's own guard); `err` is left out when `ok`. `err`: `offline` (no way to reach the game), `unbound` (no bind and not triggerable), `focus` (keys path and Star Citizen is not in front), `filtered` (the game refused: menu open, incapacitated…), `inactive` (the action's map is not active: wrong seat or mode), `rate` (the game's or the core's limit, or the key sender is busy), `unknown` (no such action, or the game's answer was unclear). |
+| `alert` | `a` `{id, key, sev, on, text, i18n, args, at, ttl}` | An alert turned on or off (section 6). `i18n` is the rule's `{es, fr, de}` texts or `null`; `{name}` in them is filled from `args` by the client. |
+| `released` | `id`, `why` | The core let go of a hold (`focus`: Star Citizen left the front; `timeout`: held for 2 minutes; `gone`: the connection closed or went silent). |
+| `view` | `station`, `from` (the other device's name) | Another device changed station. |
 | `hb` | `n` | Echo. |
 
 ## 4. State
@@ -113,7 +116,34 @@ assumed                     (object: toggle group → bool)
 
 `assumed` holds toggles the game does not report. SpoolUp flips them when their
 action is pressed, so they are a best guess: a client must draw an assumed
-state differently from a known one.
+state differently from a known one. A group never pressed is absent; the
+first press of a toggle makes it `true`, an explicit action (`set`) sets it.
+Ship groups (`flight-ready`, `port-locks`) are forgotten when the ship goes
+away or changes, body groups (`flashlight`, `helmet`) when the character dies,
+and every group when the game quits.
+
+How the core fills the tree:
+
+- `link.telemetry` is `disabled` both when the game runs and nothing listens on
+  its telemetry port and when the game answers but has no passphrase yet;
+  `stale` keeps every other value as it was, while `off`, `disabled` and
+  `denied` make `game`, `me`, `ship` and `weapons` `null`.
+- `link.game` comes from the game's own state while telemetry is live or
+  stale; without telemetry it is `ingame` while the game's process runs (keys
+  still work) and `offline` otherwise. In the core's demo `link.channel` is
+  `DEMO`.
+- `me.role`, `me.seat` and `me.op` are `""` out of a seat. `me.dead` and
+  `me.downed` follow the game's events and stay set until the player spawns
+  again. The contract's details are kept from the frame that last carried
+  them until a new contract's details arrive.
+- `ship` is present only for the pilot (the game sends the vehicle frame to
+  the pilot seat); a gunner has `me` and `weapons`. `ship.ifcs.*` is `-1` for
+  a setting the game didn't send.
+- Analog values are rounded before they are sent: `ship.speed`, `alt`, `ralt`,
+  `hdg`, `q.eta`, `me.temp`, `me.env.temp` to 0.1; `ship.g`, `gmax`, `vs`,
+  `boost.out`, `me.grav`, `me.pres` to 0.01; ratios, `atm` and `me.env.rad` to
+  0.001; `game.fps`, `ping`, `me.bpm`, `q.dist` to whole numbers; `game.loss`
+  and `sfps` to 0.1. The core's alert rules see the values before rounding.
 
 ## 5. Catalog
 
@@ -136,12 +166,35 @@ action name where one exists.
 
 How a press reaches the game (the one press path):
 
-1. If the game lists the action as triggerable and telemetry actions are on,
-   the core calls `TriggerGameAction` once. No keys, no focus needed.
+1. If telemetry is live, the game lists the action as triggerable
+   (`ListTriggerableActions`, asked again at every reconnect) and telemetry
+   actions are on, the core calls `TriggerGameAction` once. No keys, no focus
+   needed. A `timed` action the game marks holdable is sent with `hold_ms` =
+   `ms`. A `hold` action the game marks holdable is sent once, when the
+   player lets go, with `hold_ms` = how long they held (at most 10 s): the
+   game can only be told "hold for N ms", and this way an early release is a
+   short hold, never a long one. A hold whose device goes away before letting
+   go is dropped without pressing anything.
+   The game's answers map to `err`: FILTERED → `filtered`, MAP_INACTIVE →
+   `inactive`, RATE_LIMITED → `rate`. UNKNOWN_ACTION or HOLD_NOT_ALLOWED (the
+   list was out of date) and a call that never reached the game fall through
+   to step 2; PERMISSION_DENIED (the player turned trigger actions off) also
+   switches the game path off until the next list. A call that may have
+   reached the game (a timeout) is answered `unknown` and never retried by
+   keys, so nothing is pressed twice.
 2. Otherwise the core presses the player's own bind for the action once
-   (their `actionmaps.xml`, else the game's default key) with `SendInput`, and
-   only while Star Citizen is the foreground window.
-3. Otherwise the press is refused (`unbound`).
+   (their `actionmaps.xml`, read for the action's `map`, else the game's
+   default key, else the catalog's `keys`) with `SendInput`, and only while
+   Star Citizen is the foreground window. A bind the player cleared is
+   `unbound`, even if the action has a default. `profileKey` is only used once
+   the player's binds have it (the optional SpoolUp profile is installed). The
+   binds are read again when `actionmaps.xml` changes and when the running
+   channel changes. Holds are owned by the connection that made them.
+3. Otherwise the press is refused (`unbound`, or `offline` when the game isn't
+   running and telemetry isn't live).
+
+The core also refuses more than 30 acts a second from one connection
+(`rate`); releases (`up`) are never refused.
 
 `data/stations.json` describes the deck's stations (Pilot, Combat, Power,
 Navigation, Mining, Salvage, Scanning, On foot, Social) as ordered lists of
@@ -167,6 +220,13 @@ The core watches the state and raises alerts. An alert never presses anything.
 Clients choose how an alert looks, sounds and vibrates; lighting outputs follow
 the highest active severity.
 
+The rules are `data/alerts.json`; their semantics are written at the top of
+`deck/js/core/rules.js` (the deck's demo) and implemented again in the core
+(`internal/rules`). `data/alerts.tests.json` holds test vectors that both
+implementations must pass (`go test ./internal/rules` and
+`node deck/js/core/rules.test.mjs`). The core evaluates the rules on every
+frame and four times a second while telemetry is up or an alert is on.
+
 ## 7. Rules for plugins
 
 These follow the Star Citizen Developer Terms, and SpoolUp enforces them:
@@ -175,3 +235,72 @@ These follow the Star Citizen Developer Terms, and SpoolUp enforces them:
   on a timer or in response to telemetry.
 - State stays on the player's PC and local network.
 - Plugins are free, like SpoolUp.
+
+## 8. Pairing probes and the Bridge API
+
+Open routes (no token), used by a deck before it is paired:
+
+- `GET /api/pair?request=probe` → `{"core": "3.x", "pc": {"id", "name"}}`: "is a SpoolUp core here?"
+- `GET /api/pair?check=1` with a token → `200 {"ok": true}` or `401`.
+- A WebSocket whose token stops being valid is closed with code `4401`.
+
+The Bridge is the page the PC shows the player (`/bridge/`, served from
+`deck/bridge/`). The page and its routes answer only the PC itself: the TCP
+peer and the `Host` header must both be loopback (anything else gets `403`).
+They need no token. Every `POST` must be sent as `application/json` (an empty
+body is fine) and, if it has an `Origin`, from the same host, so a web page the
+player visits can't post to them.
+
+- `GET /api/bridge/status` → the whole picture, also pushed as `data:` lines on
+  `GET /api/bridge/events` (server-sent events) whenever it changes:
+
+```
+{ "core": "3.0.0", "pc": {"id", "name"}, "port": 8765,
+  "urls": ["http://192.168.1.20:8765"],          // best LAN address first
+  "pair": {"url": "http://192.168.1.20:8765/?pair=CODE", "qr": "<svg…>"},
+  "game": {"installs": [{"channel", "version", "running"}], "channel": "LIVE", "version": "4.10.3", "running": false},
+  "telemetry": {"state": "off|disabled|denied|connecting|live|stale", "enabledInFile": false,
+                "actionsInFile": false, "hasPassphrase": false, "triggerable": 193},
+  "keys": {"ok": true, "binds": 241, "custom": 12, "cleared": 0, "focus": false, "adminMismatch": false, "dryRun": false},
+  "devices": [{"id", "name", "kind", "local", "online", "lastSeen"}],
+  "pending": [{"id", "name", "kind", "pin", "addr"}],
+  "network": {"public": false, "firewall": "ok|blocked|unknown"},
+  "lights": {"outputs": [{"id", "kind", "name", "ok"}]},
+  "settings": {"language", "discoverable", "autostart", "updateCheck", "gameDir"},
+  "update": {"available": false, "version": ""},
+  "log": [{"at", "level", "text"}] }               // the last 200 lines
+```
+
+Notes on the fields: `devices[].lastSeen` is unix ms; `pending[].addr` is the
+asking device's IP address; `keys.binds` counts catalog actions SpoolUp can
+press by keys, `custom` those bound by the player, `cleared` those the player
+unbound; `keys.adminMismatch` is true when the game runs as administrator and
+SpoolUp does not (Windows then drops the keys); `network.firewall` is `ok` when
+on every connected network the firewall is off for that profile or an
+enabled inbound allow rule for SpoolUp covers it and no block rule does.
+`update` stays `{"available": false, "version": ""}` until the update check
+exists; `lights.outputs` is empty until the lighting outputs exist.
+
+Routes, each answering `{"ok": true}` unless noted (`404` for an unknown id):
+
+- `GET /api/bridge/qr.svg` → the pair QR code alone.
+- `POST /api/bridge/pair/new` → mints a fresh code, answers `{"url", "qr"}`;
+  `…/pair/approve {"id"}`, `…/pair/deny {"id"}`
+- `POST /api/bridge/devices/revoke {"id"}` (its open connections close with `4401`),
+  `…/devices/rename {"id", "name"}`
+- `POST /api/bridge/telemetry/enable {"channel"}` adds the documented telemetry lines to that
+  channel's `user.cfg` (only on this click; a backup is kept) → `{"ok", "changed", "backup"}`;
+  `…/telemetry/disable {"channel"}`. An empty channel means the first install.
+- `POST /api/bridge/settings {"language", "discoverable", "autostart", "updateCheck", "gameDir",
+  "pcName"}` (any subset) changes settings; `POST /api/bridge/network/fix` asks Windows
+  (with an elevation prompt) to allow SpoolUp on this network: it removes inbound rules for
+  SpoolUp's executable (a block rule wins over an allow) and adds an allow rule for the local
+  subnet on Private and Public networks
+- `POST /api/bridge/lights/discover`, `…/lights/save {…}`, `…/lights/test {"id", "scene"}`
+- `POST /api/bridge/release` lets go of every held key and hold
+- `POST /api/bridge/show` shows the Bridge window (a second start of SpoolUp.exe asks the
+  running one this, using the port in `local.json`) → `{"ok", "core"}`
+- `POST /api/bridge/quit`
+
+A catalog action's `state` may also be `{"assumed": "<group>", "set": true|false}` for
+explicit on/off actions of an assumed toggle.

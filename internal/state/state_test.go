@@ -1,0 +1,572 @@
+package state
+
+import (
+	"encoding/json"
+	"reflect"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"spoolup/internal/mockgame"
+	"spoolup/internal/rules"
+	"spoolup/internal/telemetry"
+)
+
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *clock) add(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+func newClock() *clock { return &clock{t: time.Unix(1_766_000_000, 0)} }
+
+// frames runs a mock scenario and returns copies of its frames, one per 50 ms.
+func frames(t testing.TB, scenario string, n int) []*telemetry.Frame {
+	t.Helper()
+	sim, err := mockgame.NewSim(scenario)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make([]*telemetry.Frame, 0, n)
+	for i := 0; i < n; i++ {
+		sim.Step(50 * time.Millisecond)
+		// round-trip through the wire format, as the client sees frames
+		var f telemetry.Frame
+		if err := f.Unmarshal(sim.Frame(i%40 == 0).Marshal()); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, &f)
+	}
+	return out
+}
+
+func decode(t testing.TB, b []byte) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("bad JSON %q: %v", b, err)
+	}
+	return m
+}
+
+func get(m map[string]any, path string) any {
+	var v any = m
+	for _, k := range strings.Split(path, ".") {
+		switch x := v.(type) {
+		case map[string]any:
+			v = x[k]
+		case []any:
+			i, err := strconv.Atoi(k)
+			if err != nil || i >= len(x) {
+				return nil
+			}
+			v = x[i]
+		default:
+			return nil
+		}
+	}
+	return v
+}
+
+func TestSchemaContiguous(t *testing.T) {
+	// init panics otherwise; also check the roots and a few node ranges
+	if len(roots) != 5 {
+		t.Fatalf("roots: %d", len(roots))
+	}
+	n := nodes[byPath["ship.power"]]
+	if n.lo != ShipPowerPlants || n.hi != ShipPowerShEmit+1 {
+		t.Fatalf("ship.power covers %d..%d", n.lo, n.hi)
+	}
+	if nodes[byPath["ship"]].hi != ShipIfcsLamp+1 {
+		t.Fatal("ship range")
+	}
+}
+
+func TestNormalizeFlight(t *testing.T) {
+	fs := frames(t, "flight", 20)
+	tb := NewTable()
+	var n Normalizer
+	for _, f := range fs {
+		n.FromFrame(f, tb)
+	}
+	m := decode(t, tb.AppendJSON(nil, AllRoots))
+	want := map[string]any{
+		"ship.gear": "down", "ship.landed": true, "ship.type": "ship", "me.loco": "seat", "me.role": "pilot",
+		"ship.mm": "nav", "ship.q.state": "idle", "me.loc.armistice": true, "ship.ifcs.coupled": 1.0,
+		"me.op": "flight", "ship.ann.pwr": 0.0, "me.dead": false, "game.menu": false,
+	}
+	for p, w := range want {
+		if got := get(m, p); !reflect.DeepEqual(got, w) {
+			t.Errorf("%s = %#v, want %#v", p, got, w)
+		}
+	}
+	for _, p := range []string{"ship.speed", "ship.h2", "me.hp", "game.fps", "ship.hdg", "ship.hull", "me.contract.title", "me.contract.ends"} {
+		if get(m, p) == nil {
+			t.Errorf("%s missing", p)
+		}
+	}
+	if path, ok := get(m, "me.loc.path").([]any); !ok || len(path) < 2 {
+		t.Errorf("me.loc.path = %#v", get(m, "me.loc.path"))
+	}
+	for _, p := range []string{"me.hp", "me.o2", "ship.h2", "ship.hull", "ship.shields.level"} {
+		if v, ok := get(m, p).(float64); !ok || v < 0 || v > 1 {
+			t.Errorf("%s = %v, want a ratio", p, get(m, p))
+		}
+	}
+	if m["link"] != nil {
+		t.Errorf("link should be unknown until set: %v", m["link"])
+	}
+	if _, ok := m["assumed"].(map[string]any); !ok {
+		t.Error("assumed should be an object")
+	}
+}
+
+func TestNormalizeEnumsAndAbsence(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	q := telemetry.QuantumAligning
+	_ = q
+	gear := telemetry.Retracting
+	f := &telemetry.Frame{
+		Game: &telemetry.GameFrame{State: telemetry.InGame},
+		Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{
+			Name: "X", Type: telemetry.Gravlev,
+			Annunciators: &telemetry.VehicleAnnunciator{Pwr: telemetry.AnnNominal, Wpn: telemetry.AnnOff, Thr: telemetry.AnnMinorFlashing,
+				Shld: telemetry.AnnMinorOn, Cool: telemetry.AnnMajorFlashing, Qdrv: telemetry.AnnMajorOn},
+			Flight: &telemetry.VehicleFlight{
+				State:    &telemetry.VehicleFlightState{Gear: &gear},
+				Settings: &telemetry.VehicleFlightSettings{Coupled: &telemetry.Availability{Enabled: true, Active: true}, ESP: &telemetry.Availability{Enabled: true}},
+			},
+			QuantumTravel: &telemetry.VehicleQuantumTravel{State: telemetry.QuantumAligning, SpoolRatio: 0.5},
+		}},
+	}
+	n.FromFrame(f, tb)
+	m := decode(t, tb.AppendJSON(nil, AllRoots))
+	checks := map[string]any{
+		"ship.type": "gravlev", "ship.gear": "raising", "ship.ann.pwr": 0.0, "ship.ann.wpn": 1.0, "ship.ann.thr": 2.0,
+		"ship.ann.shld": 3.0, "ship.ann.cool": 4.0, "ship.ann.qdrv": 5.0, "ship.ann.radr": nil, "ship.ifcs.coupled": 1.0,
+		"ship.ifcs.esp": 0.0, "ship.ifcs.wind": -1.0, "ship.q.state": "align", "ship.q.spool": 0.5, "ship.q.dest": nil,
+		"ship.vtol": nil, "ship.alt": nil, "ship.shields": nil, "ship.doors": nil, "me": nil, "weapons": nil,
+	}
+	for p, w := range checks {
+		if got := get(m, p); !reflect.DeepEqual(got, w) {
+			t.Errorf("%s = %#v, want %#v", p, got, w)
+		}
+	}
+	if _, ok := m["me"]; !ok || m["me"] != nil {
+		t.Errorf("me must be null, not left out: %v", m)
+	}
+}
+
+func TestContractDetailsKept(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	ends := int64(1_766_000_123_000)
+	actor := func(c *telemetry.ActorContract) *telemetry.Frame {
+		return &telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{TrackedContract: c}}}
+	}
+	n.FromFrame(actor(&telemetry.ActorContract{Revision: 1, Details: &telemetry.ContractDetails{Title: "A", GiverName: "G",
+		CurrentObjective: &telemetry.ContractObjective{Text: "Go"}, ObjectivesTotal: 3, EndsAtUnixMs: &ends}}), tb)
+	n.FromFrame(actor(&telemetry.ActorContract{Revision: 1}), tb)
+	if v, _ := tb.Get(MeContractTitle).Str(); v != "A" {
+		t.Fatalf("details dropped after the first frame: %q", v)
+	}
+	if v, _ := tb.Get(MeContractEnds).Num(); v != float64(ends) {
+		t.Fatalf("ends %v", v)
+	}
+	// a new revision without details keeps the last details
+	n.FromFrame(actor(&telemetry.ActorContract{Revision: 2}), tb)
+	if v, _ := tb.Get(MeContractObj).Str(); v != "Go" {
+		t.Fatalf("obj %q", v)
+	}
+	n.FromFrame(actor(&telemetry.ActorContract{Revision: 3, Details: &telemetry.ContractDetails{Title: "B"}}), tb)
+	if v, _ := tb.Get(MeContractTitle).Str(); v != "B" {
+		t.Fatalf("title %q", v)
+	}
+	if tb.Get(MeContractObj).Present() || tb.Get(MeContractEnds).Present() {
+		t.Fatal("old objective kept across a new contract")
+	}
+	n.FromFrame(actor(nil), tb)
+	if tb.Get(MeContractTitle).Present() {
+		t.Fatal("contract kept after it ended")
+	}
+}
+
+func TestDeathLatched(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	ev := func(e ...telemetry.GameEventType) *telemetry.Frame {
+		f := &telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{}}}
+		if len(e) > 0 {
+			f.Events = &telemetry.EventsFrame{}
+			for _, x := range e {
+				f.Events.Events = append(f.Events.Events, telemetry.GameEvent{Type: x})
+			}
+		}
+		return f
+	}
+	step := func(f *telemetry.Frame, dead, downed bool) {
+		t.Helper()
+		n.FromFrame(f, tb)
+		d, _ := tb.Get(MeDead).Bool()
+		w, _ := tb.Get(MeDowned).Bool()
+		if d != dead || w != downed {
+			t.Fatalf("dead %v downed %v, want %v %v", d, w, dead, downed)
+		}
+	}
+	step(ev(), false, false)
+	step(ev(telemetry.EventDowned), false, true)
+	step(ev(), false, true)
+	step(ev(telemetry.EventDead), true, false)
+	step(ev(), true, false)
+	step(ev(telemetry.EventRespawn), false, false)
+}
+
+// deck applies patches the way deck/js/core/store.js does.
+func deckApply(state map[string]any, patch map[string]any) {
+	for path, v := range patch {
+		keys := strings.Split(path, ".")
+		var o any = state
+		ok := true
+		for i := 0; i < len(keys)-1 && ok; i++ {
+			m := o.(map[string]any)
+			next, exists := m[keys[i]]
+			if !exists || next == nil {
+				if v == nil {
+					ok = false
+					break
+				}
+				next = map[string]any{}
+				m[keys[i]] = next
+			}
+			o = next
+		}
+		if !ok {
+			continue
+		}
+		m := o.(map[string]any)
+		if v == nil {
+			delete(m, keys[len(keys)-1])
+		} else {
+			m[keys[len(keys)-1]] = v
+		}
+	}
+}
+
+// normalizeNulls drops null members so "absent" and "null" compare equal, as
+// they mean the same (PROTOCOL Â§4).
+func normalizeNulls(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			if e == nil {
+				continue
+			}
+			if n := normalizeNulls(e); n != nil {
+				out[k] = n
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	return v
+}
+
+func TestPatchesRebuildTheTree(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	var mu sync.Mutex
+	var patches [][]byte
+	var snap []byte
+	cancel := s.Subscribe(AllRoots, func(b []byte) { snap = b }, func(p []byte) { mu.Lock(); patches = append(patches, p); mu.Unlock() })
+	defer cancel()
+	deck := decode(t, snap)
+	s.SetLink(Link{Game: "ingame", Telemetry: "live", Actions: true, Channel: "LIVE"})
+	fs := frames(t, "tour", 3000) // 150 s: idle, flight, combat, on foot
+	for i, f := range fs {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(f)
+		if i == 500 {
+			s.FlipAssumed("port-locks")
+		}
+		if i == 2000 {
+			s.ClearGame()
+		}
+	}
+	// let every analog leaf settle
+	clk.add(time.Second)
+	s.onTimer()
+	mu.Lock()
+	for _, p := range patches {
+		m := decode(t, p)
+		if m["t"] != "p" {
+			t.Fatalf("patch type %v", m["t"])
+		}
+		deckApply(deck, m["d"].(map[string]any))
+	}
+	n := len(patches)
+	mu.Unlock()
+	want := decode(t, s.Snapshot())
+	if !reflect.DeepEqual(normalizeNulls(deck), normalizeNulls(want)) {
+		a, _ := json.Marshal(normalizeNulls(deck))
+		b, _ := json.Marshal(normalizeNulls(want))
+		t.Fatalf("patched deck tree differs from the store:\n deck %s\n want %s", a, b)
+	}
+	if n < 100 || n > 3000 {
+		t.Fatalf("%d patches for 3000 frames", n)
+	}
+}
+
+func TestAnalogRateAndDiscreteAtOnce(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	var got []map[string]any
+	cancel := s.Subscribe(AllRoots, func([]byte) {}, func(p []byte) { got = append(got, decode(t, p)["d"].(map[string]any)) })
+	defer cancel()
+	speed := float32(10)
+	gear := telemetry.Deployed
+	frame := func() *telemetry.Frame {
+		return &telemetry.Frame{Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{Name: "S",
+			Flight: &telemetry.VehicleFlight{State: &telemetry.VehicleFlightState{Gear: &gear},
+				Instruments: &telemetry.VehicleFlightInstruments{Speed: speed}}}}}
+	}
+	s.ApplyFrame(frame())
+	if len(got) != 1 || got[0]["ship.speed"] != 10.0 || got[0]["ship.gear"] != "down" {
+		t.Fatalf("first: %v", got)
+	}
+	// 20 ms later: speed changed (held back), gear changed (at once)
+	clk.add(20 * time.Millisecond)
+	speed, gear = 11, telemetry.Retracting
+	s.ApplyFrame(frame())
+	if len(got) != 2 || got[1]["ship.gear"] != "raising" || got[1]["ship.speed"] != nil {
+		t.Fatalf("second: %v", got)
+	}
+	// a change below the sent precision is not a change
+	clk.add(200 * time.Millisecond)
+	speed = 11.01
+	s.ApplyFrame(frame())
+	if len(got) != 3 || got[2]["ship.speed"] != 11.0 {
+		t.Fatalf("third: %v", got)
+	}
+	clk.add(200 * time.Millisecond)
+	speed = 11.04
+	s.ApplyFrame(frame())
+	if len(got) != 3 {
+		t.Fatalf("a change under 0.05 sent: %v", got[3:])
+	}
+	// the held-back value goes out on the timer even with no new frame
+	clk.add(10 * time.Millisecond)
+	speed = 12
+	s.ApplyFrame(frame())
+	clk.add(100 * time.Millisecond)
+	s.onTimer()
+	if len(got) != 4 || got[3]["ship.speed"] != 12.0 {
+		t.Fatalf("timer: %v", got)
+	}
+	// the ship goes away: one null for the whole subtree
+	clk.add(time.Second)
+	s.ApplyFrame(&telemetry.Frame{})
+	if len(got) != 5 || len(got[4]) != 1 || got[4]["ship"] != nil {
+		t.Fatalf("removal: %v", got[4:])
+	}
+	if _, ok := got[4]["ship"]; !ok {
+		t.Fatal("removal is not ship: null")
+	}
+}
+
+func TestWantMask(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	var link, ship int
+	var snap []byte
+	s.Subscribe(RootMask([]string{"link"}), func(b []byte) { snap = b }, func(p []byte) { link++ })
+	if m := decode(t, snap); len(m) != 1 {
+		t.Fatalf("link-only snap has %v", m)
+	}
+	s.Subscribe(RootMask([]string{"ship", "bogus"}), func([]byte) {}, func(p []byte) { ship++ })
+	s.SetLink(Link{Game: "ingame"})
+	if link != 1 || ship != 0 {
+		t.Fatalf("link %d ship %d", link, ship)
+	}
+	if RootMask(nil) != AllRoots || RootMask([]string{"nope"}) != AllRoots {
+		t.Fatal("empty or unknown want should be all")
+	}
+}
+
+func TestAssumed(t *testing.T) {
+	s := NewStore(newClock().now)
+	var got []string
+	var snap []byte
+	s.Subscribe(AllRoots, func(b []byte) { snap = b }, func(p []byte) { got = append(got, string(p)) })
+	if !strings.Contains(string(snap), `"assumed":{}`) {
+		t.Fatalf("snap %s", snap)
+	}
+	s.FlipAssumed("flashlight")
+	s.SetAssumed("pip-fade", false)
+	s.FlipAssumed("flashlight")
+	want := []string{`{"t":"p","d":{"assumed.flashlight":true}}`, `{"t":"p","d":{"assumed.pip-fade":false}}`, `{"t":"p","d":{"assumed.flashlight":false}}`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v", got)
+	}
+	// dying forgets body toggles
+	s.FlipAssumed("flashlight")
+	s.ApplyFrame(&telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{}}, Events: &telemetry.EventsFrame{Events: []telemetry.GameEvent{{Type: telemetry.EventDead}}}})
+	var src rules.Value
+	s.Read(func(t *Table) { src = t.Lookup("assumed.flashlight") })
+	if src.Kind != rules.Undefined {
+		t.Fatalf("flashlight survived death: %v", src)
+	}
+	s.ResetAssumed()
+	s.Read(func(t *Table) { src = t.Lookup("assumed.pip-fade") })
+	if src.Kind != rules.Undefined {
+		t.Fatal("reset kept pip-fade")
+	}
+}
+
+func TestLookup(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	for _, f := range frames(t, "flight", 5) {
+		n.FromFrame(f, tb)
+	}
+	cases := map[string]rules.Kind{
+		"ship.gear": rules.String, "ship.landed": rules.Bool, "ship.speed": rules.Number, "ship": rules.Object,
+		"ship.shields": rules.Object, "ship.shields.faces": rules.Object, "ship.shields.faces.0": rules.Number,
+		"me.loc.path.1": rules.String, "me.loc.path.9": rules.Undefined, "me.loc.path.01": rules.Undefined,
+		"weapons": rules.Object, "nope": rules.Undefined, "ship.nope": rules.Undefined, "link": rules.Undefined,
+		"assumed.x": rules.Undefined,
+	}
+	for p, k := range cases {
+		if got := tb.Lookup(p).Kind; got != k {
+			t.Errorf("Lookup(%q) kind %v, want %v", p, got, k)
+		}
+	}
+	if s, _ := tb.Raw("me.loc.path.1").(string); s == "" {
+		t.Error("Raw of a list element")
+	}
+	if m, ok := tb.Raw("ship.power").(map[string]any); !ok || len(m) != 9 {
+		t.Errorf("Raw(ship.power) = %v", tb.Raw("ship.power"))
+	}
+	if allocs := testing.AllocsPerRun(100, func() {
+		tb.Lookup("ship.gear")
+		tb.Lookup("me.loc.path.2")
+		tb.Lookup("ship.shields")
+		tb.Lookup("assumed.flashlight")
+	}); allocs != 0 {
+		t.Errorf("Lookup allocates %v", allocs)
+	}
+}
+
+func TestRulesOverTheTree(t *testing.T) {
+	data := []byte(`{"version":1,"rules":[{"key":"hit","sev":"warning","text":"HIT","when":{"path":"ship.ann.hit","op":"ge","value":2}}]}`)
+	rs, err := rules.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := rules.New(rs)
+	s := NewStore(newClock().now)
+	frame := func(hit telemetry.AnnunciatorState) *telemetry.Frame {
+		return &telemetry.Frame{Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{Annunciators: &telemetry.VehicleAnnunciator{Hit: hit}}}}
+	}
+	var out []rules.Alert
+	s.ApplyFrame(frame(telemetry.AnnNominal))
+	s.Read(func(t *Table) { out = e.Step(t, 1000) })
+	if len(out) != 0 {
+		t.Fatal(out)
+	}
+	s.ApplyFrame(frame(telemetry.AnnMajorFlashing))
+	s.Read(func(t *Table) { out = e.Step(t, 2000) })
+	if len(out) != 1 || !out[0].On {
+		t.Fatal(out)
+	}
+}
+
+func TestEncodeNumbersAndStrings(t *testing.T) {
+	cases := []struct {
+		n   float64
+		dec int
+		out string
+	}{{0.5, 3, "0.5"}, {12, 1, "12"}, {-0.0001, 2, "0"}, {1284550, -1, "1284550"}, {0.30000000000000004, 3, "0.3"}, {1.8e10, 0, "18000000000"}}
+	for _, c := range cases {
+		if got := string(appendNum(nil, c.n, c.dec)); got != c.out {
+			t.Errorf("appendNum(%v, %d) = %s, want %s", c.n, c.dec, got, c.out)
+		}
+	}
+	for _, s := range []string{"plain", `q"uote\back`, "tab\tnl\n", "ctl\x01", "Ã© Ã¼ æ˜Ÿ", "bad\xffbyte", "\u2028"} {
+		b := appendString(nil, s)
+		var back string
+		if err := json.Unmarshal(b, &back); err != nil {
+			t.Fatalf("%q -> %s: %v", s, b, err)
+		}
+		if strings.ToValidUTF8(s, "\ufffd") != back {
+			t.Errorf("%q round-trips as %q", s, back)
+		}
+	}
+}
+
+// BenchmarkFrame is the per-frame cost of the core's state path at steady
+// state: normalize a frame into the tree and diff it against what was sent.
+func BenchmarkFrame(b *testing.B) {
+	fs := frames(b, "flight", 400)
+	clk := newClock()
+	s := NewStore(clk.now)
+	s.SetLink(Link{Game: "ingame", Telemetry: "live"})
+	for _, f := range fs {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(f)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(fs[i%len(fs)])
+	}
+}
+
+// BenchmarkFrameSubscribed adds one subscribed deck, so patches are encoded.
+func BenchmarkFrameSubscribed(b *testing.B) {
+	fs := frames(b, "combat", 400)
+	clk := newClock()
+	s := NewStore(clk.now)
+	s.Subscribe(AllRoots, func([]byte) {}, func([]byte) {})
+	for _, f := range fs {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(f)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(fs[i%len(fs)])
+	}
+}
+
+func TestSteadyStateAllocs(t *testing.T) {
+	fs := frames(t, "idle", 40)
+	clk := newClock()
+	s := NewStore(clk.now)
+	for _, f := range fs {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(f)
+	}
+	i := 0
+	allocs := testing.AllocsPerRun(200, func() {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(fs[20+i%20])
+		i++
+	})
+	if allocs > 0 {
+		t.Errorf("a steady frame allocates %v times", allocs)
+	}
+}

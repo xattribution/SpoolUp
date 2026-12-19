@@ -35,6 +35,17 @@ func FindInstalls() []Install {
 	return findInstalls(systemSources())
 }
 
+// FindInstallsIn finds the installs in a folder the player chose: a channel
+// folder (...\StarCitizen\LIVE) or the folder holding them (...\StarCitizen).
+// runningExe, when not empty, marks the install the running game came from.
+func FindInstallsIn(dir, runningExe string) []Install {
+	src := sources{runningExe: runningExe, roots: []string{dir}}
+	if isChannel(filepath.Base(dir)) {
+		src.roots = append(src.roots, filepath.Dir(dir))
+	}
+	return findInstalls(src)
+}
+
 // sources are the places FindInstalls looks, gathered per system.
 type sources struct {
 	runningExe   string   // full path of the running StarCitizen.exe, "" if none

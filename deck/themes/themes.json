@@ -1,6 +1,9 @@
 {
   "about": "Installed deck themes. Each id is a folder here with theme.js and theme.css. preview colors draw the card in Settings without loading the theme.",
   "themes": [
-    { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" } }
+    { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" } },
+    { "id": "solstice", "name": "Solstice", "by": "SpoolUp", "preview": { "bg": "#f3eee4", "panel": "#fbf8f2", "accent": "#a88a5c", "text": "#1f1b16", "ok": "#7f9a7e", "line": "rgba(43,33,20,.16)" } },
+    { "id": "chrysalis", "name": "Chrysalis", "by": "SpoolUp", "preview": { "bg": "#07041a", "panel": "#140c33", "accent": "#3ff5d8", "text": "#f1ecff", "ok": "#3ff5d8", "line": "rgba(170,140,255,.28)" } },
+    { "id": "ironclad", "name": "Ironclad", "by": "SpoolUp", "preview": { "bg": "#0e0f0d", "panel": "#2c2f29", "accent": "#ffa51f", "text": "#ece6d2", "ok": "#74f582", "line": "rgba(236,230,208,.2)" } }
   ]
 }
