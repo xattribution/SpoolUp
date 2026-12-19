@@ -19,8 +19,8 @@ project.
 <table>
 <tr>
 <td><img src="docs/img/deck-ironclad.png" alt="The Ironclad theme"></td>
-<td><img src="docs/img/deck-solstice.png" alt="The Solstice theme"></td>
-<td><img src="docs/img/deck-chrysalis.png" alt="The Chrysalis theme"></td>
+<td><img src="docs/img/deck-deadfront-steel.png" alt="The Deadfront Steel theme"></td>
+<td><img src="docs/img/deck-deadfront-brass.png" alt="The Deadfront Brass theme"></td>
 </tr>
 <tr>
 <td><img src="docs/img/bridge.png" alt="The SpoolUp window on the PC, with the QR code and setup checks"></td>
@@ -108,9 +108,12 @@ controls, and an alert never presses anything.
   cyan.
 - **Ironclad:** a warship's engineering console, with guarded toggle switches,
   rotary selectors, dials and lamps.
-- **Solstice:** light and calm, ivory paper and ink; toggles slide and alerts
-  arrive as cards.
-- **Chrysalis:** a bioluminescent honeycomb whose cells fill with light.
+- **Deadfront Steel:** one console of black glass in a machined steel frame;
+  legends stay dark until their lamp lights them, with faders, a panel-bus dial
+  and a guarded pull handle.
+- **Deadfront Brass:** the same console in cream enamel and engraved brass,
+  with guilloché dials, a quantum telegraph and green glass jewels; its night
+  dim turns the enamel to a warm oxblood.
 
 **Stations** that follow the game: Pilot, Combat, Power & Systems, Navigation,
 Mining, Salvage, Scanning, Ship, On Foot and Social. With **Follow the game** on,

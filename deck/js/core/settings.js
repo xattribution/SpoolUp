@@ -24,10 +24,14 @@ export const DEFAULTS = {
   },
 };
 
+const REMOVED_THEMES = ["chrysalis", "solstice"];
+
 export function createSettings() {
   const ev = emitter();
   const saved = kv.get("settings", {});
   const values = { ...DEFAULTS, ...saved, alerts: { ...DEFAULTS.alerts, ...(saved.alerts || {}) } };
+  // themes that were removed in 3.0: a deck that had one picked comes back to Meridian
+  if (REMOVED_THEMES.includes(values.theme)) { values.theme = DEFAULTS.theme; kv.set("settings", values); }
   const over = {};
   return {
     get: (k) => (k in over ? over[k] : values[k]),

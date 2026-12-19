@@ -1,0 +1,216 @@
+/* Deadfront Steel: machined steel and black glass. The structure is ../deadfront-common/; this
+   is the material. Textures are gradients and one small generated noise tile (brushed grain),
+   nothing from the game and no photographs. */
+@import url("../deadfront-common/deadfront.css");
+
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-500.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/barlow-condensed-700.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+@font-face { font-family: "Big Shoulders Display"; src: url("fonts/big-shoulders-display-800.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+
+html[data-theme="deadfront-steel"] {
+  --f-legend: "Barlow Condensed", "Saira SC", sans-serif; --f-small: "Barlow Condensed", "Saira SC", sans-serif; --f-title: var(--f-legend);
+  --f-num: "Big Shoulders Display", "Barlow Condensed", sans-serif;
+  --legend-w: 700; --track: .07em; --num-w: 800;
+  --ink: #dbe8f4; --ink-2: #8ea4b8; --eng: rgba(196, 220, 242, .4); --key-eng: rgba(196, 220, 242, .44); --key-mom: rgba(218, 236, 252, .78);
+  --lit-white: #eaf5ff; --lit-blue: #4fb3ff; --lit-green: #4fe592; --lit-amber: #ffb43c; --lit-red: #ff4c4f; --lit-ink: #f4faff;
+  --num-ink: #e6f4ff; --tick: rgba(170, 205, 235, .32); --hatch-c: rgba(160, 200, 235, .1);
+  --bar: linear-gradient(180deg, #9fd6ff, #3d9be0 50%, #1f5f96); --bar-amber: linear-gradient(180deg, #ffe0a6, #ffb43c 60%, #b8740f); --bar-red: linear-gradient(180deg, #ffb0b0, #ff4c4f 60%, #a1191c);
+  --dot-off: radial-gradient(circle at 40% 35%, #2a333c, #0b0f13 70%); --dot-ring: 0 0 0 .1rem #05080b, 0 0 0 .2rem #5c6b78;
+  --key-bar-off: rgba(150, 190, 225, .14); --pos-lit: var(--lit-blue); --pos-glow: var(--lit-blue);
+  --wash: rgba(255, 40, 46, .5);
+  /* brushed steel: a light gradient over a streaked noise tile */
+  --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .9' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.4 .4 .4 0 0 .4 .4 .4 0 0 .4 .4 .4 0 0 0 0 0 0 .22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --steel: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #9aa6b1 0%, #7d8994 38%, #6c7782 62%, #808b96 100%);
+  --steel-dk: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #5d6872, #46505a);
+  --glass: linear-gradient(168deg, rgba(255, 255, 255, .055) 0%, rgba(255, 255, 255, .012) 18%, transparent 34%), linear-gradient(180deg, #070b10, #04070a 60%, #060a0e);
+  --frame: var(--steel-dk);
+  background: #2c333a;
+}
+/* night: the frame and the backlights go down a step */
+html[data-theme="deadfront-steel"][data-df-night] { --key-mom: rgba(218, 236, 252, .62); --steel: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #5b646d, #4a525a 60%, #545d66); --steel-dk: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #353d45, #2a3138); }
+
+/* a machined plate with countersunk screws in its corners */
+.df-s :is(.df-brow, .df-wing, .df-dock) {
+  background: radial-gradient(circle at .75rem .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
+    radial-gradient(circle at calc(100% - .75rem) .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
+    radial-gradient(circle at .75rem calc(100% - .75rem), #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
+    radial-gradient(circle at calc(100% - .75rem) calc(100% - .75rem), #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat, var(--steel);
+  border-radius: .5rem; box-shadow: 0 0 0 1px #0b0e11, inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -1px 0 rgba(0, 0, 0, .35), 0 .35rem .8rem rgba(0, 0, 0, .45);
+}
+.df-s .df-brow { --brow-pad: .45rem 1.3rem; }
+
+/* black glass let into the steel: lamp windows, the message window, keys */
+.df-s :is(.df-lamp, .df-msg) {
+  background: var(--glass); border-radius: .22rem;
+  box-shadow: 0 0 0 .12rem #2c343c, 0 0 0 .2rem #a7b3be, inset 0 .25rem .45rem rgba(0, 0, 0, .9), inset 0 -1px 0 rgba(255, 255, 255, .05);
+}
+.df-s .df-lamp { --lamp-bg: linear-gradient(180deg, color-mix(in srgb, var(--c) 38%, #04070a), color-mix(in srgb, var(--c) 22%, #04070a)); }
+.df-s .df-lamp .lp-l { letter-spacing: .06em; }
+
+/* the message window: a backlit glass annunciator */
+.df-s .df-msg .mg-glass { background: linear-gradient(176deg, rgba(255, 255, 255, .06), transparent 30%); }
+.df-s .df-msg[data-sev] .mg-glass { background: linear-gradient(176deg, rgba(255, 255, 255, .1), transparent 30%), radial-gradient(ellipse 80% 140% at 50% 50%, color-mix(in srgb, var(--mc) 36%, transparent), color-mix(in srgb, var(--mc) 14%, transparent)); }
+.df-s .df-msg { --mc: var(--lit-white); }
+.df-s .df-msg[data-sev="caution"] { --mc: var(--lit-amber); }
+.df-s .df-msg:is([data-sev="warning"], [data-sev="critical"]) { --mc: var(--lit-red); }
+.df-s .df-msg[data-sev="info"] { --mc: var(--lit-blue); }
+.df-s .df-msg[data-sev] .mg-t { color: color-mix(in srgb, var(--mc) 35%, #fff); text-shadow: 0 0 .4em color-mix(in srgb, var(--mc) 80%, transparent); }
+.df-s .df-msg[data-sev] .mg-sev { background: var(--mc); color: #05080b; }
+.df-s .df-msg[data-quiet] .mg-glass { background: linear-gradient(176deg, rgba(255, 255, 255, .06), transparent 30%), color-mix(in srgb, var(--mc) 9%, transparent); }
+.df-s .df-msg[data-quiet] .mg-t { text-shadow: none; color: color-mix(in srgb, var(--mc) 60%, #fff); }
+.df-s .df-msg[data-quiet] .mg-sev { background: none; color: var(--mc); box-shadow: inset 0 0 0 1px var(--mc); }
+.df-s .df-msg.is-new:is([data-sev="warning"], [data-sev="critical"]):not([data-quiet]) .mg-glass { animation: st-lightup 1s steps(1) 3; }
+html.calm-alerts .df-s .df-msg .mg-glass { animation: none !important; }
+@keyframes st-lightup { 50% { opacity: .45; } }
+.df-app.df-s[data-link="keys"] .mg-a { color: var(--lit-amber); }
+.df-app.df-s[data-link="off"] .mg-a { color: var(--ink-2); }
+
+/* the bays: one continuous pane of black glass in a machined bezel; sections are printed on it */
+.df-s .df-bays { background: var(--glass); border-radius: .55rem;
+  box-shadow: 0 0 0 .18rem #1a2026, 0 0 0 .38rem #9aa6b1, 0 0 0 .46rem #4a535c, inset 0 .5rem 1.2rem rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .04); margin: .3rem; }
+.df-s .df-cols { --col-gap: .7rem; }
+.df-s .df-col + .df-col { border-left: 1px solid rgba(150, 190, 225, .09); padding-left: .7rem; }
+.df-s .df-bay { border-radius: .3rem; }
+.df-s .df-bay + .df-bay::before { content: ""; position: absolute; left: .3rem; right: .3rem; top: -.36rem; height: 1px; background: rgba(150, 190, 225, .1); }
+.df-s .df-bh h2 { color: #7f97ad; }
+.df-s .df-bh::after { content: ""; flex: 0 1 2.5rem; height: 1px; background: rgba(150, 190, 225, .16); order: -1; display: none; }
+.df-s .df-bh h2::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border: 1px solid rgba(150, 190, 225, .45); border-right: 0; border-bottom: 0; vertical-align: .05rem; }
+.df-s .df-placard { background: var(--glass); border-radius: .4rem; box-shadow: 0 0 0 1px rgba(150, 190, 225, .25); }
+
+/* the pushbutton: a black-anodized frame around a glass cap */
+.df-s .df-key { border-radius: .32rem; padding: .2rem;
+  background: linear-gradient(180deg, #2b333b, #161b21 55%, #1d242b); box-shadow: 0 0 0 1px #05070a, 0 .14rem 0 #030406, inset 0 1px 0 rgba(255, 255, 255, .14); }
+.df-s .df-key .ky-cap { border-radius: .2rem; background-color: #04070a;
+  box-shadow: inset 0 .18rem .35rem rgba(0, 0, 0, .9), inset 0 0 0 1px rgba(150, 190, 225, .08); }
+.df-s .df-key .ky-cap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(172deg, rgba(255, 255, 255, .07), transparent 32%); }
+.df-s .df-key.is-down { box-shadow: 0 0 0 1px #05070a, inset 0 1px 0 rgba(255, 255, 255, .08); }
+.df-s .df-key[data-tone="danger"] { background: linear-gradient(180deg, #6d1a1c, #3a0b0c 60%, #4c1213); }
+.df-s .df-key.ky-fire .ky-l { color: rgba(255, 210, 170, .85); }
+
+/* readouts on the glass */
+.df-s .df-num .ro-w { border-radius: .2rem; background: rgba(2, 4, 6, .55); box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .12); }
+.df-s .df-num .ro-v { text-shadow: 0 0 .35em rgba(120, 200, 255, .35); }
+
+/* slot meters: a milled channel behind glass */
+.df-s .mt-slot { border-radius: .25rem; background: #020406; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .16), inset 0 .2rem .4rem rgba(0, 0, 0, .9); }
+.df-s .mt-bar { box-shadow: 0 0 .6rem rgba(79, 179, 255, .4); }
+.df-s .df-meter[data-tone] .mt-bar { box-shadow: none; }
+
+/* faders: a channel with a machined, grooved cap */
+.df-s .fd-slot { border-radius: .3rem; }
+.df-s .fd-rail { background: #010203; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2), 0 0 0 .15rem rgba(0, 0, 0, .6); }
+.df-s .fd-cap { border-radius: .25rem;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 4px), linear-gradient(180deg, #e0e6eb, #a9b4bd 45%, #7f8a94 55%, #b7c1ca);
+  box-shadow: 0 0 0 1px #20262c, 0 .35rem .5rem rgba(0, 0, 0, .65), inset 0 1px 0 #fff; }
+.df-s .fd-grip { background: var(--lit-blue); box-shadow: 0 0 .5rem var(--lit-blue); }
+
+/* rotary: a spun-aluminum knob with a blue index */
+.df-s .ro-skirt { background: conic-gradient(from 0deg, #59636c, #2a3036, #59636c, #2a3036, #59636c); box-shadow: 0 0 0 1px #05070a, inset 0 0 0 .2rem rgba(0, 0, 0, .4); }
+.df-s .ro-knurl { background: repeating-conic-gradient(#7d8892 0 2deg, #343b42 2deg 4deg); box-shadow: 0 .4rem .8rem rgba(0, 0, 0, .7), 0 0 0 1px #0a0d10; }
+.df-s .ro-face { background: conic-gradient(from 20deg, #f2f5f8, #8e99a3 12%, #dfe5ea 25%, #7c8791 38%, #eef2f5 50%, #8a959f 63%, #dde3e8 76%, #7d8892 88%, #f2f5f8); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .4); }
+.df-s .ro-ptr { background: var(--lit-blue); box-shadow: 0 0 .4rem var(--lit-blue); z-index: 1; }
+
+/* drums: white figures on black drums */
+.df-s .df-drum { border-radius: .2rem; color: #eef7ff; background: linear-gradient(180deg, #000 0%, #10161c 30%, #10161c 70%, #000 100%); box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2); }
+.df-s .dr-c + .dr-c { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .8); }
+
+/* the guard: clear acrylic, with a red hinge */
+.df-s .gd-cover { background: linear-gradient(104deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .06) 30%, rgba(255, 255, 255, .22) 42%, rgba(255, 255, 255, .06) 52%, rgba(255, 255, 255, .04)), rgba(255, 70, 70, .1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 0 1rem rgba(255, 80, 80, .16); color: #ffd2cf; }
+.df-s .gd-hinge { background: linear-gradient(180deg, #e04a47, #8c1816); }
+.df-s .gd-stripes .gd-cover { background: repeating-linear-gradient(135deg, rgba(255, 180, 60, .32) 0 .55rem, rgba(0, 0, 0, .25) .55rem 1.1rem), rgba(255, 70, 70, .1); }
+.df-s .ph-slot { background: #010203; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2); }
+.df-s .ph-grip { background: linear-gradient(180deg, #e2534f, #a3201d 60%, #7d1513); box-shadow: 0 0 0 1px #2a0505, 0 .35rem .6rem rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .4); color: #fff0ee; }
+.df-s .df-pull[data-pulled] .ph-grip { box-shadow: 0 0 0 1px #2a0505, 0 0 1rem rgba(255, 76, 79, .8); }
+
+/* the wing */
+.df-s .wg-sw { background: var(--glass); border-radius: .25rem; box-shadow: 0 0 0 .12rem #2c343c, 0 0 0 .2rem #a7b3be, inset 0 .25rem .45rem rgba(0, 0, 0, .9); }
+.df-s .wg-name { text-shadow: 0 0 .4em rgba(79, 179, 255, .6); }
+.df-s :is(.df-auto, .wg-k, .df-setk, .dm-btn, .dk-step, .dk-win, .wg-close) { border-radius: .3rem; background: linear-gradient(180deg, #232a31, #0f1318); box-shadow: 0 0 0 1px #05070a, 0 .14rem 0 #030406, inset 0 1px 0 rgba(255, 255, 255, .14); color: var(--ink); }
+.df-s :is(.df-auto, .wg-k, .df-setk, .dk-step, .dk-win).is-down { transform: translateY(.08rem); box-shadow: 0 0 0 1px #05070a, inset 0 1px 0 rgba(255, 255, 255, .06); }
+.df-s .wg-cap, .df-s .wg-sub { color: #8ea4b8; }
+.df-s .wg-k[aria-selected="true"] { background: linear-gradient(180deg, #13202c, #091019); }
+.df-s .wg-dial { border-radius: 50%; }
+.df-s .ro-bus .ro-pos b { color: #1c2329; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.df-s .ro-bus .ro-pos[data-cur] b { color: #0a4d82; text-shadow: none; }
+.df-s .ro-bus .ro-tk { background: #1c2329; }
+.df-s .dm-menu { background: #11161c; box-shadow: 0 0 0 1px #000, 0 1rem 2rem rgba(0, 0, 0, .6); }
+.df-s .dm-item { color: var(--ink); }
+.df-s .dk-mini { background: conic-gradient(from 20deg, #f2f5f8, #8e99a3 25%, #dfe5ea 50%, #7c8791 75%, #f2f5f8); box-shadow: 0 0 0 .2rem #2a3036; }
+.df-s .dk-ptr { background: var(--lit-blue); }
+html[data-size="phone"] .df-s .df-wing { background: var(--steel-dk); box-shadow: 0 -1rem 2rem rgba(0, 0, 0, .6); }
+
+/* instrument art */
+.df-s .tp-bg { fill: #020406; }
+.df-s .tp-fr { fill: none; stroke: rgba(150, 190, 225, .25); }
+.df-s .tp-mn { stroke: rgba(150, 190, 225, .4); stroke-width: 2; }
+.df-s .tp-mj { stroke: #b9d8f0; stroke-width: 2; }
+.df-s .tp-lb { fill: #8fb0c9; font-size: 17px; font-weight: 800; }
+.df-s .tp-box { fill: #04070a; stroke: #e6f4ff; stroke-width: 1.6; }
+.df-s .tp-n { fill: #f2f9ff; font-size: 30px; font-weight: 800; text-anchor: middle; }
+.df-s .tp-u { fill: #7f97ad; font: 700 13px var(--f-small); letter-spacing: .1em; }
+.df-s .pr-mj { stroke: #d7ebfa; stroke-width: 2.4; }
+.df-s .pr-mn { stroke: rgba(150, 190, 225, .45); stroke-width: 1.6; }
+.df-s .pr-lb { fill: #a9c4d8; font-size: 15px; font-weight: 800; text-anchor: middle; }
+.df-s .pr-band { fill: none; stroke-width: 5; }
+.df-s .pr-band.a { stroke: var(--lit-amber); } .df-s .pr-band.r { stroke: var(--lit-red); }
+.df-s .pr-ndl path { fill: #5fdcff; filter: drop-shadow(0 0 3px rgba(95, 220, 255, .6)); }
+.df-s .pr-tell { fill: none; stroke: #eaf5ff; stroke-width: 1.6; }
+.df-s .pr-hub { fill: #0b1016; stroke: #6c8396; stroke-width: 1.5; }
+.df-s .pr-gn { fill: #f2f9ff; font-size: 34px; font-weight: 800; text-anchor: middle; }
+.df-s .pr-gl { fill: #7f97ad; font: 700 14px var(--f-small); text-anchor: middle; letter-spacing: .2em; }
+.df-s .df-pr[data-gt="a"] .pr-gn { fill: var(--lit-amber); } .df-s .df-pr[data-gt="r"] .pr-gn { fill: var(--lit-red); }
+
+.df-s .tg-plate { fill: #020406; stroke: rgba(150, 190, 225, .25); }
+.df-s .tg-sec { fill: #060b10; stroke: #26323d; stroke-width: 1.5; }
+.df-s .tg-sec[data-on] { fill: #0e3550; stroke: #4fb3ff; }
+.df-s .df-q[data-phase="ready"] .tg-sec[data-on] { fill: #0c4227; stroke: var(--lit-green); }
+.df-s :is(.df-q[data-phase="spooling"], .df-q[data-phase="cool"]) .tg-sec[data-on] { fill: #4a3108; stroke: var(--lit-amber); }
+.df-s .tg-lb { fill: rgba(196, 220, 242, .42); }
+.df-s .tg-lb[data-on] { fill: #f4faff; }
+.df-s .tg-track { fill: none; stroke: #0f1820; stroke-width: 9; }
+.df-s .tg-prog { fill: none; stroke: var(--lit-blue); stroke-width: 9; filter: drop-shadow(0 0 4px rgba(79, 179, 255, .6)); }
+.df-s .df-q[data-phase="ready"] .tg-prog { stroke: var(--lit-green); }
+.df-s .tg-cal { fill: #eaf5ff; }
+.df-s .tg-cal[data-hide] { display: inline; opacity: 0; }
+.df-s .tg-tk { stroke: rgba(150, 190, 225, .4); stroke-width: 1.5; }
+.df-s .pr-ndl.tg path { fill: #e6f4ff; filter: drop-shadow(0 0 3px rgba(150, 210, 255, .5)); }
+.df-s .tg-hub { fill: #1b232b; stroke: #9aa6b1; stroke-width: 2; }
+.df-s .tg-hub2 { fill: var(--lit-blue); }
+.df-s .df-tg[data-unknown] :is(.pr-ndl, .tg-prog, .tg-cal) { opacity: .15; }
+
+.df-s .sp-ring { fill: #03060a; stroke: rgba(150, 190, 225, .18); }
+.df-s .sp-ring2 { fill: none; stroke: rgba(150, 190, 225, .1); stroke-dasharray: 2 5; }
+.df-s .sp-hull { fill: #0b141c; stroke: #7f97ad; stroke-width: 1.4; }
+.df-s .sp-det { fill: none; stroke: rgba(150, 190, 225, .25); }
+.df-s .sp-tr { stroke: #0e1820; }
+.df-s .sp-tr[data-unknown] { stroke: rgba(150, 190, 225, .1); stroke-dasharray: 3 4; }
+.df-s .sp-arc { stroke: #4fb3ff; filter: drop-shadow(0 0 4px rgba(79, 179, 255, .55)); }
+.df-s .sp-arc[data-tone="a"] { stroke: var(--lit-amber); } .df-s .sp-arc[data-tone="r"] { stroke: var(--lit-red); }
+
+/* the quantum handle: a wide lit key that fills as it is held */
+.df-s .df-qe { border-radius: .35rem; background: linear-gradient(180deg, #2b333b, #161b21); box-shadow: 0 0 0 1px #05070a, 0 .16rem 0 #030406, inset 0 1px 0 rgba(255, 255, 255, .14); padding: .22rem; color: var(--key-mom); }
+.df-s .qe-cap { border-radius: .22rem; background: #04070a; box-shadow: inset 0 .2rem .4rem rgba(0, 0, 0, .9); }
+.df-s .qe-fill { background: linear-gradient(90deg, rgba(79, 179, 255, .15), rgba(79, 179, 255, .55)); }
+.df-s .df-qe[data-next="jump"] .qe-w { color: #eafff3; text-shadow: 0 0 .5em var(--lit-green); }
+.df-s .df-qe[data-next="jump"] .qe-fill { background: linear-gradient(90deg, rgba(79, 229, 146, .15), rgba(79, 229, 146, .6)); }
+.df-s .df-qe[data-next="spool"] .qe-w { color: #fff; text-shadow: 0 0 .5em var(--lit-blue); }
+.df-s .df-qe[data-next="cancel"] .qe-w { color: var(--lit-amber); }
+
+/* the lever: a machined handle with a knurled roller */
+.df-s .lv-slot { background: #010203; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2), 0 0 0 .2rem #1a2026; }
+.df-s .lv-knob { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .35) 0 2px, transparent 2px 5px), linear-gradient(180deg, #eef2f5, #a6b0b9 50%, #7a858f 52%, #c3ccd4);
+  box-shadow: 0 0 0 1px #1b2127, 0 .4rem .7rem rgba(0, 0, 0, .7), inset 0 1px 0 #fff; border-radius: 1.4rem; }
+.df-s .df-lever[data-transit] .lv-knob { box-shadow: 0 0 0 .15rem var(--lit-amber), 0 .4rem .7rem rgba(0, 0, 0, .7); }
+
+.df-s .pw-col { border-radius: .3rem; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .1); }
+.df-s .df-wash { --wash: rgba(255, 40, 46, .55); }
+.df-app.df-s[data-cold] :is(.df-bays, .df-brow) { filter: none; }
+.df-app.df-s[data-cold] .df-key .ky-l { opacity: .55; }
+html[data-size="phone"] .df-s .df-bays { margin: .1rem; }
+
+.df-s .hd-lb { fill: #8fb0c9; font-size: 15px; font-weight: 800; text-anchor: middle; }
+.df-s .hd-lb.c { fill: #eaf5ff; }
+.df-s .hd-lub { fill: #5fdcff; }
+.df-s .hd-n { fill: #f2f9ff; font-size: 24px; font-weight: 800; }
+.df-s .df-bays .df-lamp { box-shadow: 0 0 0 .1rem #1a2229, 0 0 0 .17rem #5b6873, inset 0 .2rem .4rem rgba(0, 0, 0, .9); }

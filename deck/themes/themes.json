@@ -3,11 +3,11 @@
   "themes": [
     { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" },
       "blurb": { "en": "Glass instruments", "es": "Instrumentos de cristal", "fr": "Instruments sous verre", "de": "Glas-Instrumente" } },
-    { "id": "solstice", "name": "Solstice", "by": "SpoolUp", "preview": { "bg": "#f3eee4", "panel": "#fbf8f2", "accent": "#a88a5c", "text": "#1f1b16", "ok": "#7f9a7e", "line": "rgba(43,33,20,.16)" },
-      "blurb": { "en": "Light, calm, paper-bright", "es": "Claro, sereno y luminoso", "fr": "Clair, calme et lumineux", "de": "Hell, ruhig und klar" } },
-    { "id": "chrysalis", "name": "Chrysalis", "by": "SpoolUp", "preview": { "bg": "#07041a", "panel": "#140c33", "accent": "#3ff5d8", "text": "#f1ecff", "ok": "#3ff5d8", "line": "rgba(170,140,255,.28)" },
-      "blurb": { "en": "Alien cells that bloom", "es": "Celdas alienígenas que florecen", "fr": "Alvéoles extraterrestres", "de": "Fremde Zellen, die erblühen" } },
     { "id": "ironclad", "name": "Ironclad", "by": "SpoolUp", "preview": { "bg": "#0e0f0d", "panel": "#2c2f29", "accent": "#ffa51f", "text": "#ece6d2", "ok": "#74f582", "line": "rgba(236,230,208,.2)" },
-      "blurb": { "en": "Switches, lamps and dials", "es": "Interruptores, pilotos y diales", "fr": "Interrupteurs, voyants, cadrans", "de": "Schalter, Lampen und Skalen" } }
+      "blurb": { "en": "Switches, lamps and dials", "es": "Interruptores, pilotos y diales", "fr": "Interrupteurs, voyants, cadrans", "de": "Schalter, Lampen und Skalen" } },
+    { "id": "deadfront-steel", "name": "Deadfront Steel", "by": "SpoolUp", "preview": { "bg": "#4a535c", "panel": "#05080b", "accent": "#4fb3ff", "text": "#eaf5ff", "ok": "#4fe592", "line": "rgba(170,205,235,.25)" },
+      "blurb": { "en": "Black glass in machined steel", "es": "Cristal negro en acero mecanizado", "fr": "Verre noir et acier usiné", "de": "Schwarzglas in gefrästem Stahl" } },
+    { "id": "deadfront-brass", "name": "Deadfront Brass", "by": "SpoolUp", "preview": { "bg": "#e2d8c2", "panel": "#f3ecdc", "accent": "#b08a44", "text": "#1e1a12", "ok": "#0f7a4c", "line": "rgba(120,88,30,.3)" },
+      "blurb": { "en": "Cream enamel and engraved brass", "es": "Esmalte crema y latón grabado", "fr": "Émail crème et laiton gravé", "de": "Cremeemaille und graviertes Messing" } }
   ]
 }

@@ -49,14 +49,23 @@ switches under guard covers, rotary selectors, analog dials, seven-segment
 readouts (DSEG7) and real lamps (Barlow Condensed). Heavy, mechanical, built
 for the player who wants to throw a switch.
 
-**Solstice**: light and calm. Ivory paper, ink and champagne, editorial type
-(Fraunces, Manrope). Toggles slide, stations swipe like pages, alerts arrive
-as calm cards. For daylight rooms and players who find HUDs noisy.
+**Deadfront Steel**: one fixed console of black glass in a machined steel
+frame. A dead-front panel: every legend is a faint print on the glass until its
+lamp lights it (dark is nominal, amber and red are faults, a dashed frame is
+assumed, a hatched window with a "?" is unknown). Illuminated pushbuttons you
+press by their legend, spring-return faders that send one step per stroke, a
+panel-bus dial and legend plate for the stations, a guarded pull handle for
+emergencies. Cool white and ice blue light (Barlow Condensed, Big Shoulders
+numerals); red, amber and green only when they mean something. Its warnings
+light a backlit glass window in the brow and the lamp they belong to; a
+critical one floods the edges in steady red light. Clean electronic tones.
 
-**Chrysalis**: grown, not built. A bioluminescent honeycomb on a violet void
-(Oxanium): cells fill with light, menus bloom under the finger, warnings
-ripple across the comb. Alien by design, and still bound by every principle
-above.
+**Deadfront Brass**: the same console made by an instrument house. Cream
+enamel with gold wire inlays, turned and knurled brass bezels, a chronograph
+with a guilloché face and Art Deco figures (Cinzel, Cormorant Garamond, Jost),
+a quantum telegraph, green glass jewels for lamps. A light theme: its night dim
+turns the enamel to a warm oxblood with the brass unchanged. Its warnings drop
+a telegraph flag into the brow's window, with bells and a mechanical clack.
 
 ## The other surfaces
 

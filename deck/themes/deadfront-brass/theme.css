@@ -1,0 +1,295 @@
+/* Deadfront Brass: cream enamel, engraved brass, guilloché faces and green glass jewels. The
+   structure is ../deadfront-common/; this is the material. The night-dim setting turns the
+   enamel to a warm oxblood dark (html[data-df-night]). Textures are gradients and one small
+   generated grain tile; nothing from the game, no photographs. */
+@import url("../deadfront-common/deadfront.css");
+
+@font-face { font-family: "Cinzel"; src: url("fonts/cinzel-600.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("fonts/cormorant-garamond-700.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+@font-face { font-family: "Jost"; src: url("fonts/jost-500.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+html[data-theme="deadfront-brass"] { --wing: 15.4rem;
+  --f-legend: "Jost", "Saira", sans-serif; --f-title: "Cinzel", Georgia, serif; --f-msg: "Cinzel", Georgia, serif; --num-fs: 1.7rem; --mg-fs: 1.02rem; --f-small: "Jost", "Saira", sans-serif; --f-num: "Cormorant Garamond", Georgia, serif;
+  --legend-w: 500; --track: .07em; --num-w: 700; --title-w: 600; --title-track: .2em;
+  /* enamel and ink (the night block below swaps these) */
+  --enamel: #f2ead9; --enamel-2: #e6dcc6; --enamel-3: #d8cdb4; --ink: #1e1a12; --ink-2: #6b5b3e; --engr: #7d5f25;
+  --face: #f1e9d6; --face-2: #e6dcc4; --face-ink: #16130e; --face-dim: #6d6250; --guil: rgba(120, 100, 60, .28);
+  --gold-hi: #f4df9f; --gold: #c89b47; --gold-lo: #7c5b20;
+  --goldbar: linear-gradient(180deg, #f6e3a6 0%, #d3a855 35%, #8f6a29 62%, #c79a4a 100%);
+  --turned: conic-gradient(from 25deg, #f8e7b0, #a67c34 12%, #f1d48c 25%, #8a6427 38%, #f6e3a6 50%, #9a7230 63%, #efd189 76%, #86622a 88%, #f8e7b0);
+  --knurl: repeating-conic-gradient(#e2c475 0 2.5deg, #6e5019 2.5deg 5deg);
+  --eng: rgba(242, 228, 196, .48); --key-eng: rgba(242, 228, 196, .5); --key-mom: rgba(248, 238, 214, .92);
+  --lit-white: #fff1d6; --lit-blue: #7fb9ff; --lit-green: #3fe0a0; --lit-amber: #ffb347; --lit-red: #ff5a4d; --lit-ink: var(--ink);
+  --num-ink: var(--face-ink); --num-ok: #0f7a4c; --num-amber: #a85f00; --num-red: #b3211a;
+  --tick: rgba(110, 82, 30, .6); --hatch-c: rgba(110, 82, 30, .16);
+  --bar: linear-gradient(180deg, #34589a, #1c3a6e); --bar-amber: linear-gradient(180deg, #d58a1c, #9c5a00); --bar-red: linear-gradient(180deg, #cf3a2c, #8e160f);
+  --dot-off: radial-gradient(circle at 40% 32%, #4b5a50 0 8%, #17201b 40%, #060a08 80%); --dot-ring: 0 0 0 .1rem #5d4416, 0 0 0 .2rem #e2c27a, 0 .1rem .2rem .2rem rgba(60, 40, 10, .25);
+  --key-bar-off: rgba(242, 228, 196, .16); --pos-lit: var(--lit-green); --pos-glow: rgba(63, 224, 160, .55);
+  --wash: rgba(190, 30, 18, .5);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --frame: var(--grain) 0 0 / 180px 180px, radial-gradient(120% 90% at 50% 0%, var(--enamel-2), var(--enamel-3));
+  --surface: var(--grain) 0 0 / 180px 180px, radial-gradient(140% 100% at 50% 0%, #fbf6ea, var(--enamel) 55%, #e9dfc9);
+  background: var(--enamel-3);
+}
+/* night: warm oxblood enamel, cream ink, the brass unchanged */
+html[data-theme="deadfront-brass"][data-df-night] {
+  --enamel: #331816; --enamel-2: #24110f; --enamel-3: #1a0c0b; --ink: #f0dfb8; --ink-2: #bfa577; --engr: #d4b06a;
+  --face: #2b1513; --face-2: #3a1d1a; --face-ink: #f3e2ba; --face-dim: #b99b6d; --guil: rgba(230, 190, 120, .16);
+  --tick: rgba(226, 194, 122, .55); --hatch-c: rgba(226, 194, 122, .14); --num-ok: #4fe0a3; --num-amber: #ffb347; --num-red: #ff6a5a;
+  --bar: linear-gradient(180deg, #e8cf8f, #b08a44);
+  --surface: var(--grain) 0 0 / 180px 180px, radial-gradient(140% 100% at 50% 0%, #3f1d1a, var(--enamel) 55%, #2a1311);
+}
+html[data-theme="deadfront-brass"][data-df-night] .su-night-dim { opacity: calc(var(--night, 0) * .4); }
+
+/* gold rails round the brow, the wing, the dock */
+.df-b :is(.df-brow, .df-wing, .df-dock) { background: var(--surface); border-radius: 1.1rem;
+  box-shadow: 0 0 0 .12rem var(--gold-lo), 0 0 0 .3rem var(--gold), 0 0 0 .38rem var(--gold-lo), 0 .5rem 1rem rgba(60, 40, 10, .3), inset 0 0 0 .22rem var(--surface-gap, transparent), inset 0 0 0 .32rem rgba(176, 138, 68, .55); }
+.df-b .df-brow { --brow-pad: .55rem .7rem; margin: .2rem; }
+
+/* the lamps: oval jewels of green-black glass in gold bezels */
+.df-b .df-lamp { border-radius: 999px; padding: .2rem .55rem;
+  background: radial-gradient(ellipse 70% 60% at 50% 30%, rgba(255, 255, 255, .1), transparent 60%), radial-gradient(ellipse 120% 120% at 50% 40%, #1b2620, #070b09 70%);
+  box-shadow: 0 0 0 .1rem #4d3810, 0 0 0 .22rem var(--gold), 0 0 0 .28rem var(--gold-lo), inset 0 .2rem .5rem rgba(0, 0, 0, .9), 0 .2rem .35rem rgba(60, 40, 10, .25); --lit-ink: #fffaf0; }
+.df-b .df-lamp .lp-l { font-size: .84rem; letter-spacing: .03em; }
+html[data-orient="portrait"] .df-b .df-brow .df-lamp, html[data-size="phone"] .df-b .df-brow .df-lamp { padding: .15rem .25rem; }
+.df-b .df-lamp { --lamp-bg: radial-gradient(ellipse 80% 90% at 50% 45%, color-mix(in srgb, var(--c) 72%, #fff) 0%, var(--c) 30%, color-mix(in srgb, var(--c) 55%, #000) 100%); }
+.df-b .df-lamp:is([data-s="green"], [data-s="white"], [data-s="blue"], [data-s="amber"], [data-s="red"]) .lp-l { color: #fffdf6; text-shadow: 0 1px 0 rgba(0, 0, 0, .45), 0 0 .5em rgba(255, 255, 255, .4); }
+.df-b .df-lamp::before { right: .6rem; }
+.df-b .df-lamp[data-s="unknown"] { background-image: var(--hatch), radial-gradient(ellipse 120% 120% at 50% 40%, #1b2620, #070b09 70%); --hatch-c: rgba(242, 228, 196, .1); }
+
+/* the telegraph flag: an enamel window whose flag drops when an alert comes */
+.df-b .df-msg { border-radius: .6rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%);
+  box-shadow: 0 0 0 .12rem var(--gold-lo), 0 0 0 .3rem var(--gold), 0 0 0 .36rem var(--gold-lo), inset 0 .25rem .5rem rgba(60, 40, 10, .35); --lit-ink: #fffaf0; }
+html[data-df-night] .df-b .df-msg { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
+.df-b .mg-a { color: var(--face-ink); font-size: 1.05rem; }
+.df-b .mg-b { color: var(--face-dim); }
+.df-b .mg-flag { display: block; position: absolute; inset: .3rem; border-radius: .4rem; z-index: 0; transform: translateY(-115%); transition: transform .38s cubic-bezier(.4, 1.5, .55, 1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .25), transparent 40%), var(--flag, #1b55a8); box-shadow: inset 0 0 0 .1rem rgba(255, 240, 200, .5), inset 0 0 0 .24rem rgba(0, 0, 0, .2), 0 .2rem .4rem rgba(0, 0, 0, .35); }
+.df-b .df-msg[data-sev] .mg-flag { transform: none; }
+.df-b .df-msg.is-new .mg-flag { transition-duration: .5s; }
+html.reduce-motion .df-b .mg-flag { transition: none; }
+.df-b .mg-alert { z-index: 1; color: #fff6e4; }
+.df-b .df-msg[data-sev="info"] { --flag: #1b55a8; }
+.df-b .df-msg[data-sev="caution"] { --flag: #b8680a; }
+.df-b .df-msg:is([data-sev="warning"], [data-sev="critical"]) { --flag: #a3241a; }
+.df-b .df-msg[data-quiet] { --flag: #6d5a3a; }
+.df-b .df-msg[data-quiet] .mg-flag { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .08) 0 .3rem, transparent .3rem .7rem), var(--flag); }
+.df-b .mg-t { color: #fffaf0; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.df-b .mg-sev { color: #fff6e4; box-shadow: inset 0 0 0 1px rgba(255, 246, 228, .7); }
+.df-app.df-b[data-link="keys"] .mg-a { color: #a85f00; }
+
+/* the bays: one continuous sheet of enamel; each section is outlined with gold wire */
+.df-b .df-bays { background: var(--surface); border-radius: 1.2rem; margin: .38rem;
+  box-shadow: 0 0 0 .12rem var(--gold-lo), 0 0 0 .3rem var(--gold), 0 0 0 .38rem var(--gold-lo), 0 .5rem 1rem rgba(60, 40, 10, .3), inset 0 .3rem .8rem rgba(60, 40, 10, .18); }
+.df-b .df-cols { --col-gap: .7rem; --bays-pad: .75rem; }
+.df-b .df-bay { --bay-pad: .2rem .75rem .75rem; border-radius: 1.1rem; margin-top: .55rem;
+  box-shadow: inset 0 0 0 .1rem rgba(124, 91, 32, .6), inset 0 0 0 .19rem rgba(244, 223, 159, .55), inset 0 0 0 .26rem rgba(124, 91, 32, .3); }
+.df-b .df-bh { justify-content: center; margin: -.95rem 0 .3rem; }
+.df-b .df-bh h2 { flex: 0 1 auto; padding: .15rem .7rem; color: var(--engr); background: var(--enamel); border-radius: .3rem; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+html[data-df-night] .df-b .df-bh h2 { text-shadow: none; }
+.df-b .df-tag { background: var(--enamel); }
+.df-b .df-tag[data-tone="ok"] { color: var(--num-ok); } .df-b .df-tag[data-tone="caution"] { color: var(--num-amber); } .df-b .df-tag[data-tone="danger"] { color: var(--num-red); }
+.df-b .df-cap, .df-b .df-num .ro-lb, .df-b .mt-l b, .df-b .fd-lbl { color: var(--ink-2); }
+.df-b .df-placard { background: var(--surface); border-radius: 1rem; box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .25rem var(--gold), 0 1rem 2rem rgba(60, 40, 10, .3); color: var(--ink); }
+
+/* the pushbutton: a domed cap of smoked black glass in a turned gold bezel */
+.df-b .df-key { border-radius: 1rem; padding: .22rem; background: var(--turned); --lit-ink: #fffaf0;
+  box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .2rem .35rem rgba(60, 40, 10, .35); }
+.df-b .df-key .ky-cap { border-radius: .8rem; background-color: #0b0c0e;
+  background-image: radial-gradient(ellipse 90% 55% at 50% 8%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .03) 55%, transparent 70%);
+  box-shadow: inset 0 0 0 .07rem #000, inset 0 -.35rem .6rem rgba(0, 0, 0, .7); }
+.df-b .df-key[data-s="on"] .ky-cap { background-image: radial-gradient(ellipse 90% 55% at 50% 8%, rgba(255, 255, 255, .22), rgba(255, 255, 255, .03) 55%, transparent 70%), radial-gradient(ellipse 85% 85% at 50% 55%, color-mix(in srgb, var(--c) 45%, transparent), color-mix(in srgb, var(--c) 10%, transparent) 75%); }
+.df-b .df-key[data-s="unknown"] .ky-cap { background-image: var(--hatch); --hatch-c: rgba(242, 228, 196, .1); }
+.df-b .df-key .ky-l { letter-spacing: .03em; }
+.df-b .df-key .ky-w { font-family: var(--f-small); font-weight: 500; }
+.df-b .df-key.is-down .ky-cap { box-shadow: inset 0 0 0 .07rem #000, inset 0 .3rem .6rem rgba(0, 0, 0, .8); }
+.df-b .df-key[data-tone="danger"] .ky-cap { background-color: #3a0a0a; }
+.df-b .df-key.ky-fire .ky-l { color: #ffd9b0; }
+.df-b .df-key[data-ack="ok"] .ky-l { color: #fff; }
+
+/* readouts: an aperture in the enamel with a gold rim */
+.df-b .df-num .ro-w { border-radius: .45rem; background: radial-gradient(120% 120% at 50% 0%, #fffdf6, var(--face) 70%);
+  box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .18rem var(--gold), inset 0 .15rem .35rem rgba(60, 40, 10, .3); }
+html[data-df-night] .df-b .df-num .ro-w { background: radial-gradient(120% 120% at 50% 0%, #4a2420, var(--face) 70%); }
+.df-b .df-num .ro-v { letter-spacing: .03em; }
+.df-b .df-meter .df-num .ro-v { font-size: 1.2rem; letter-spacing: 0; }
+.df-b .df-meter .df-num .ro-u { font-size: .65rem; }
+.df-b .st-row { gap: .7rem; }
+.df-b :is(.wg-name, .mg-a, .q-dest, .lc-here, .ct-t, .st-name, .wp-pre, .em-l, .dk-name) { font-family: var(--f-title); font-weight: 600; letter-spacing: .05em; }
+.df-b .df-lamp:is([data-s="white"], [data-s="amber"]) .lp-l { color: #2a1d05; text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.df-b .wk-l { margin-right: 1.2rem; letter-spacing: .03em; }
+.df-b :is(.df-key, .df-qe, .df-lamp) { --ink: #f3e6c6; --ink-2: #cdb98f; }
+.df-b .df-bh .df-tag { position: absolute; right: 1.1rem; bottom: -.55rem; padding: .2rem .45rem; }
+.df-b .df-num .ro-u { color: var(--face-dim); font-family: var(--f-small); }
+.df-b .df-num[data-unknown] .ro-v { color: var(--face-dim); }
+
+/* slot meters: glass tubes let into the enamel, filled with blue-black ink */
+.df-b .mt-slot { border-radius: 1rem; background: linear-gradient(90deg, rgba(0, 0, 0, .1), rgba(255, 255, 255, .7) 30%, rgba(255, 255, 255, .2) 60%, rgba(0, 0, 0, .12)), var(--face-2);
+  box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .18rem var(--gold), inset 0 .15rem .3rem rgba(60, 40, 10, .35); }
+.df-b .mt-bar { inset: .22rem; border-radius: .8rem; }
+.df-b .mt-bar::after { background: linear-gradient(90deg, rgba(255, 255, 255, .0), rgba(255, 255, 255, .28) 30%, rgba(255, 255, 255, 0) 55%); }
+.df-b .df-meter.is-h .mt-bar::after { background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%); }
+.df-b .df-meter .df-num .ro-w { background: none; box-shadow: none; }
+
+/* faders: an ebony slot between gold edges, an ivory cap with a gold band */
+.df-b .fd-rail { background: #1a1410; box-shadow: 0 0 0 .1rem var(--gold), 0 0 0 .16rem var(--gold-lo), inset 0 .1rem .2rem #000; }
+.df-b .fd-cap { border-radius: 1.05rem; background: radial-gradient(ellipse 80% 70% at 50% 20%, #fffdf5, #e8dfcd 60%, #c9bea8);
+  box-shadow: 0 0 0 .07rem #8f846f, 0 .35rem .5rem rgba(40, 25, 5, .45), inset 0 -.15rem .25rem rgba(0, 0, 0, .12); }
+.df-b .fd-grip { background: var(--goldbar); height: .3rem; margin-top: -.15rem; }
+.df-b .fd-sg { color: var(--engr); font-family: var(--f-num); font-size: 1.2rem; }
+.df-b .df-fader[data-step="up"] .fd-p, .df-b .df-fader[data-step="down"] .fd-m { color: var(--num-ok); text-shadow: none; }
+
+/* rotary: an ivory knob in a knurled gold crown, a blued pointer */
+.df-b .ro-skirt { background: var(--turned); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 .3rem .6rem rgba(60, 40, 10, .35); }
+.df-b .ro-knurl { background: var(--knurl); box-shadow: 0 0 0 .08rem #5d4416, 0 .35rem .7rem rgba(40, 25, 5, .5); }
+.df-b .ro-face { inset: 12%; background: radial-gradient(circle at 40% 30%, #fffdf6, #ece3d0 55%, #cfc4ad); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .2rem var(--gold), inset 0 -.2rem .4rem rgba(0, 0, 0, .15); }
+.df-b .ro-ptr { background: linear-gradient(180deg, #2a4f8f, #12264a); width: .4rem; margin-left: -.2rem; top: 10%; height: 34%; clip-path: polygon(50% 0, 100% 22%, 100% 100%, 0 100%, 0 22%); z-index: 1; }
+.df-b .ro-pos b { color: var(--ink); font-size: .84rem; }
+.df-b .ro-pos[data-cur] b { color: var(--num-ok); text-shadow: none; }
+.df-b .ro-pos[data-pend] b { color: var(--num-amber); }
+.df-b .ro-tk { background: var(--gold-lo); }
+/* the bus dial: Brass's black chapter ring carries the station numbers in gold */
+.df-b .ro-bus .ro-skirt { width: calc(var(--R) * 2 + 1.9rem); height: calc(var(--R) * 2 + 1.9rem); margin: calc(var(--R) * -1 - .95rem) 0 0 calc(var(--R) * -1 - .95rem);
+  background: radial-gradient(circle, transparent 0 56%, #111 56.5%, #1d1a16 80%, #0c0b09 93%), var(--turned); box-shadow: 0 0 0 .14rem var(--gold), 0 0 0 .22rem var(--gold-lo), 0 .4rem .8rem rgba(40, 25, 5, .4); }
+.df-b .ro-bus .ro-pos { z-index: 1; }
+.df-b .ro-bus .ro-pos b { color: #e8cf8f; font-family: var(--f-title); font-size: .95rem; }
+.df-b .ro-bus .ro-pos[data-cur] b { color: #7ff2c2; text-shadow: 0 0 .4em rgba(63, 224, 160, .6); }
+.df-b .ro-bus .ro-tk { display: none; }
+
+/* drums: an odometer of ivory drums with black figures */
+.df-b .df-drum { border-radius: .35rem; color: #16130e; font-size: 1.9rem;
+  background: linear-gradient(180deg, #9c917c 0%, #f6f0e2 25%, #fffdf6 50%, #f6f0e2 75%, #9c917c 100%); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .2rem var(--gold), inset 0 0 .4rem rgba(0, 0, 0, .25); }
+.df-b .dr-c + .dr-c { box-shadow: inset 1px 0 0 rgba(60, 40, 10, .35); }
+
+/* the guard: a hinged cover of smoked glass in a gold frame, the oxblood handle seen through it */
+.df-b .gd-cover { color: #fff0dc; border-radius: .9rem;
+  background: linear-gradient(104deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .08) 30%, rgba(255, 255, 255, .32) 40%, rgba(255, 255, 255, .06) 50%, rgba(255, 255, 255, .04)), rgba(26, 14, 10, .42);
+  box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .22rem var(--gold), 0 .3rem .5rem rgba(40, 20, 5, .4), inset 0 0 1rem rgba(0, 0, 0, .3); }
+.df-b .gd-cover b { background: rgba(20, 10, 6, .75); padding: .2rem .4rem; border-radius: .25rem; }
+.df-b .df-guard:not([data-open]) .gd-in { opacity: .85; }
+.df-b .gd-hinge { background: var(--goldbar); }
+.df-b .gd-stripes .gd-cover { background: repeating-linear-gradient(135deg, #1b1712 0 .5rem, #c99a45 .5rem 1rem); color: #fff3d8; }
+.df-b .gd-stripes .gd-cover b { background: #1b1712; padding: .2rem .35rem; border-radius: .2rem; }
+.df-b .ph-slot { background: #1a1410; box-shadow: 0 0 0 .1rem var(--gold), 0 0 0 .16rem var(--gold-lo); }
+.df-b .ph-grip { border-radius: 1.4rem; color: #fff0dc;
+  background: radial-gradient(ellipse 80% 45% at 50% 15%, rgba(255, 255, 255, .4), transparent 60%), linear-gradient(180deg, #a9281d, #6c120c);
+  box-shadow: 0 0 0 .12rem var(--gold), 0 0 0 .2rem var(--gold-lo), 0 .35rem .6rem rgba(40, 20, 5, .45); }
+
+/* the wing */
+.df-b .wg-sw { border-radius: .6rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .24rem var(--gold), inset 0 .2rem .4rem rgba(60, 40, 10, .3); }
+html[data-df-night] .df-b .wg-sw { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
+.df-b .wg-name { color: var(--face-ink); font-size: 1.05rem; }
+.df-b .wg-cap, .df-b .wg-sub { color: var(--face-dim); }
+.df-b :is(.df-auto, .df-setk, .dm-btn, .dk-step, .wg-close) { border-radius: 1rem; background: var(--turned); color: var(--ink); box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .2rem .35rem rgba(60, 40, 10, .35); }
+.df-b :is(.df-auto, .df-setk, .dk-step) b, .df-b .dk-step { color: #2a200e; }
+.df-b .df-auto[data-on] b { color: #0d3d27; }
+.df-b .dm-k { color: #7a3d00; }
+.df-b .dm-btn { padding: 0 .9rem; }
+.df-b .dm-scene { color: #2a200e; }
+.df-b .wg-k { border-radius: .55rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .18rem var(--gold), 0 .15rem .3rem rgba(60, 40, 10, .25); }
+html[data-df-night] .df-b .wg-k { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
+.df-b .wk-l { color: var(--face-ink); font-size: .8rem; }
+.df-b .wk-n { color: var(--engr); font-family: var(--f-legend); }
+.df-b .wk-bar { left: auto; right: .35rem; top: 50%; bottom: auto; width: .6rem; height: .6rem; margin-top: -.3rem; border-radius: 50%; background: var(--dot-off); box-shadow: var(--dot-ring); }
+.df-b .wg-k[aria-selected="true"] .wk-l { color: #0d5a37; text-shadow: none; }
+html[data-df-night] .df-b .wg-k[aria-selected="true"] .wk-l { color: #7ff2c2; }
+.df-b .wg-k[aria-selected="true"] .wk-bar { background: radial-gradient(circle at 38% 32%, #fff 0 14%, var(--lit-green) 45%, #0b5a36); box-shadow: var(--dot-ring), 0 0 .5rem var(--lit-green); }
+.df-b .wk-sug { right: 1.5rem; }
+.df-b .wg-lamps .df-lamp { padding: .1rem .3rem; }
+.df-b .wg-lamps .lp-l { font-size: .7rem; }
+.df-b .dm-menu { background: var(--enamel); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .22rem var(--gold), 0 1rem 2rem rgba(40, 25, 5, .4); }
+.df-b .dm-item { color: var(--ink); font-family: var(--f-small); }
+.df-b .dk-win { border-radius: 1rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .2rem var(--gold); }
+.df-b .dk-name { color: var(--face-ink); font-size: .95rem; }
+.df-b .dk-mini { background: var(--knurl); box-shadow: 0 0 0 .12rem var(--gold-lo); }
+.df-b .dk-mini::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fffdf6, #e2d8c3); }
+.df-b .dk-ptr { background: #1c3a6e; z-index: 1; }
+html[data-size="phone"] .df-b .df-wing { box-shadow: 0 -1rem 2rem rgba(40, 25, 5, .45), 0 0 0 .2rem var(--gold); }
+
+/* the chronograph */
+.df-b .pr-bezel { position: absolute; left: 50%; top: 50%; width: var(--d, 0); height: var(--d, 0); transform: translate(-50%, -50%); border-radius: 50%; padding: 5.5%;
+  background: var(--turned); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 .6rem 1.2rem rgba(60, 40, 10, .4); }
+.df-b .pr-knurl { position: absolute; inset: 1.6%; border-radius: 50%; background: var(--knurl); }
+.df-b .pr-knurl::after { content: ""; position: absolute; inset: 3.2%; border-radius: 50%; background: var(--turned); box-shadow: inset 0 0 0 .1rem var(--gold-lo); }
+.df-b .pr-bezel .pr-svg { position: relative; inset: auto; border-radius: 50%; box-shadow: 0 0 0 .12rem var(--gold-lo), inset 0 0 0 1px #000; }
+.df-b .pr-glass { position: absolute; inset: 5.5%; border-radius: 50%; pointer-events: none; background: radial-gradient(120% 80% at 50% -25%, rgba(255, 255, 255, .45), rgba(255, 255, 255, .08) 45%, transparent 58%); box-shadow: inset 0 .6rem 1rem rgba(40, 25, 5, .35); }
+.df-b .pr-face { fill: var(--face); }
+.df-b .pr-guil { fill: none; stroke: var(--guil); stroke-width: .6; }
+.df-b .pr-rim { fill: none; stroke: var(--face-dim); stroke-width: .8; }
+.df-b .pr-rim2 { fill: none; stroke: var(--guil); stroke-width: .6; }
+.df-b .pr-mj { stroke: var(--face-ink); stroke-width: 2.2; }
+.df-b .pr-mn { stroke: var(--face-dim); stroke-width: .9; }
+.df-b .pr-ch { fill: var(--face-ink); font: 700 21px var(--f-num); text-anchor: middle; }
+.df-b .pr-reg { fill: var(--face-2); stroke: var(--face-dim); stroke-width: .8; }
+.df-b .pr-rn { fill: var(--face-dim); font: 600 8.5px var(--f-legend); text-anchor: middle; letter-spacing: .14em; }
+.df-b .pr-lb { fill: var(--face-ink); font: 700 11px var(--f-num); text-anchor: middle; }
+.df-b .pr-band { fill: none; stroke-width: 3; }
+.df-b .pr-band.a { stroke: #c27a12; } .df-b .pr-band.r { stroke: #b3211a; }
+.df-b .pr-ndl path { fill: #1c3a6e; filter: drop-shadow(1.2px 2.4px 1.4px rgba(40, 25, 5, .45)); }
+html[data-df-night] .df-b .pr-ndl path { fill: #e8cf8f; }
+.df-b .pr-boss { fill: #b08a44; stroke: #6e5019; stroke-width: .6; }
+.df-b .pr-boss-hi { fill: #f3dc9c; }
+.df-b .pr-ap { fill: var(--face-2); stroke: #b08a44; stroke-width: 1.6; }
+.df-b .pr-apn { fill: var(--face-ink); font: 700 25px var(--f-num); text-anchor: middle; letter-spacing: .04em; }
+.df-b .pr-u { fill: var(--face-dim); font: 500 10px var(--f-small); text-anchor: middle; letter-spacing: .1em; }
+.df-b .pr-tell { fill: #b3211a; }
+.df-b .pr-flag { fill: #b3211a; font-family: var(--f-legend); font-size: 15px; }
+.df-b .df-pr[data-gt="a"] .reg path { fill: #a85f00; }
+.df-b .df-pr[data-gt="r"] .reg path { fill: #b3211a; }
+
+/* the telegraph: alternating cream and black enamel sectors in a gold rim */
+.df-b .tg-plate { fill: #b08a44; stroke: #6e5019; stroke-width: 1.4; }
+.df-b .tg-sec { stroke: #b08a44; stroke-width: 2; }
+.df-b .tg-sec[data-i="0"] { fill: var(--face); }
+.df-b .tg-sec[data-i="1"] { fill: #15120e; }
+.df-b .tg-lb { font: 600 14px var(--f-title); }
+.df-b .tg-sec[data-i="0"] + .tg-lb { fill: var(--face-ink); }
+.df-b .tg-sec[data-i="1"] + .tg-lb { fill: #ead7a6; }
+.df-b .tg-sec[data-on] { fill: #0e6b43; }
+.df-b :is(.df-q[data-phase="spooling"], .df-q[data-phase="cool"]) .tg-sec[data-on] { fill: #a85f00; }
+.df-b .df-q[data-phase="travel"] .tg-sec[data-on] { fill: #1b55a8; }
+.df-b .tg-sec[data-on] + .tg-lb { fill: #fffaf0; }
+.df-b .tg-track { fill: none; stroke: var(--face-2); stroke-width: 10; }
+.df-b .tg-prog { fill: none; stroke: #1c3a6e; stroke-width: 10; }
+.df-b .df-q[data-phase="ready"] .tg-prog { stroke: #0e6b43; }
+.df-b .tg-cal { fill: #b3211a; }
+.df-b .tg-cal[data-hide] { display: inline; opacity: 0; }
+.df-b .tg-tk { stroke: var(--face-dim); stroke-width: 1.2; }
+.df-b .pr-ndl.tg path { fill: #15120e; }
+html[data-df-night] .df-b .pr-ndl.tg path { fill: #e8cf8f; }
+.df-b .tg-hub { fill: #c89b47; stroke: #6e5019; stroke-width: 1.4; }
+.df-b .tg-hub2 { fill: #f3dc9c; }
+.df-b .df-tg[data-unknown] :is(.pr-ndl, .tg-prog, .tg-cal) { opacity: .15; }
+.df-b .q-dest { color: var(--ink); }
+.df-b .q-phase[data-tone="ok"] { color: var(--num-ok); } .df-b .q-phase[data-tone="caution"] { color: var(--num-amber); } .df-b .q-phase[data-tone="info"] { color: #1b55a8; }
+
+/* the quantum handle: a long oxblood-and-gold lever key that fills with green as it is held */
+.df-b .df-qe { border-radius: 1.2rem; padding: .24rem; background: var(--turned); box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .25rem .45rem rgba(60, 40, 10, .4); color: #f5e6c4; }
+.df-b .qe-cap { border-radius: 1rem; background: radial-gradient(ellipse 90% 55% at 50% 8%, rgba(255, 255, 255, .25), transparent 60%), #0b0c0e; box-shadow: inset 0 -.35rem .6rem rgba(0, 0, 0, .7); }
+.df-b .qe-fill { background: linear-gradient(90deg, rgba(63, 224, 160, .1), rgba(63, 224, 160, .5)); border-radius: 1rem; }
+.df-b .df-qe[data-next="jump"] .qe-w { color: #b6ffe0; text-shadow: 0 0 .5em var(--lit-green); }
+.df-b .df-qe[data-next="cancel"] .qe-w { color: var(--lit-amber); }
+
+/* shields: a plan engraved in an enamel disc */
+.df-b .sp-ring { fill: var(--face); stroke: #b08a44; stroke-width: 3; }
+.df-b .sp-ring2 { fill: none; stroke: var(--guil); }
+.df-b .sp-hull { fill: var(--face-2); stroke: var(--face-ink); stroke-width: 1.2; }
+.df-b .sp-det { fill: none; stroke: var(--face-dim); stroke-width: .7; }
+.df-b .sp-tr { stroke: var(--face-2); }
+.df-b .sp-tr[data-unknown] { stroke: var(--hatch-c); stroke-dasharray: 3 4; }
+.df-b .sp-arc { stroke: #0e6b43; }
+.df-b .sp-arc[data-tone="a"] { stroke: #c27a12; } .df-b .sp-arc[data-tone="r"] { stroke: #b3211a; }
+
+/* the lever: an ivory ball knob on a gold stem */
+.df-b .lv-slot { background: #1a1410; box-shadow: 0 0 0 .1rem var(--gold), 0 0 0 .16rem var(--gold-lo); }
+.df-b .lv-knob { border-radius: 50%; inset: 0 .3rem; background: radial-gradient(circle at 38% 30%, #fffdf6, #e8dfcd 50%, #b7ab92); box-shadow: 0 0 0 .14rem var(--gold), 0 0 0 .22rem var(--gold-lo), 0 .4rem .7rem rgba(40, 25, 5, .45); }
+.df-b .df-lever[data-transit] .lv-knob { box-shadow: 0 0 0 .14rem #ffb347, 0 0 0 .22rem var(--gold-lo), 0 .4rem .7rem rgba(40, 25, 5, .45); }
+.df-b .lv-lg { color: var(--ink-2); font-family: var(--f-legend); }
+.df-b .df-lever[data-pos="up"] .lv-u, .df-b .df-lever[data-pos="down"] .lv-d { color: var(--num-ok); }
+
+.df-b .pw-col { border-radius: .9rem; box-shadow: inset 0 0 0 .07rem rgba(124, 91, 32, .35); }
+.df-b .df-col + .df-col { border-left: 0; }
+.df-b :is(.st-name, .wp-pre, .ct-t, .lc-here, .wp-list li, .em-l) { color: var(--ink); }
+.df-b .lc-here { font-size: 1.3rem; }
+.df-b .df-wash { --wash: rgba(190, 30, 18, .55); }
+.df-app.df-b[data-cold] .df-key .ky-l { opacity: .55; }

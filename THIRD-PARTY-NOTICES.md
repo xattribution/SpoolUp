@@ -21,9 +21,10 @@ bundling them with software. Details and sources are in
 | Saira, Saira Semi Condensed | `deck/fonts/` (every theme, the Bridge) | Omnibus-Type (Héctor Gatti and the Omnibus-Type team) | Copyright 2016 The Saira Project Authors |
 | Barlow Condensed | `deck/themes/ironclad/fonts/` | Jeremy Tribby | Copyright 2017 The Barlow Project Authors |
 | DSEG7 Classic | `deck/themes/ironclad/fonts/` | keshikan | Copyright (c) 2017, keshikan, with Reserved Font Name "DSEG" |
-| Oxanium | `deck/themes/chrysalis/fonts/` | Severin Meyer | Copyright 2019 The Oxanium Project Authors |
-| Fraunces | `deck/themes/solstice/fonts/` | Undercase Type (Phaedra Charles and Flavia Zimbardi) | Copyright 2018 The Fraunces Project Authors |
-| Manrope | `deck/themes/solstice/fonts/` | Mikhail Sharanda | Copyright 2018 The Manrope Project Authors |
+| Barlow Condensed, Big Shoulders Display | `deck/themes/deadfront-steel/fonts/` | Jeremy Tribby; Patric King | Copyright 2017 The Barlow Project Authors; Copyright 2019 The Big Shoulders Project Authors |
+| Cinzel | `deck/themes/deadfront-brass/fonts/` | Natanael Gama | Copyright 2020 The Cinzel Project Authors |
+| Cormorant Garamond | `deck/themes/deadfront-brass/fonts/` | Christian Thalmann | Copyright 2015 The Cormorant Project Authors |
+| Jost | `deck/themes/deadfront-brass/fonts/` | Owen Earl (indestructible type*) | Copyright 2020 The Jost Project Authors |
 
 ## The Android app
 

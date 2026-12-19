@@ -26,27 +26,32 @@ Sources: https://github.com/jpt/barlow (taken from Google Fonts' latin subsets; 
 The Barlow Project Authors) and https://github.com/keshikan/DSEG (release v0.46; Copyright (c)
 2017, keshikan, with Reserved Font Name "DSEG").
 
-## Chrysalis theme fonts
+## Deadfront Steel theme fonts
 
-In `themes/chrysalis/fonts/`, used only by the Chrysalis theme.
-
-| file | family | author | license |
-|---|---|---|---|
-| `oxanium.woff2` | Oxanium (variable weight 400–700), latin subset | Severin Meyer | SIL Open Font License 1.1 |
-
-Oxanium source: https://github.com/sevmeyer/oxanium (the file was taken from Google Fonts' latin
-subset of the same font). Copyright 2019 The Oxanium Project Authors.
-
-## Solstice theme fonts
-
-The Solstice theme ships two more families in `deck/themes/solstice/fonts/`, also self-hosted
-latin-subset WOFF2 files under the SIL Open Font License 1.1.
+In `themes/deadfront-steel/fonts/`, used only by Deadfront Steel. Both families are licensed
+under the SIL Open Font License 1.1.
 
 | file | family | author | license |
 |---|---|---|---|
-| `fraunces.woff2` | Fraunces (variable weight 300–600), latin subset | Undercase Type (Phaedra Charles and Flavia Zimbardi) | SIL Open Font License 1.1 |
-| `manrope.woff2` | Manrope (variable weight 400–700), latin subset | Mikhail Sharanda | SIL Open Font License 1.1 |
+| `barlow-condensed-500.woff2`, `barlow-condensed-700.woff2` | Barlow Condensed (Medium, Bold), latin subset | Jeremy Tribby | SIL Open Font License 1.1 |
+| `big-shoulders-display-800.woff2` | Big Shoulders Display (ExtraBold), latin subset | Patric King | SIL Open Font License 1.1 |
 
-Sources: https://github.com/undercasetype/Fraunces (Copyright 2018 The Fraunces Project
-Authors) and https://github.com/sharanda/manrope (Copyright 2018 The Manrope Project Authors);
-the files were taken from Google Fonts' latin subsets of the same fonts.
+Sources: https://github.com/jpt/barlow (Copyright 2017 The Barlow Project Authors) and
+https://github.com/xotypeco/big_shoulders (Copyright 2019 The Big Shoulders Project Authors);
+the files were taken from the Fontsource latin subsets of the same fonts.
+
+## Deadfront Brass theme fonts
+
+In `themes/deadfront-brass/fonts/`, used only by Deadfront Brass. All three are licensed under
+the SIL Open Font License 1.1.
+
+| file | family | author | license |
+|---|---|---|---|
+| `cinzel-600.woff2` | Cinzel (SemiBold), latin subset | Natanael Gama | SIL Open Font License 1.1 |
+| `cormorant-garamond-700.woff2` | Cormorant Garamond (Bold), latin subset | Christian Thalmann | SIL Open Font License 1.1 |
+| `jost-500.woff2` | Jost (Medium), latin subset | Owen Earl (indestructible type*) | SIL Open Font License 1.1 |
+
+Sources: https://github.com/NDISCOVER/Cinzel (Copyright 2020 The Cinzel Project Authors),
+https://github.com/CatharsisFonts/Cormorant (Copyright 2015 The Cormorant Project Authors) and
+https://github.com/indestructible-type/Jost (Copyright 2020 The Jost Project Authors); the files
+were taken from the Fontsource latin subsets of the same fonts.

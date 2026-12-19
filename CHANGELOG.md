@@ -56,8 +56,10 @@ reports from the real game are welcome.
   Systems, Navigation, Mining, Salvage, Scanning, Ship, On Foot, Social) that
   follow what you're doing in the game.
 - **Four themes**, each with its own controls, not just colors: **Meridian**
-  (glass instruments), **Ironclad** (switches, lamps and dials), **Solstice**
-  (light and calm) and **Chrysalis** (a honeycomb that blooms).
+  (glass instruments), **Ironclad** (switches, lamps and dials), **Deadfront
+  Steel** (black glass in machined steel: dead-front lamps, faders and a
+  panel-bus dial) and **Deadfront Brass** (cream enamel and engraved brass:
+  guilloché dials and a quantum telegraph).
 - Settings on each device: larger text, night dim, left-handed, reduce motion,
   calm alerts (nothing flashes), keep screen on, sounds and vibration. A short
   first-run tour. English, Español, Français and Deutsch.

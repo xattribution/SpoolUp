@@ -49,6 +49,7 @@ a theme card's live mini deck: the demo, silent, motionless, saving nothing.
 | `i18n/extras.json` | the deck's own strings in en, es, fr, de |
 | `themes/themes.json` | installed themes (preview colors and a one-line blurb for the theme cards) |
 | `themes/meridian/` | the reference theme |
+| `themes/ironclad/`, `themes/deadfront-steel/`, `themes/deadfront-brass/` | the other three themes; the two Deadfront themes share their console (`themes/deadfront-common/`, imported by each one's `theme.js` and `theme.css`) and differ in material, type, instrument art and sounds |
 | `fixtures/actions.json` | a stand-in catalog, used only if `data/actions.json` can't be loaded |
 | `fonts/` | Saira and Saira Semi Condensed, latin subsets, OFL ([LICENSES.md](fonts/LICENSES.md)) |
 
