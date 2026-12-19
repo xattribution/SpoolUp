@@ -71,7 +71,8 @@ reports from the real game are welcome.
   slim instrument strip), **FIGHT** (shields, countermeasures, weapons, power
   assignment, targeting, a quick scan), **WORK** (mining, salvage and scanning
   as tabs that follow the operator mode), **SYSTEMS** (power, doors, crew,
-  emergency) and **ON FOOT** (vitals, contract, wallet, comms and emotes in
+  emergency and a small camera group: cycle view, freelook, zoom, a saved view,
+  reset) and **ON FOOT** (vitals, contract, wallet, comms and emotes in
   groups). In a seat FIGHT also comes up while you're hit or a missile is
   inbound.
 - **A quick bar on every station:** mobiGlas, Star Map, chat, contacts, third
@@ -153,7 +154,27 @@ reports from the real game are welcome.
   release: keys with live state, gauges, warning lamps, alerts, quantum,
   shields, info, stations and status, dials on the Stream Deck + and + XL, and
   a profile for every model. It finds SpoolUp on the same PC and pairs itself.
-- SpoolUp for Stream Deck 2.x and the Stream Deck pack from SpoolUp 2.0 and
+- **Profiles laid out for the Stream Deck + XL and XL:** a page for each
+  station plus a **Camera** page, with the page keys, Follow, Alerts and
+  Status in the same place on every page, gauges along the top row, and the
+  keys in groups with room between them (landing, preflight and travel on
+  Fly; shields, countermeasures and weapons on Fight; mining, salvage and
+  scanning on Work). The 15-key gets each page's top tasks and a More key for
+  Systems and Camera.
+- **Camera controls** for cinematography: cycle view, freelook, look behind,
+  orbit mode, zoom, field of view, depth of field, moving the camera left,
+  right, forward, back, up and down, reset view and saved views 1 to 9 (the
+  game's Advanced Camera Controls, pressed as F4 combos). A **View key** loads
+  its view on a short press and saves the current one into it when held.
+- **A Camera dial** on the Stream Deck + and + XL: zoom, field of view, orbit,
+  tilt, depth of field or height, one step for each detent you turn (at most
+  ten a second; faster detents are dropped, never queued). Touch the strip for
+  the next; push for its button (cycle view, reset, orbit mode, freelook).
+  Every other dial still only chooses as it turns.
+- A refused press says why in one word: FOCUS, UNBOUND, SEAT, MODE, RATE, or
+  OFF when the game's own actions are turned off; the Status key shows
+  "Actions off" then. Countermeasure keys show how many are left.
+- Following the game never takes a deck off the Camera page.- SpoolUp for Stream Deck 2.x and the Stream Deck pack from SpoolUp 2.0 and
   earlier don't work with SpoolUp 3.
 
 ### Android

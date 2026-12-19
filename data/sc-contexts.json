@@ -36,6 +36,7 @@
     "default": "global",
     "player_input_optical_tracking": "global",
     "stopwatch": "global",
-    "ui_notification": "global"
+    "ui_notification": "global",
+    "view_director_mode": "global"
   }
 }

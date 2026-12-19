@@ -131,9 +131,16 @@ to go to what deals with it. English, Español, Français and Deutsch.
 catalog action with its live state, gauges (hull, shields, fuel, speed,
 altitude, heading, health, ping…), single warning lamps, the top alert,
 the quantum drive, the shield faces, info (location, CrimeStat, contract),
-station paging and the link status, plus dials on the Stream Deck + and + XL
-for instruments, ship, power, quantum and operator modes.
-
+saved camera views and the link status. The ready-made profiles are laid out
+for the Stream Deck + XL and XL first: a page per station (Fly, Fight, Work,
+Systems, On Foot) plus a **Camera** page, with the page keys, Follow, Alerts
+and Status in the same place on every page and the keys in groups with room
+between them. The 15-key gets each page's top tasks; the Mini, + and Neo a
+simple layout. Dials on the Stream Deck + and + XL show instruments, ship,
+power, quantum and operator modes, and a **Camera dial** zooms, changes the
+field of view, orbits, tilts, focuses or raises the camera one step per detent
+you turn. A refused press says why in one word (FOCUS, UNBOUND, SEAT, MODE,
+RATE, OFF).
 **Room lights** that follow the game: WLED, Philips Hue, Govee (LAN control),
 Razer Chroma (through Synapse on the PC), OpenRGB and Home Assistant. They
 show the most serious alert and what you're doing (in combat, in quantum, in

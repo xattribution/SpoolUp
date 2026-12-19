@@ -133,10 +133,33 @@ func (p *Presser) Tap(owner, id string, c Combo, holdMs int) error {
 		return err
 	}
 	t := p.clock.NewTimer(d)
+	cut := false
 	select {
 	case <-t.C():
 	case <-pr.cut:
 		t.Stop()
+		cut = true
+	}
+	if c.Chord() && !cut && d < ChordLead {
+		// The key comes up after the tap time as usual; the leader stays down until
+		// ChordLead, so the game doesn't read its release as a tap of its own.
+		n := len(pr.combo.Keys) - 1
+		p.mu.Lock()
+		err := p.s.Up(Combo{Keys: pr.combo.Keys[n:]})
+		p.mu.Unlock()
+		t := p.clock.NewTimer(ChordLead - d)
+		select {
+		case <-t.C():
+		case <-pr.cut:
+			t.Stop()
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if e := p.s.Up(Combo{Keys: pr.combo.Keys[:n]}); err == nil {
+			err = e
+		}
+		p.finish(pr)
+		return err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -144,6 +167,11 @@ func (p *Presser) Tap(owner, id string, c Combo, holdMs int) error {
 	p.finish(pr)
 	return err
 }
+
+// ChordLead is the least time a chord's leading key stays down in a tap. Star Citizen
+// reads a key released within 0.25 s as a tap of the key's own action (F4 alone cycles
+// the camera), so F4 of "f4+np_add" is held past that while np_add is tapped.
+const ChordLead = 350 * time.Millisecond
 
 // Hold presses c and keeps it down until Release(owner, id). It returns once the keys are
 // down. The Presser lets go by itself, telling OnReleased, when Star Citizen loses focus,
@@ -270,7 +298,7 @@ func (p *Presser) start(pr *press, onDown func()) error {
 // mix reports whether two presses overlapping in time could reach the game as another
 // combination: they share a key, or either has a modifier.
 func mix(a, b Combo) bool {
-	if a.HasModifier() || b.HasModifier() {
+	if a.HasModifier() || b.HasModifier() || a.Chord() || b.Chord() {
 		return true
 	}
 	return shareKey(a, b, false)

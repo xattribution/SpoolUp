@@ -14,25 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-)
 
-// pageDefs is streamdeck/profiles.json.
-type pageDefs struct {
-	Models map[string]struct {
-		Name   string   `json:"name"`
-		Type   int      `json:"type"`
-		Model  string   `json:"model"`
-		Cols   int      `json:"cols"`
-		Rows   int      `json:"rows"`
-		Dials  int      `json:"dials"`
-		Bottom []string `json:"bottom"`
-	} `json:"models"`
-	Dials map[string]map[string][]string `json:"dials"`
-	Pages []struct {
-		Station string   `json:"station"`
-		Keys    []string `json:"keys"`
-	} `json:"pages"`
-}
+	"spoolup/internal/sdplugin"
+	"spoolup/streamdeck/tools/internal/pagedefs"
+)
 
 // uuidFrom is a stable name-based UUID (version 5 style), so a rebuild
 // writes the same profile, page and action ids.
@@ -68,41 +53,11 @@ func keyState() []any {
 
 // keyAction turns a page definition's "kind:setting" into a profile action.
 func keyAction(spec string, page int, id string, names map[string]string, version string) (map[string]any, error) {
-	parts := strings.SplitN(spec, ":", 2)
-	arg := ""
-	if len(parts) == 2 {
-		arg = parts[1]
+	kind, set, err := sdplugin.Spec(spec)
+	if err != nil {
+		return nil, err
 	}
-	set := map[string]any{"page": page}
-	var kind string
-	switch parts[0] {
-	case "a":
-		kind, set["action"] = "action", arg
-	case "g":
-		kind, set["field"] = "gauge", arg
-	case "l":
-		kind, set["lamp"] = "lamp", arg
-	case "i":
-		kind, set["field"] = "info", arg
-	case "s":
-		kind, set["station"] = "station", arg
-	case "alerts", "shields", "status":
-		kind = parts[0]
-	case "q":
-		kind = "quantum"
-	case "d":
-		sub := strings.SplitN(arg, ":", 2)
-		kind = "dial." + sub[0]
-		if len(sub) == 2 {
-			n, err := strconv.Atoi(sub[1])
-			if err != nil {
-				return nil, fmt.Errorf("%s: bad dial choice", spec)
-			}
-			set["sel"] = n
-		}
-	default:
-		return nil, fmt.Errorf("unknown key %q", spec)
-	}
+	set["page"] = page
 	uuid := "com.spoolup.deck." + kind
 	name, ok := names[uuid]
 	if !ok {
@@ -125,43 +80,25 @@ type builtProfile struct {
 }
 
 // buildProfiles writes one .streamDeckProfile per model into dir/profiles.
-// stations is data/stations.json's order, which is the page order the
-// plugin's switchToProfile uses.
-func buildProfiles(defsPath, dir string, stations []string, catalog map[string]bool, names map[string]string, version string) ([]builtProfile, error) {
-	raw, err := os.ReadFile(defsPath)
+// pageIDs is the profile's page order (the stations, then Camera), which is
+// the order the plugin's switchToProfile uses.
+func buildProfiles(defsPath, dir string, pageIDs []string, catalog map[string]bool, names map[string]string, version string) ([]builtProfile, error) {
+	defs, err := pagedefs.Load(defsPath)
 	if err != nil {
 		return nil, err
 	}
-	var defs pageDefs
-	if err := json.Unmarshal(raw, &defs); err != nil {
-		return nil, fmt.Errorf("%s: %w", defsPath, err)
+	if len(defs.Pages) != len(pageIDs) {
+		return nil, fmt.Errorf("profiles.json has %d pages; the plugin has %d (the stations, then Camera)", len(defs.Pages), len(pageIDs))
 	}
-	if len(defs.Pages) != len(stations) {
-		return nil, fmt.Errorf("profiles.json has %d pages, stations.json %d stations", len(defs.Pages), len(stations))
-	}
-	for i, p := range defs.Pages {
-		if p.Station != stations[i] {
-			return nil, fmt.Errorf("profiles.json page %d is %q; stations.json has %q there (the pages must follow the stations)", i, p.Station, stations[i])
-		}
-		for _, k := range p.Keys {
-			if strings.HasPrefix(k, "a:") && !catalog[k[2:]] {
-				return nil, fmt.Errorf("page %s: %s is not in the catalog", p.Station, k)
-			}
-		}
-	}
-	if len(stations) > 10 {
-		return nil, fmt.Errorf("%d stations: a profile has at most 10 pages", len(stations))
+	if len(pageIDs) > 10 {
+		return nil, fmt.Errorf("%d pages: a profile has at most 10", len(pageIDs))
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o755); err != nil {
 		return nil, err
 	}
 	var out []builtProfile
-	ids := sortedModelIDs(defs)
-	for _, mid := range ids {
+	for _, mid := range defs.ModelIDs() {
 		m := defs.Models[mid]
-		if len(m.Bottom) > m.Cols {
-			return nil, fmt.Errorf("%s: the bottom row has %d keys for %d columns", mid, len(m.Bottom), m.Cols)
-		}
 		bp := builtProfile{file: "profiles/" + m.Name + ".streamDeckProfile", name: m.Name, typ: m.Type, overflow: map[string]int{}}
 		profUUID := uuidFrom("profile:" + mid)
 		root := strings.ToUpper(profUUID) + ".sdProfile/"
@@ -170,45 +107,36 @@ func buildProfiles(defsPath, dir string, stations []string, catalog map[string]b
 			json []byte
 		}
 		var pages []pageOut
-		var pageIDs []string
+		var pageUUIDs []string
 		for pi, pd := range defs.Pages {
+			if pd.Station != pageIDs[pi] {
+				return nil, fmt.Errorf("profiles.json page %d is %q; the plugin has %q there (the pages follow the stations, then Camera)", pi, pd.Station, pageIDs[pi])
+			}
+			cells, over, err := defs.Keys(mid, pi)
+			if err != nil {
+				return nil, err
+			}
+			bp.overflow[pd.Station] = over
 			keypad := map[string]any{}
 			n := 0
-			put := func(col, row int, spec string) error {
-				a, err := keyAction(spec, pi, uuidFrom(fmt.Sprintf("action:%s:%d:%d,%d", mid, pi, col, row)), names, version)
+			for cell, spec := range cells {
+				if strings.HasPrefix(spec, "a:") && !catalog[spec[2:]] {
+					return nil, fmt.Errorf("%s page %s: %s is not in the catalog", mid, pd.Station, spec)
+				}
+				a, err := keyAction(spec, pi, uuidFrom(fmt.Sprintf("action:%s:%d:%d,%d", mid, pi, cell.Col, cell.Row)), names, version)
 				if err != nil {
-					return fmt.Errorf("%s page %s: %w", mid, pd.Station, err)
+					return nil, fmt.Errorf("%s page %s: %w", mid, pd.Station, err)
 				}
-				keypad[strconv.Itoa(col)+","+strconv.Itoa(row)] = a
+				keypad[strconv.Itoa(cell.Col)+","+strconv.Itoa(cell.Row)] = a
 				n++
-				return nil
 			}
-			for c, spec := range m.Bottom {
-				if err := put(c, m.Rows-1, spec); err != nil {
-					return nil, err
-				}
-			}
-			// most important nearest the bottom row, left to right, upward
-			i := 0
-			for r := m.Rows - 2; r >= 0; r-- {
-				for c := 0; c < m.Cols && i < len(pd.Keys); c++ {
-					if err := put(c, r, pd.Keys[i]); err != nil {
-						return nil, err
-					}
-					i++
-				}
-			}
-			bp.overflow[pd.Station] = len(pd.Keys) - i
 			controllers := []any{map[string]any{"Actions": keypad, "Type": "Keypad"}}
+			dials, err := defs.DialsOf(mid, pi)
+			if err != nil {
+				return nil, err
+			}
 			if m.Dials > 0 {
 				enc := map[string]any{}
-				dials := defs.Dials["default"][mid]
-				if d, ok := defs.Dials[pd.Station][mid]; ok {
-					dials = d
-				}
-				if len(dials) != m.Dials {
-					return nil, fmt.Errorf("%s page %s: %d dials for %d", mid, pd.Station, len(dials), m.Dials)
-				}
 				for c, spec := range dials {
 					a, err := keyAction(spec, pi, uuidFrom(fmt.Sprintf("dial:%s:%d:%d", mid, pi, c)), names, version)
 					if err != nil {
@@ -224,13 +152,12 @@ func buildProfiles(defsPath, dir string, stations []string, catalog map[string]b
 			}
 			bp.keys += n
 			uuid := uuidFrom(fmt.Sprintf("page:%s:%s", mid, pd.Station))
-			label := pd.Station
-			j, err := json.Marshal(map[string]any{"Controllers": controllers, "Icon": "", "Name": pageName(label)})
+			j, err := json.Marshal(map[string]any{"Controllers": controllers, "Icon": "", "Name": pageName(pd.Station)})
 			if err != nil {
 				return nil, err
 			}
 			pages = append(pages, pageOut{uuid, j})
-			pageIDs = append(pageIDs, uuid)
+			pageUUIDs = append(pageUUIDs, uuid)
 		}
 		// the empty Default page every profile has
 		defUUID := uuidFrom("page:" + mid + ":default")
@@ -247,7 +174,7 @@ func buildProfiles(defsPath, dir string, stations []string, catalog map[string]b
 		manifest, _ := json.Marshal(map[string]any{
 			"Device":  map[string]any{"Model": m.Model, "UUID": ""},
 			"Name":    m.Name,
-			"Pages":   map[string]any{"Current": pageIDs[0], "Default": defUUID, "Pages": pageIDs},
+			"Pages":   map[string]any{"Current": pageUUIDs[0], "Default": defUUID, "Pages": pageUUIDs},
 			"Version": "2.0",
 		})
 		var buf bytes.Buffer
@@ -284,19 +211,10 @@ func buildProfiles(defsPath, dir string, stations []string, catalog map[string]b
 		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(bp.file)), buf.Bytes(), 0o644); err != nil {
 			return nil, err
 		}
-		bp.pages = len(pageIDs)
+		bp.pages = len(pageUUIDs)
 		out = append(out, bp)
 	}
 	return out, nil
-}
-
-func sortedModelIDs(d pageDefs) []string {
-	var ids []string
-	for k := range d.Models {
-		ids = append(ids, k)
-	}
-	sort.Strings(ids)
-	return ids
 }
 
 func pageName(station string) string {

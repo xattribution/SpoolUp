@@ -21,6 +21,8 @@ type Action struct {
 	Mode  string            `json:"mode"` // tap, hold, timed
 	Tone  string            `json:"tone"` // neutral, go, caution, danger
 	State *StateSpec        `json:"state"`
+	// Trigger: the game lists the action, so it can go without keys.
+	Trigger bool `json:"trigger"`
 }
 
 // StateSpec ties an action to the state it shows (PROTOCOL §5).
@@ -89,6 +91,45 @@ func (c *Catalog) StationIndex(id string) int {
 	}
 	return -1
 }
+
+// PageIndex is a station's or an extra page's place in the SpoolUp profile
+// (the stations first, then extraPages), or -1.
+func (c *Catalog) PageIndex(id string) int {
+	if i := c.StationIndex(id); i >= 0 {
+		return i
+	}
+	for i, e := range extraPages {
+		if e.ID == id {
+			return len(c.Stations) + i
+		}
+	}
+	return -1
+}
+
+// Pages is how many pages the SpoolUp profiles have.
+func (c *Catalog) Pages() int { return len(c.Stations) + len(extraPages) }
+
+// PageLook is page i's icon and short name.
+func (c *Catalog) PageLook(i int) (icon, name string) {
+	if i >= 0 && i < len(c.Stations) {
+		icon := c.Stations[i].Icon
+		if a, ok := stationIcons[icon]; ok {
+			icon = a // an older SpoolUp's name for it
+		}
+		return icon, c.Stations[i].Name()
+	}
+	if j := i - len(c.Stations); j >= 0 && j < len(extraPages) {
+		return extraPages[j].Icon, extraPages[j].Label
+	}
+	return "stations", "Station"
+}
+
+// stationIcons are station icon names earlier SpoolUp builds sent, which
+// icons.json never had.
+var stationIcons = map[string]string{"combat": "gunner", "foot": "on-foot"}
+
+// extra reports whether page i is one of extraPages.
+func (c *Catalog) extra(i int) bool { return i >= len(c.Stations) && i < c.Pages() }
 
 func newCatalog(actions []*Action, stations []*Station, rev string) *Catalog {
 	c := &Catalog{Actions: actions, Stations: stations, Rev: rev, byID: map[string]*Action{}}

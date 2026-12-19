@@ -232,14 +232,41 @@ func Samples(dataDir string) []SampleGroup {
 	keysOnly := mk(map[string]any{"link.telemetry": "disabled", "ship": nil, "me": nil})
 	keysOnly.rtt = 0
 	add("Station, Follow, Status",
-		st("station (shown)", base, "pilot", stationView{page: 0, profile: true}),
-		st("station", base, "combat", stationView{page: 0, profile: true}),
+		st("station (shown)", base, "fly", stationView{page: 0, profile: true}),
+		st("camera page", base, "camera", stationView{page: 0, profile: true}),
 		st("follow on", base, "follow", stationView{page: 0, follow: true}),
 		st("follow off", base, "follow", stationView{page: 0}),
 		st("next", base, "next", stationView{page: 0}),
 		status("status LIVE", base),
 		status("status KEYS", keysOnly),
 		status("not running", off),
+	)
+
+	view := func(name string, w *world, slot string, r *keyRun) SampleKey {
+		f, _ := viewFace(w, slot, r)
+		return SampleKey{name, f}
+	}
+	saving := &keyRun{down: true, downAt: now.Add(-400 * time.Millisecond)}
+	saved := &keyRun{fired: true, note: "Saved", noteUntil: now.Add(time.Second)}
+	add("Camera: views and keys",
+		view("view 1", base, "1", nil),
+		view("view 2 held (saving)", base, "2", saving),
+		view("view 3 saved", base, "3", saved),
+		act("cycle view", base, "v_view_cycle_fwd", nil),
+		act("freelook (hold)", base, "v_view_freelook_mode", nil),
+		act("orbit mode", base, "v_view_mode", nil),
+		act("zoom in", base, "v_view_zoom_in", nil),
+		act("FOV out", base, "view_fov_out", nil),
+	)
+	add("Camera: move and lens",
+		act("camera up", base, "view_move_target_z_pos", nil),
+		act("camera forward", base, "view_move_target_y_pos", nil),
+		act("camera left", base, "view_move_target_x_neg", nil),
+		act("reset view", base, "view_restore_defaults", nil),
+		act("DOF +", base, "view_fstop_in", nil),
+		act("orbit left", base, "v_view_yaw_left", nil),
+		act("decoys with count", base, "v_weapon_countermeasure_decoy_launch", nil),
+		act("refused SEAT", base, "emote_wave", &keyRun{flash: "SEAT", flashUntil: now.Add(time.Second)}),
 	)
 
 	strip := func(name string, w *world, kind string, sel int) SampleStrip {
@@ -261,6 +288,19 @@ func Samples(dataDir string) []SampleGroup {
 		strip("quantum idle", base, "quantum", 0),
 		strip("unknown", noTel, "instruments", 0),
 		strip("offline", off, "power", 0),
+	}})
+	stepping := func(name string, sel int, dir int8, down bool) SampleStrip {
+		s, _ := dialFace(base, "camera", sel, &keyRun{stepDir: dir, stepUntil: now.Add(time.Second), down: down})
+		return SampleStrip{name, s}
+	}
+	groups = append(groups, SampleGroup{Title: "Dials: Camera (one step per detent)", Strips: []SampleStrip{
+		stepping("zoom", 0, 0, false),
+		stepping("FOV turning in", 1, 1, false),
+		stepping("orbit turning left", 2, -1, false),
+		stepping("tilt pushed (freelook)", 3, 0, true),
+		stepping("depth of field", 4, 0, false),
+		stepping("height", 5, 1, false),
+		strip("camera offline", off, "camera", 0),
 	}})
 	return groups
 }

@@ -57,6 +57,11 @@ type keyRun struct {
 	flashUntil time.Time
 	note       string
 	noteUntil  time.Time
+
+	// a Camera dial's last step: when it was pressed, and which side lights
+	lastStep  time.Time
+	stepDir   int8
+	stepUntil time.Time
 }
 
 // how long the transient words stay
@@ -66,6 +71,7 @@ const (
 	armFor    = 700 * time.Millisecond
 	frameStep = 125 * time.Millisecond // the transition segment: 8 frames a second
 	blinkStep = 500 * time.Millisecond // flashing lamps and alerts: 1 Hz
+	stepShow  = 250 * time.Millisecond // a dial step lights its side this long
 )
 
 // deadline collects the earliest moment a face will look different.
@@ -193,6 +199,15 @@ func actionFace(w *world, id string, r *keyRun) (render.Face, time.Time) {
 		f.Offline = true
 	} else {
 		f.Look, f.Assumed = actionLook(a, w.t)
+		if path := countOf[a.ID]; path != "" {
+			// a countermeasure says how many are left, and dims when none are
+			if n, ok := w.t.Num(path); ok {
+				f.Label += " " + strconv.Itoa(int(n))
+				if n < 1 {
+					f.Look = render.Off
+				}
+			}
+		}
 		if f.Look == render.Moving {
 			f.Frame = frameAt(w.now)
 			dl.at2(stepAfter(w.now, frameStep))
@@ -664,7 +679,31 @@ func statusFace(w *world, r *keyRun) (render.Face, time.Time) {
 		ms := int(math.Round(float64(w.rtt) / float64(time.Millisecond)))
 		f.Text = strconv.Itoa(max(ms, 1)) + " ms"
 	}
+	if w.t.Str("link.actionsOff") != "" && f.Value != "OFFLINE" {
+		// the game's own actions are off in the game: everything goes by keys
+		f.Text, f.Accent = "Actions off", render.Amber
+	}
 	overlay(&f, r, w, &dl)
+	return f, dl.at
+}
+
+// viewFace is a View key: a saved camera view, its number large.
+func viewFace(w *world, slot string, r *keyRun) (render.Face, time.Time) {
+	var dl deadline
+	f := render.Face{Kind: render.KindView, Icon: "view-load", Value: slot, Label: "View " + slot, Accent: render.Cyan, Ratio: render.NoRatio}
+	if slot == "" {
+		f.Value, f.Label, f.Look = "?", "Choose", render.Unknown
+	}
+	f.Offline = !w.online
+	overlay(&f, r, w, &dl)
+	if r != nil && r.down && !r.fired && w.online && slot != "" {
+		// held: the bar fills toward the save
+		held := w.now.Sub(r.downAt)
+		step := saveAfter / render.ArmSteps
+		n := min(int(held/step)+1, render.ArmSteps)
+		f.Arm, f.Note = uint8(n), "Save"
+		dl.at2(r.downAt.Add(step * time.Duration(n)))
+	}
 	return f, dl.at
 }
 
@@ -678,7 +717,7 @@ type stationView struct {
 func stationFace(w *world, which string, dv stationView, r *keyRun) (render.Face, time.Time) {
 	var dl deadline
 	f := render.Face{Kind: render.KindAction, Accent: render.Cyan, Ratio: render.NoRatio}
-	n := len(w.cat.Stations)
+	n := w.cat.Pages()
 	switch which {
 	case "follow":
 		f.Icon, f.Label = "live", "Follow"
@@ -695,17 +734,18 @@ func stationFace(w *world, which string, dv stationView, r *keyRun) (render.Face
 		}
 		f.Label = "Stations"
 		if n > 0 && dv.page >= 0 {
-			s := w.cat.Stations[((dv.page+step)%n+n)%n]
-			f.Label = s.Name()
+			_, f.Label = w.cat.PageLook(((dv.page+step)%n + n) % n)
 		}
+	case "more":
+		f.Icon = "chevron-right"
+		_, f.Label = w.cat.PageLook(w.cat.PageIndex(morePage(dv.page, w.cat)))
 	default:
-		i := w.cat.StationIndex(which)
+		i := w.cat.PageIndex(which)
 		if i < 0 {
 			f.Icon, f.Label = "stations", "Station"
 			break
 		}
-		s := w.cat.Stations[i]
-		f.Icon, f.Label = s.Icon, s.Name()
+		f.Icon, f.Label = w.cat.PageLook(i)
 		if dv.page == i {
 			f.Look = render.On
 		}
@@ -791,7 +831,8 @@ func dialFace(w *world, kind string, sel int, r *keyRun) (render.Strip, time.Tim
 			s.Caption, s.Value, s.Level = "Cooldown", "COOL", render.Caution
 			s.Ratio = int16(math.Max(0, math.Min(spool, 1)) * 1000)
 		}
-		if dest != "" && phase != "none" {
+		if dest != "" && phase != "none" && s.Hint == "" {
+			// the place, unless a hint needs the room (what to do comes first)
 			s.Caption += " · " + shortPlace(dest)
 		}
 	case "opmode":
@@ -807,6 +848,22 @@ func dialFace(w *world, kind string, sel int, r *keyRun) (render.Strip, time.Tim
 		if cur == "" {
 			s.Unknown = true
 		}
+	case "camera":
+		// the game reports nothing about the camera: no state, only the
+		// two ways the dial turns and what a push does
+		f := cameraFn(sel)
+		n := len(cameraFns)
+		s.Kind, s.Caption, s.Hint = render.StripStep, f.Name, "Push · "+f.PushWord
+		s.Tabs, s.Tab = uint8(n), uint8(((sel%n)+n)%n)
+		s.Items[0] = render.Item{Label: f.DecWord}
+		s.Items[2] = render.Item{Label: f.IncWord}
+		if r != nil && w.now.Before(r.stepUntil) {
+			s.Step = r.stepDir
+			dl.at2(r.stepUntil)
+		}
+		if r != nil && r.down {
+			s.Items[1] = render.Item{Label: f.PushWord, Mark: true}
+		}
 	}
 	if r != nil && r.flash != "" && w.now.Before(r.flashUntil) {
 		s.Flash = r.flash
@@ -815,19 +872,30 @@ func dialFace(w *world, kind string, sel int, r *keyRun) (render.Strip, time.Tim
 	return s, dl.at
 }
 
-// refusal is the word a refused press shows (PROTOCOL §3 `err`).
-func refusal(err string) string {
+// refusal is the word a refused press of a shows (PROTOCOL §3 `err`): why,
+// in one word the player can act on.
+func refusal(err string, a *Action, t *Tree) string {
 	switch err {
 	case "focus":
-		return "FOCUS"
+		return "FOCUS" // Star Citizen isn't the window in front
 	case "unbound":
+		if a != nil && a.Trigger && t.Str("link.actionsOff") != "" {
+			return "OFF" // the game's actions are off in the game, and there is no key
+		}
 		return "UNBOUND"
+	case "inactive", "seat", "mode":
+		// the action's map isn't active: on-foot actions in a seat, a
+		// tool outside its operator mode or with the engines off
+		if err == "seat" || (err == "inactive" && a != nil && (a.Cat == "emotes" || a.Cat == "foot") && t.Str("me.loco") == "seat") {
+			return "SEAT"
+		}
+		return "MODE"
+	case "off":
+		return "OFF"
 	case "filtered":
 		return "MENU"
-	case "inactive":
-		return "INACTIVE"
 	case "rate":
-		return "BUSY"
+		return "RATE"
 	case "offline":
 		return "NO GAME"
 	}

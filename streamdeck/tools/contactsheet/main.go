@@ -46,6 +46,12 @@ func main() {
 		abs, _ := filepath.Abs(png)
 		fmt.Println(abs)
 	}
+	shots, err := pagePictures(*browser, *data, *out)
+	check(err)
+	for _, p := range shots {
+		abs, _ := filepath.Abs(p)
+		fmt.Println(abs)
+	}
 }
 
 func check(err error) {
@@ -77,7 +83,7 @@ func size(groups []sdplugin.SampleGroup, px int) (int, int) {
 			h += (len(gr.Strips)+3)/4*(sh+g) + 10
 		}
 	}
-	return w, h + 24 + 3*gap(px)
+	return w, h + 64 + 3*gap(px)
 }
 
 func sheet(icons render.Icons, groups []sdplugin.SampleGroup, px int) string {

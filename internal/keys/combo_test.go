@@ -138,6 +138,26 @@ func TestParseComboGameDefaults(t *testing.T) {
 	}
 }
 
+func TestParseComboChord(t *testing.T) {
+	for in, want := range map[string]string{"f4+np_add": "f4+np_add", "np_1+f4": "f4+np_1", "lalt+f4+home": "lalt+f4+home"} {
+		c, err := ParseCombo(in)
+		if err != nil {
+			t.Fatalf("ParseCombo(%q): %v", in, err)
+		}
+		if c.String() != want || !c.Chord() {
+			t.Errorf("ParseCombo(%q) = %q chord %v, want %q chord", in, c, c.Chord(), want)
+		}
+	}
+	for _, in := range []string{"f5+np_add", "f4+np_1+np_2", "f4+f4"} {
+		if _, err := ParseCombo(in); err == nil {
+			t.Errorf("ParseCombo(%q) succeeded, want an error", in)
+		}
+	}
+	if MustParseCombo("lalt+n").Chord() || MustParseCombo("f4").Chord() {
+		t.Error("only a held leader makes a chord")
+	}
+}
+
 func TestComboHelpers(t *testing.T) {
 	if !MustParseCombo("lalt+n").HasModifier() || MustParseCombo("n").HasModifier() {
 		t.Error("HasModifier")

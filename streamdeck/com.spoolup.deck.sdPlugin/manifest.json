@@ -106,6 +106,28 @@
       "States": [{ "Image": "imgs/actions/status/key", "ShowTitle": false }]
     },
     {
+      "UUID": "com.spoolup.deck.view",
+      "Name": "Camera View",
+      "Tooltip": "A saved camera view: press to load it, hold to save the current view into it.",
+      "Icon": "imgs/actions/view/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/view/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.camera",
+      "Name": "Camera Dial",
+      "Tooltip": "Zoom, field of view, orbit, tilt, depth of field or height: one step per detent you turn. Touch for the next; push for its button.",
+      "Icon": "imgs/actions/camera/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/camera/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/camera/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Rotate": "One step per detent", "Push": "Its button", "Touch": "Zoom, FOV, orbit, tilt, focus, height" } }
+    },
+    {
       "UUID": "com.spoolup.deck.dial.instruments",
       "Name": "Instruments Dial",
       "Tooltip": "Turn to choose speed, altitude, heading, vertical speed or G.",

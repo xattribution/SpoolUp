@@ -3,6 +3,7 @@ package sdplugin
 import (
 	"math"
 	"strconv"
+	"time"
 )
 
 // A gauge field is one live number a Gauge key or a dial can show.
@@ -163,3 +164,76 @@ var (
 
 // engageAction starts, aligns and jumps the quantum drive; it is a hold.
 const engageAction = "v_toggle_qdrive_engagement"
+
+// stepFn is one thing the Camera dial does. Its rotation presses Dec or Inc
+// once per detent the player turns (PROTOCOL §7): these are the only actions
+// a dial's rotation ever presses. Push presses Push once (or holds it, for a
+// hold action, while the dial stays in).
+type stepFn struct {
+	ID, Name         string
+	Dec, Inc         string
+	DecWord, IncWord string
+	Push, PushWord   string
+}
+
+var cameraFns = []stepFn{
+	{"zoom", "Zoom", "v_view_zoom_out", "v_view_zoom_in", "Out", "In", "v_view_cycle_fwd", "View"},
+	{"fov", "FOV", "view_fov_out", "view_fov_in", "Out", "In", "view_restore_defaults", "Reset"},
+	{"orbit", "Orbit", "v_view_yaw_left", "v_view_yaw_right", "Left", "Right", "v_view_mode", "Mode"},
+	{"tilt", "Tilt", "v_view_pitch_down", "v_view_pitch_up", "Down", "Up", "v_view_freelook_mode", "Freelook"},
+	{"dof", "Depth of field", "view_fstop_out", "view_fstop_in", "Less", "More", "view_restore_defaults", "Reset"},
+	{"height", "Height", "view_move_target_z_neg", "view_move_target_z_pos", "Down", "Up", "view_restore_defaults", "Reset"},
+}
+
+func cameraFn(sel int) stepFn {
+	n := len(cameraFns)
+	return cameraFns[((sel%n)+n)%n]
+}
+
+func cameraFnIndex(id string) int {
+	for i, f := range cameraFns {
+		if f.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// stepEvery is the fastest a dial presses: ten detents a second. A detent
+// that comes sooner is dropped, never queued, so a fast spin can't leave a
+// backlog of presses behind it.
+const stepEvery = 100 * time.Millisecond
+
+// The saved camera views: a View key loads its view on a short press and
+// saves the current one into it once held for saveAfter.
+const (
+	loadViewAction = "view_load_view_"
+	saveViewAction = "view_save_view_"
+	saveAfter      = 700 * time.Millisecond
+)
+
+// countOf names the count a countermeasure key shows after its label.
+var countOf = map[string]string{
+	"v_weapon_countermeasure_decoy_launch": "weapons.cm.decoy",
+	"v_weapon_countermeasure_noise_launch": "weapons.cm.noise",
+}
+
+// morePages are the pages a More key goes through in turn: the ones the
+// 15-key's page row has no key for.
+var morePages = []string{"systems", "camera"}
+
+// morePage is where a More key goes from page: the next of morePages.
+func morePage(page int, c *Catalog) string {
+	for i, id := range morePages {
+		if c.PageIndex(id) == page {
+			return morePages[(i+1)%len(morePages)]
+		}
+	}
+	return morePages[0]
+}
+
+// extraPages follow the stations in every SpoolUp profile: pages the
+// player chooses by hand and following never picks.
+var extraPages = []struct{ ID, Label, Icon string }{
+	{"camera", "Camera", "camera-controls"},
+}

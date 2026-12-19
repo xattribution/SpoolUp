@@ -274,7 +274,10 @@ func TestShieldsInfoStatusStation(t *testing.T) {
 	if f, _ := stationFace(w, "combat", stationView{page: 0}, nil); f.Look != render.Plain {
 		t.Errorf("station not shown: %+v", f)
 	}
-	if f, _ := stationFace(w, "next", stationView{page: 4}, nil); f.Label != "Fly" {
+	if f, _ := stationFace(w, "next", stationView{page: 4}, nil); f.Label != "Camera" { // the Camera page follows the stations
+		t.Errorf("next to camera: %+v", f)
+	}
+	if f, _ := stationFace(w, "next", stationView{page: 5}, nil); f.Label != "Fly" {
 		t.Errorf("next wraps: %+v", f)
 	}
 	if f, _ := stationFace(w, "follow", stationView{follow: true}, nil); f.Look != render.On {

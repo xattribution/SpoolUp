@@ -174,10 +174,14 @@ func ParseCombo(s string) (Combo, error) {
 			plain = append(plain, key)
 		}
 	}
-	if len(plain) > 1 {
-		return Combo{}, fmt.Errorf("key bind %q has more than one key besides its modifiers", s)
+	// A chord ("f4+np_add") holds a leading key the game reads as a modifier while the key
+	// goes down; the leader is pressed first whatever order the bind was written in.
+	if len(plain) == 2 && chordLeads[plain[1].Name] && !chordLeads[plain[0].Name] {
+		plain[0], plain[1] = plain[1], plain[0]
 	}
-	// A bind of modifiers only ("lalt", "lshift+lalt") presses the one written last as the
+	if len(plain) > 2 || (len(plain) == 2 && !chordLeads[plain[0].Name]) {
+		return Combo{}, fmt.Errorf("key bind %q has more than one key besides its modifiers", s)
+	} // A bind of modifiers only ("lalt", "lshift+lalt") presses the one written last as the
 	// key, so it still goes down last and comes up first.
 	if len(plain) == 0 {
 		last := strings.TrimSpace(text[strings.LastIndexByte(text, '+')+1:])
@@ -237,6 +241,24 @@ func (c Combo) String() string {
 
 // IsZero reports whether the combo has no keys.
 func (c Combo) IsZero() bool { return len(c.Keys) == 0 }
+
+// chordLeads are the keys Star Citizen holds as a modifier although they aren't one: F4
+// opens the Advanced Camera Controls while it is down (view_enable_camview_mode).
+var chordLeads = map[string]bool{"f4": true}
+
+// Chord reports whether the combo holds a leading key besides its modifiers, as
+// "f4+np_add" does. Released within the game's tap time, the leader would also count as
+// a tap of its own (F4 alone cycles the camera), so a chord's tap keeps it down for at
+// least ChordLead.
+func (c Combo) Chord() bool {
+	n := 0
+	for _, k := range c.Keys {
+		if !k.Modifier() {
+			n++
+		}
+	}
+	return n > 1
+}
 
 // HasModifier reports whether any key of the combo is a modifier.
 func (c Combo) HasModifier() bool {

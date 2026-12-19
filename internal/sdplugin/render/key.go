@@ -22,6 +22,7 @@ const (
 	KindShields             // four shield faces around the total
 	KindInfo                // a caption over a name, a number or a mode
 	KindStatus              // the link to SpoolUp
+	KindView                // a saved camera view: its number in a viewfinder
 )
 
 // Look is a key's state, told by color and form.
@@ -100,6 +101,8 @@ func Render(icons Icons, f Face) string {
 		info(&w, icons, f)
 	case KindStatus:
 		status(&w, f)
+	case KindView:
+		view(&w, f)
 	default:
 		action(&w, icons, f)
 	}
@@ -633,5 +636,35 @@ func status(w *b, f Face) {
 	if f.Text != "" {
 		ts := fit(f.Text, 120, 22, 12)
 		w.text(72, 120, ts, "middle", 500, cText2, f.Text)
+	}
+}
+
+// ---------- view ----------
+
+// view is a saved camera view: a viewfinder around its number, the label
+// below. Held, the bar fills in cyan toward the save.
+func view(w *b, f Face) {
+	background(w, KeyPx, KeyPx, f.Pressed)
+	unknown := f.Offline || f.Look == Unknown
+	if unknown {
+		hatch(w, KeyPx, KeyPx)
+	}
+	frame, numColor, labelColor := cCyan, cText, cText
+	if unknown {
+		frame, numColor, labelColor = cDimmer, cDim, cDim
+	}
+	// the viewfinder's corners, as the camera icons draw them
+	w.path("M30 34V18h16M98 18h16v16M114 70v16H98M46 86H30V70", "fill", "none", "stroke", frame,
+		"stroke-width", "5", "stroke-linecap", "round", "stroke-linejoin", "round", "opacity", ".8")
+	size := fit(f.Value, 60, 50, 24)
+	w.text(72, 52+size*0.36, size, "middle", 700, numColor, f.Value)
+	if f.Note != "" {
+		label(w, f.Note, "#9cefff")
+	} else {
+		label(w, f.Label, labelColor)
+	}
+	if f.Arm > 0 {
+		w.rect(barX, barY, barW, barH, barH/2, "fill", cTrack)
+		w.rect(barX, barY, barW*float64(f.Arm)/ArmSteps, barH, barH/2, "fill", cCyan)
 	}
 }

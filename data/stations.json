@@ -31,7 +31,7 @@
       ]
     },
     {
-      "id": "fight", "label": "Fight", "icon": "combat", "was": ["combat"],
+      "id": "fight", "label": "Fight", "icon": "gunner", "was": ["combat"],
       "i18n": { "es": "Combate", "fr": "Combat", "de": "Kampf" },
       "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "in", "value": ["combat", "missile", "turret"] },
         { "path": "ship.ann.hit", "op": "ge", "value": 2 }, { "path": "ship.ann.misl", "op": "ge", "value": 2 } ] }, "prio": 20, "hold": 20000,
@@ -63,11 +63,13 @@
         { "kind": "actions", "size": "s", "prio": 3, "group": 2, "title": "Crew", "i18n": { "es": "Tripulación", "fr": "Équipage", "de": "Crew" },
           "actions": ["v_enter_remote_turret_1", "v_enter_remote_turret_2", "v_enter_remote_turret_3", "pl_exit"] },
         { "kind": "emergency", "size": "s", "prio": 2, "group": 3 },
-        { "kind": "perf", "size": "s", "prio": 3, "group": 3 }
+        { "kind": "perf", "size": "s", "prio": 3, "group": 3 },
+        { "kind": "actions", "size": "s", "prio": 3, "group": 3, "title": "Camera", "i18n": { "es": "Cámara", "fr": "Caméra", "de": "Kamera" },
+          "actions": ["v_view_cycle_fwd", "v_view_freelook_mode", "v_view_zoom_out", "v_view_zoom_in", "view_load_view_1", "view_restore_defaults"] }
       ]
     },
     {
-      "id": "foot", "label": "On Foot", "short": "On Foot", "icon": "foot", "was": ["social"],
+      "id": "foot", "label": "On Foot", "short": "On Foot", "icon": "on-foot", "was": ["social"],
       "i18n": { "es": {"label": "A pie", "short": "A pie"}, "fr": {"label": "À pied", "short": "À pied"}, "de": {"label": "Zu Fuß", "short": "Zu Fuß"} },
       "context": { "path": "me.loco", "op": "in", "value": ["foot", "eva"] }, "prio": 40,
       "widgets": [

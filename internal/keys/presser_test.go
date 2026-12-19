@@ -193,6 +193,28 @@ func TestTapPressesModifiersFirstAndReleasesThemLast(t *testing.T) {
 	}
 }
 
+func TestChordTapHoldsItsLeaderPastTheTapTime(t *testing.T) {
+	r := newRig(t, false, PresserOptions{})
+	done := r.tap("deck", "fov", "f4+np_add", 0)
+	r.events(2)
+	r.timers(1)
+	r.clock.advance(60 * time.Millisecond)
+	r.events(3) // np_add up, F4 still down
+	r.timers(1)
+	r.clock.advance(ChordLead - 61*time.Millisecond)
+	time.Sleep(5 * time.Millisecond)
+	r.events(3)
+	r.clock.advance(time.Millisecond)
+	if err := result(t, done); err != nil {
+		t.Fatal(err)
+	}
+	checkLog(t, r.rec, "+f4", "+np_add", "-np_add", "-f4")
+	ev := r.rec.Events()
+	if d := ev[3].At.Sub(ev[0].At); d != ChordLead {
+		t.Errorf("F4 held %v, want %v", d, ChordLead)
+	}
+}
+
 func TestTapUsesGivenTimeCappedAtMaxHold(t *testing.T) {
 	r := newRig(t, false, PresserOptions{MaxHold: time.Second})
 	done := r.tap("deck", "land", "n", 1500)

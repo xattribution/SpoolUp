@@ -15,6 +15,7 @@ const (
 	StripValue   StripKind = iota // a caption, a big number and a bar or tape
 	StripSystems                  // three switches side by side (power)
 	StripChoice                   // a carousel: the choice in the middle (operator mode)
+	StripStep                     // a dial whose detents press: its two ways, lit as it turns
 )
 
 // Item is one column of a StripSystems or one place of a StripChoice.
@@ -38,6 +39,7 @@ type Strip struct {
 	Tab     uint8 // the one shown
 	Items   [3]Item
 	Sel     int8 // StripSystems: the selected column
+	Step    int8 // StripStep: the way it just turned (-1, 1), 0 none
 	Hint    string
 	Flash   string
 	Offline bool
@@ -61,6 +63,8 @@ func RenderStrip(icons Icons, s Strip) string {
 		systems(&w, s)
 	case StripChoice:
 		choice(&w, s)
+	case StripStep:
+		stepStrip(&w, s)
 	default:
 		value(&w, s)
 	}
@@ -101,7 +105,12 @@ func value(w *b, s Strip) {
 		capColor = cDim
 	}
 	c := upper(s.Caption)
-	w.text(14, 24, fit(c, 120, 16, 11), "start", 600, capColor, clip(c, 128, 16))
+	room := 172.0 // the caption shares the top line with a hint
+	if s.Hint != "" && s.Tabs < 2 {
+		room = 172 - width(upper(s.Hint), 13) - 10
+	}
+	cs := fit(c, room, 16, 11)
+	w.text(14, 24, cs, "start", 600, capColor, clip(c, room, cs))
 	tabs(w, s.Tabs, s.Tab)
 	val, unit, color := s.Value, s.Unit, levelColor(s.Level, cText)
 	if s.Accent == Cyan && s.Level == Nominal {
@@ -226,4 +235,41 @@ func choice(w *b, s Strip) {
 	default:
 		w.text(100, 88, 12, "middle", 600, cText2, upper(s.Hint))
 	}
+}
+
+// stepStrip is a dial that presses as it turns (the Camera dial): what it
+// does in the middle, the two ways it turns at the sides (the way it just
+// turned lights), what a push does at the bottom.
+func stepStrip(w *b, s Strip) {
+	c := upper(s.Caption)
+	w.text(14, 24, fit(c, 120, 16, 11), "start", 600, cText2, clip(c, 128, 16))
+	tabs(w, s.Tabs, s.Tab)
+	side := func(dir int8, it Item) {
+		lit := s.Step == dir && !s.Offline
+		col, fill := cText2, cTrack
+		if lit {
+			col, fill = "#04070d", cCyan
+		}
+		x := 10.0
+		chev := "M30 46l-9 9 9 9"
+		if dir > 0 {
+			x = 106
+			chev = "M170 46l9 9-9 9"
+		}
+		w.rect(x, 38, 84, 34, 9, "fill", fill)
+		w.path(chev, "fill", "none", "stroke", col, "stroke-width", "3.5", "stroke-linecap", "round", "stroke-linejoin", "round")
+		tx, anchor := x+30, "start"
+		if dir > 0 {
+			tx, anchor = x+54, "end"
+		}
+		l := upper(it.Label)
+		w.text(tx, 61, fit(l, 46, 17, 11), anchor, 700, col, l)
+	}
+	side(-1, s.Items[0])
+	side(1, s.Items[2])
+	hint, hc := upper(s.Hint), cDim
+	if s.Items[1].Mark {
+		hint, hc = upper(s.Items[1].Label), cCyan
+	}
+	w.text(100, 92, fit(hint, 172, 13, 10), "middle", 600, hc, hint)
 }

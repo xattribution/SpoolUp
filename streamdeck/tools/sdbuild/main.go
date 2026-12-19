@@ -158,15 +158,11 @@ func build(out, bundle, browser, version, prebuilt string) error {
 	for _, a := range man.Actions {
 		names[a.UUID] = a.Name
 	}
-	var stations []string
-	for _, s := range data.Catalog.Stations {
-		stations = append(stations, s.ID)
-	}
 	inCatalog := map[string]bool{}
 	for _, a := range data.Catalog.Actions {
 		inCatalog[a.ID] = true
 	}
-	profs, err := buildProfiles(filepath.Join("streamdeck", "profiles.json"), bundle, stations, inCatalog, names, man.Version)
+	profs, err := buildProfiles(filepath.Join("streamdeck", "profiles.json"), bundle, sdplugin.PageIDs(data.Catalog), inCatalog, names, man.Version)
 	if err != nil {
 		return err
 	}
@@ -193,8 +189,10 @@ func art(icons render.Icons) []actionArt {
 		{"quantum", "quantum-jump", key(render.Face{Kind: render.KindQuantum, Value: "READY", Caption: "Quantum", Ratio: 1000, Look: render.On, Accent: render.Green})},
 		{"shields", "shield", key(render.Face{Kind: render.KindShields, Value: "78", Label: "Shields", Shields: [4]int16{800, 700, 1000, 1000}, Ratio: render.NoRatio})},
 		{"info", "location", key(render.Face{Kind: render.KindInfo, Caption: "Location", Text: "Area18", Ratio: render.NoRatio})},
-		{"station", "stations", key(render.Face{Kind: render.KindAction, Icon: "pilot", Label: "Pilot", Look: render.On, Accent: render.Cyan, Ratio: render.NoRatio})},
+		{"station", "stations", key(render.Face{Kind: render.KindAction, Icon: "pilot", Label: "Fly", Look: render.On, Accent: render.Cyan, Ratio: render.NoRatio})},
 		{"status", "link", key(render.Face{Kind: render.KindStatus, Value: "LIVE", Accent: render.Green, Text: "SpoolUp", Ratio: render.NoRatio})},
+		{"view", "view-load", key(render.Face{Kind: render.KindView, Value: "1", Label: "View 1", Ratio: render.NoRatio})},
+		{"camera", "camera-cycle", dialSVG(icons, "camera-cycle")},
 		{"instruments", "altitude", dialSVG(icons, "altitude")},
 		{"ship", "hull", dialSVG(icons, "hull")},
 		{"power", "power", dialSVG(icons, "power")},

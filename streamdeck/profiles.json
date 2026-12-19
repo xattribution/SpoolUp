@@ -1,77 +1,153 @@
 {
-  "about": "The SpoolUp profiles' pages, one per station, for every Stream Deck model. A key is kind:setting — a: catalog action, g: gauge field, l: warning lamp, i: info field, s: station (a station id, follow, next or prev), and alerts, q (quantum), shields, status. Each page's keys are its station's list in order of importance; the generator lays them out from the row above the bottom row upward, left to right, so the most-used keys sit nearest the thumbs, and stops when the page is full. The bottom row is the same on every page of a model. dials name the + and + XL dials left to right (d:instruments, d:ship, d:power, d:quantum, d:opmode; d:kind:N starts on choice N). Rebuild with: go run ./streamdeck/tools/sdbuild",
+  "about": "The SpoolUp profiles' pages for every Stream Deck model: the five stations, then Camera. A key is kind:setting — a: catalog action, g: gauge field, l: warning lamp, i: info field, s: page (a station id, camera, follow, next, prev, or more: Systems, then Camera, for the 15-key), v: saved camera view (1-9), and alerts, q (quantum), shields, status. A model with a layout (plusxl, xl, sd) is drawn key for key: the layout's frame (page keys, Follow, Alerts, Status) is the same on every page and a page's grid fills the rest, rows top to bottom, \"\" an empty key. Empty keys are deliberate: they part the groups. The other models fill their keys list from the row above the bottom row upward, left to right, under their bottom row. dials name the + and + XL dials left to right (d:instruments, d:ship, d:power, d:quantum, d:opmode; d:kind:N starts on choice N; d:camera:fn is a Camera dial doing fn). Rebuild with: go run ./streamdeck/tools/sdbuild",
   "models": {
-    "sd":     { "name": "SpoolUp", "type": 0, "model": "20GAA9901", "cols": 5, "rows": 3,
-                "bottom": ["alerts", "s:prev", "s:follow", "s:next", "status"] },
+    "sd":     { "name": "SpoolUp", "type": 0, "model": "20GAA9901", "cols": 5, "rows": 3, "layout": "sd" },
     "mini":   { "name": "SpoolUp Mini", "type": 1, "model": "20GAI9901", "cols": 3, "rows": 2,
                 "bottom": ["alerts", "s:follow", "s:next"] },
-    "xl":     { "name": "SpoolUp XL", "type": 2, "model": "20GAT9901", "cols": 8, "rows": 4,
-                "bottom": ["alerts", "s:prev", "s:fly", "s:fight", "s:work", "s:next", "s:follow", "status"] },
+    "xl":     { "name": "SpoolUp XL", "type": 2, "model": "20GAT9901", "cols": 8, "rows": 4, "layout": "xl" },
     "plus":   { "name": "SpoolUp Plus", "type": 7, "model": "20GBD9901", "cols": 4, "rows": 2, "dials": 4,
                 "bottom": ["alerts", "s:follow", "s:next", "status"] },
     "neo":    { "name": "SpoolUp Neo", "type": 9, "model": "20GBJ9901", "cols": 4, "rows": 2,
                 "bottom": ["alerts", "s:follow", "s:next", "status"] },
-    "plusxl": { "name": "SpoolUp Plus XL", "type": 13, "model": "20GBX9901", "cols": 9, "rows": 4, "dials": 6,
-                "bottom": ["alerts", "s:prev", "s:fly", "s:fight", "s:systems", "s:work", "s:next", "s:follow", "status"] }
+    "plusxl": { "name": "SpoolUp Plus XL", "type": 13, "model": "20GBX9901", "cols": 9, "rows": 4, "dials": 6, "layout": "plusxl" }
+  },
+  "layouts": {
+    "plusxl": { "frame": [
+      ["", "", "", "", "", "", "", "", "status"],
+      ["", "", "", "", "", "", "", "", ""],
+      ["", "", "", "", "", "", "", "", ""],
+      ["s:fly", "s:fight", "s:work", "s:systems", "s:foot", "s:camera", "", "s:follow", "alerts"] ] },
+    "xl": { "frame": [
+      ["", "", "", "", "", "", "", "status"],
+      ["", "", "", "", "", "", "", ""],
+      ["", "", "", "", "", "", "", ""],
+      ["s:fly", "s:fight", "s:work", "s:systems", "s:foot", "s:camera", "s:follow", "alerts"] ] },
+    "sd": { "frame": [
+      ["", "", "", "", "alerts"],
+      ["", "", "", "", ""],
+      ["s:fly", "s:fight", "s:work", "s:foot", "s:more"] ] }
   },
   "dials": {
     "default": { "plus": ["d:instruments", "d:ship", "d:power", "d:opmode"],
-                 "plusxl": ["d:instruments", "d:instruments:1", "d:ship", "d:power", "d:quantum", "d:opmode"] },
-    "fly":     { "plus": ["d:quantum", "d:instruments", "d:ship", "d:opmode"] }
+                 "plusxl": ["d:instruments", "d:ship", "d:power", "d:quantum", "d:opmode", "d:camera:zoom"] },
+    "fly":     { "plus": ["d:quantum", "d:instruments", "d:ship", "d:opmode"] },
+    "camera":  { "plus": ["d:camera:zoom", "d:camera:fov", "d:camera:orbit", "d:camera:tilt"],
+                 "plusxl": ["d:camera:zoom", "d:camera:fov", "d:camera:orbit", "d:camera:tilt", "d:camera:dof", "d:camera:height"] }
   },
   "pages": [
-    { "station": "fly", "keys": [
-      "a:v_toggle_landing_system", "a:v_flightready", "q", "a:v_master_mode_cycle", "a:v_lights",
-      "g:speed", "g:ralt", "a:v_vtol_toggle", "a:v_atc_request", "a:v_autoland",
-      "a:v_set_quantum_mode", "a:v_starmap", "i:mm", "a:v_ifcs_vector_decoupling_toggle", "a:v_ifcs_speed_limiter_toggle",
-      "a:v_toggle_docking_request", "a:v_ifcs_toggle_esp", "l:pwr", "l:thr", "g:hull",
-      "g:h2", "g:qt", "a:v_ifcs_toggle_gforce_safety", "a:v_ifcs_proximity_assist_toggle", "a:v_ifcs_throttle_swap_mode",
-      "g:alt", "g:vs", "g:hdg", "i:location", "i:ship",
-      "a:v_dock_toggle_view", "a:v_ifcs_reset_gmeter_max", "i:contract", "i:juris", "i:crime",
-      "a:v_master_mode_set_nav", "a:v_master_mode_set_scm", "a:v_set_flight_mode", "a:mobiglas", "l:qdrv" ] },
-    { "station": "fight", "keys": [
-      "shields", "a:v_weapon_countermeasure_decoy_launch", "a:v_weapon_countermeasure_noise_launch", "a:v_target_cycle_hostile_fwd", "a:v_weapon_launch_missile",
-      "a:v_weapon_countermeasure_decoy_launch_panic", "a:v_set_missile_mode", "a:v_set_guns_mode", "a:v_weapon_gimbals_state_toggle", "a:v_target_unlock",
-      "l:misl", "l:hit", "g:hull", "a:v_target_cycle_attacker_fwd", "a:v_power_toggle_weapons",
-      "g:decoy", "g:noise", "a:v_weapon_staggered_fire_toggle", "a:v_shield_reset_level", "a:v_target_cycle_subitem_fwd",
-      "a:v_target_toggle_pin_index_1", "a:v_master_mode_cycle", "i:mm", "a:v_invoke_ping", "a:v_target_cycle_friendly_fwd",
-      "a:v_weapon_increase_max_missiles", "a:v_weapon_decrease_max_missiles", "l:shld", "a:v_target_cycle_hostile_back", "a:v_target_cycle_attacker_back",
-      "a:v_scanning_trigger_scan", "a:v_set_scan_mode", "a:v_engineering_assignment_weapons_increase", "a:v_engineering_assignment_shields_increase", "a:v_engineering_assignment_engine_increase",
-      "a:v_engineering_assignment_reset" ] },
-    { "station": "work", "keys": [
-      "a:v_set_mining_mode", "a:v_set_salvage_mode", "a:v_set_scan_mode", "a:v_set_flight_mode", "a:v_toggle_mining_laser_fire",
-      "a:v_toggle_mining_laser_type", "a:v_increase_mining_throttle", "a:v_decrease_mining_throttle", "a:v_mining_use_consumable1", "a:v_mining_use_consumable2",
-      "a:v_mining_use_consumable3", "a:v_mining_use_permanent_modifier", "a:v_salvage_toggle_fire_left", "a:v_salvage_toggle_fire_right", "a:v_salvage_focus_all_heads",
-      "a:v_salvage_increase_beam_spacing", "a:v_salvage_decrease_beam_spacing", "a:v_salvage_toggle_gimbal_mode", "a:v_invoke_ping", "a:v_scanning_trigger_scan",
-      "a:v_inc_scan_focus_level", "a:v_dec_scan_focus_level", "a:v_jettison_volatile_cargo", "g:hull", "a:v_lights",
-      "a:v_toggle_landing_system", "l:cool", "l:pwr", "g:speed", "g:ralt",
-      "a:v_salvage_cycle_modifiers_structural", "a:v_salvage_focus_fracture", "a:v_salvage_focus_disintegrate", "a:v_salvage_reset_gimbal", "a:v_salvage_toggle_beam_spacing_axis",
-      "a:tractor_beam_vehicle_increase_distance", "a:tractor_beam_vehicle_decrease_distance", "a:v_salvage_focus_left", "a:v_salvage_focus_right", "a:v_salvage_cycle_modifiers_left",
-      "a:v_salvage_cycle_modifiers_right", "a:v_target_cycle_in_view_fwd", "a:v_target_cycle_all_fwd", "a:v_target_unlock", "l:radr",
-      "a:v_target_cycle_hostile_fwd", "a:v_target_cycle_friendly_fwd", "a:v_target_cycle_subitem_fwd", "a:v_target_toggle_pin_index_1", "a:v_target_cycle_in_view_back",
-      "a:v_target_cycle_all_back", "a:v_target_hail", "a:v_starmap", "i:location" ] },
-    { "station": "systems", "keys": [
-      "a:v_power_toggle", "a:v_power_toggle_weapons", "a:v_power_toggle_thrusters", "a:v_power_toggle_shields", "a:v_engineering_assignment_reset",
-      "l:pwr", "l:cool", "l:thr", "l:shld", "l:wpn",
-      "a:v_toggle_all_doors", "a:v_toggle_all_doorlocks", "a:v_toggle_all_portlocks", "a:v_lights", "a:pl_exit",
-      "a:v_enter_remote_turret_1", "a:v_enter_remote_turret_2", "a:v_flightready", "a:v_eject", "a:v_emergency_exit",
-      "a:v_ifcs_vector_decoupling_toggle", "a:v_ifcs_toggle_esp", "a:v_ifcs_toggle_gforce_safety", "a:v_ifcs_speed_limiter_toggle", "a:v_ifcs_proximity_assist_toggle",
-      "a:v_ifcs_gravity_compensation_toggle", "a:v_ifcs_throttle_swap_mode", "l:qdrv", "l:radr", "l:prox",
-      "a:v_engineering_assignment_weapons_increase", "a:v_engineering_assignment_engine_increase", "a:v_engineering_assignment_shields_increase", "a:v_power_set_off", "a:v_ifcs_stability_toggle",
-      "a:v_ifcs_wind_compensation_toggle", "a:v_ifcs_command_toggle", "l:hit", "l:misl", "a:v_ifcs_core_toggle",
-      "i:ship", "g:fps", "g:ping", "g:sfps", "a:v_self_destruct",
-      "a:v_light_amplification_toggle", "a:v_open_all_doors", "a:v_close_all_doors", "a:v_enter_remote_turret_3", "a:v_flight_advanced_hud_toggle",
-      "a:v_lock_all_doors", "a:v_unlock_all_doors", "a:thirdperson", "a:v_view_look_behind", "a:headtrack_recenter_device" ] },
-    { "station": "foot", "keys": [
-      "g:hp", "g:o2", "a:mobiglas", "a:toggleEquipHelmet", "a:toggle_flashlight",
-      "a:pc_pit_inventory", "a:v_starmap", "i:location", "i:contract", "a:visor_wipe",
-      "g:food", "g:water", "g:uec", "i:crime", "a:thirdperson",
-      "a:foip_pushtotalk", "a:emote_wave", "a:emote_salute", "a:emote_agree", "a:emote_disagree",
-      "a:emote_point", "a:emote_come", "a:emote_wait", "a:emote_cheer", "a:emote_clap",
-      "a:pc_personal_thought", "i:juris", "g:temp", "g:bpm", "a:walk",
-      "a:inspect", "a:drop", "a:toggle_chat", "a:v_target_hail", "a:ui_notification_accept",
-      "a:ui_notification_decline", "a:foip_cyclechannel", "a:emote_laugh", "a:emote_dance", "a:emote_bow",
-      "a:emote_flex", "a:emote_greet", "a:emote_atease", "a:emote_attention", "a:emote_taunt",
-      "a:emote_sit", "a:toggle_contact" ] }
+    { "station": "fly",
+      "grids": {
+        "plusxl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "g:speed", "g:ralt", "i:location", ""],
+          ["a:v_atc_request", "a:v_autoland", "", "a:v_power_toggle", "a:v_flightready", "", "a:v_master_mode_set_nav", "q", "a:v_ifcs_speed_limiter_toggle"],
+          ["a:v_toggle_landing_system", "a:v_vtol_toggle", "", "a:v_toggle_all_doors", "a:v_lights", "", "a:v_master_mode_set_scm", "a:v_set_quantum_mode", "a:v_ifcs_vector_decoupling_toggle"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "g:speed", "g:ralt", ""],
+          ["a:v_atc_request", "a:v_autoland", "", "a:v_power_toggle", "a:v_flightready", "", "a:v_master_mode_set_nav", "q"],
+          ["a:v_toggle_landing_system", "a:v_vtol_toggle", "", "a:v_toggle_all_doors", "a:v_lights", "", "a:v_master_mode_set_scm", "a:v_set_quantum_mode"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["a:v_power_toggle", "a:v_flightready", "a:v_lights", "q", ""],
+          ["a:v_toggle_landing_system", "a:v_vtol_toggle", "a:v_atc_request", "a:v_master_mode_set_nav", "a:v_master_mode_set_scm"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "a:v_toggle_landing_system", "a:v_flightready", "q", "a:v_master_mode_cycle", "a:v_lights",
+        "g:speed", "g:ralt", "a:v_vtol_toggle", "a:v_atc_request", "a:v_autoland" ] },
+    { "station": "fight",
+      "grids": {
+        "plusxl": [
+          ["g:hull", "shields", "g:h2", "g:qt", "", "a:v_target_cycle_hostile_fwd", "a:v_target_cycle_attacker_fwd", "a:v_target_toggle_pin_index_1", ""],
+          ["a:v_shield_reset_level", "a:v_shield_raise_level_forward", "", "", "a:v_weapon_countermeasure_decoy_launch", "a:v_weapon_countermeasure_noise_launch", "", "a:v_set_guns_mode", "a:v_set_missile_mode"],
+          ["a:v_shield_raise_level_left", "a:v_shield_raise_level_back", "a:v_shield_raise_level_right", "", "a:v_weapon_countermeasure_decoy_launch_panic", "a:v_invoke_ping", "", "a:v_weapon_gimbals_state_toggle", "a:v_weapon_staggered_fire_toggle"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["g:hull", "shields", "g:h2", "g:qt", "", "a:v_target_cycle_hostile_fwd", "a:v_target_toggle_pin_index_1", ""],
+          ["a:v_shield_reset_level", "a:v_shield_raise_level_forward", "", "", "a:v_weapon_countermeasure_decoy_launch", "", "a:v_set_guns_mode", "a:v_set_missile_mode"],
+          ["a:v_shield_raise_level_left", "a:v_shield_raise_level_back", "a:v_shield_raise_level_right", "", "a:v_weapon_countermeasure_noise_launch", "", "a:v_weapon_gimbals_state_toggle", "a:v_weapon_staggered_fire_toggle"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["shields", "a:v_target_cycle_hostile_fwd", "a:v_target_toggle_pin_index_1", "g:hull", ""],
+          ["a:v_weapon_countermeasure_decoy_launch", "a:v_weapon_countermeasure_noise_launch", "a:v_set_guns_mode", "a:v_set_missile_mode", "a:v_weapon_gimbals_state_toggle"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "shields", "a:v_weapon_countermeasure_decoy_launch", "a:v_weapon_countermeasure_noise_launch", "a:v_target_cycle_hostile_fwd", "a:v_set_guns_mode",
+        "a:v_set_missile_mode", "a:v_weapon_gimbals_state_toggle", "a:v_target_toggle_pin_index_1", "g:hull", "a:v_invoke_ping" ] },
+    { "station": "work",
+      "grids": {
+        "plusxl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "i:op", "g:speed", "g:ralt", ""],
+          ["a:v_set_mining_mode", "a:v_toggle_mining_laser_fire", "a:v_toggle_mining_laser_type", "", "a:v_set_salvage_mode", "a:v_salvage_focus_all_heads", "", "a:v_set_scan_mode", "a:v_invoke_ping"],
+          ["a:v_decrease_mining_throttle", "a:v_increase_mining_throttle", "a:v_mining_use_consumable1", "", "a:v_salvage_decrease_beam_spacing", "a:v_salvage_increase_beam_spacing", "", "a:v_dec_scan_focus_level", "a:v_inc_scan_focus_level"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "i:op", "g:ralt", ""],
+          ["a:v_set_mining_mode", "a:v_toggle_mining_laser_fire", "", "a:v_set_salvage_mode", "a:v_salvage_focus_all_heads", "", "a:v_set_scan_mode", "a:v_invoke_ping"],
+          ["a:v_decrease_mining_throttle", "a:v_increase_mining_throttle", "", "a:v_salvage_decrease_beam_spacing", "a:v_salvage_increase_beam_spacing", "", "a:v_dec_scan_focus_level", "a:v_inc_scan_focus_level"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["a:v_set_mining_mode", "a:v_set_salvage_mode", "a:v_set_scan_mode", "a:v_invoke_ping", ""],
+          ["a:v_toggle_mining_laser_fire", "a:v_decrease_mining_throttle", "a:v_increase_mining_throttle", "a:v_salvage_focus_all_heads", "a:v_set_flight_mode"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "a:v_set_mining_mode", "a:v_set_salvage_mode", "a:v_set_scan_mode", "a:v_set_flight_mode", "a:v_toggle_mining_laser_fire",
+        "a:v_toggle_mining_laser_type", "a:v_increase_mining_throttle", "a:v_decrease_mining_throttle", "a:v_invoke_ping", "a:v_salvage_focus_all_heads" ] },
+    { "station": "systems",
+      "grids": {
+        "plusxl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "g:fps", "g:ping", "g:sfps", ""],
+          ["a:v_power_toggle", "a:v_power_toggle_weapons", "a:v_power_toggle_thrusters", "a:v_power_toggle_shields", "", "a:v_toggle_all_doors", "a:v_toggle_all_doorlocks", "", "a:v_eject"],
+          ["a:v_engineering_assignment_reset", "a:v_engineering_assignment_weapons_increase", "a:v_engineering_assignment_engine_increase", "a:v_engineering_assignment_shields_increase", "", "a:v_toggle_all_portlocks", "a:pl_exit", "", "a:v_self_destruct"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["g:hull", "g:shields", "g:h2", "g:qt", "", "g:fps", "g:ping", ""],
+          ["a:v_power_toggle", "a:v_power_toggle_weapons", "a:v_power_toggle_thrusters", "a:v_power_toggle_shields", "", "a:v_toggle_all_doors", "", "a:v_eject"],
+          ["a:v_engineering_assignment_reset", "a:v_engineering_assignment_weapons_increase", "a:v_engineering_assignment_engine_increase", "a:v_engineering_assignment_shields_increase", "", "a:v_toggle_all_doorlocks", "", "a:v_self_destruct"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["a:v_power_toggle", "a:v_power_toggle_weapons", "a:v_power_toggle_thrusters", "a:v_power_toggle_shields", ""],
+          ["a:v_toggle_all_doors", "a:v_toggle_all_doorlocks", "s:follow", "status", "a:v_eject"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "a:v_power_toggle", "a:v_power_toggle_weapons", "a:v_power_toggle_thrusters", "a:v_power_toggle_shields", "a:v_engineering_assignment_reset",
+        "a:v_toggle_all_doors", "a:v_toggle_all_doorlocks", "a:v_lights", "g:fps", "g:ping" ] },
+    { "station": "foot",
+      "grids": {
+        "plusxl": [
+          ["g:hp", "g:o2", "g:food", "g:water", "", "i:contract", "i:location", "g:uec", ""],
+          ["a:mobiglas", "a:v_starmap", "a:pc_pit_inventory", "", "a:toggleEquipHelmet", "a:toggle_flashlight", "", "a:emote_wave", "a:emote_salute"],
+          ["a:toggle_chat", "a:toggle_contact", "a:foip_pushtotalk", "", "a:visor_wipe", "a:pc_personal_thought", "", "a:emote_agree", "a:emote_point"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["g:hp", "g:o2", "g:food", "g:water", "", "i:contract", "i:location", ""],
+          ["a:mobiglas", "a:v_starmap", "a:pc_pit_inventory", "", "a:toggleEquipHelmet", "a:toggle_flashlight", "", "a:emote_wave"],
+          ["a:toggle_chat", "a:toggle_contact", "a:foip_pushtotalk", "", "a:visor_wipe", "a:pc_personal_thought", "", "a:emote_agree"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["g:hp", "g:o2", "i:contract", "a:toggleEquipHelmet", ""],
+          ["a:mobiglas", "a:v_starmap", "a:pc_pit_inventory", "a:toggle_flashlight", "a:foip_pushtotalk"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "g:hp", "g:o2", "a:mobiglas", "a:toggleEquipHelmet", "a:toggle_flashlight",
+        "a:pc_pit_inventory", "a:v_starmap", "i:location", "i:contract", "a:visor_wipe" ] },
+    { "station": "camera",
+      "grids": {
+        "plusxl": [
+          ["a:view_restore_defaults", "a:headtrack_recenter_device", "", "a:v_view_zoom_out", "a:view_enable_camview_mode", "a:v_view_zoom_in", "", "", ""],
+          ["a:v_view_mode", "a:v_view_look_behind", "", "a:view_move_target_z_pos", "a:view_move_target_y_pos", "a:view_move_target_z_neg", "", "v:1", "v:2"],
+          ["a:v_view_cycle_fwd", "a:v_view_freelook_mode", "", "a:view_move_target_x_neg", "a:view_move_target_y_neg", "a:view_move_target_x_pos", "", "v:3", "v:4"],
+          ["", "", "", "", "", "", "", "", ""] ],
+        "xl": [
+          ["a:view_restore_defaults", "a:headtrack_recenter_device", "", "a:v_view_zoom_out", "a:v_view_zoom_in", "a:view_fov_out", "a:view_fov_in", ""],
+          ["a:v_view_mode", "a:v_view_look_behind", "", "a:view_move_target_z_pos", "a:view_move_target_y_pos", "a:view_move_target_z_neg", "", "v:1"],
+          ["a:v_view_cycle_fwd", "a:v_view_freelook_mode", "", "a:view_move_target_x_neg", "a:view_move_target_y_neg", "a:view_move_target_x_pos", "", "v:2"],
+          ["", "", "", "", "", "", "", ""] ],
+        "sd": [
+          ["a:v_view_cycle_fwd", "a:v_view_freelook_mode", "v:1", "v:2", ""],
+          ["a:v_view_zoom_out", "a:v_view_zoom_in", "a:view_fov_out", "a:view_fov_in", "a:view_restore_defaults"],
+          ["", "", "", "", ""] ] },
+      "keys": [
+        "a:v_view_cycle_fwd", "a:v_view_freelook_mode", "v:1", "a:v_view_zoom_in", "a:v_view_zoom_out",
+        "a:view_fov_in", "a:view_fov_out", "a:view_restore_defaults" ] }
   ]
 }

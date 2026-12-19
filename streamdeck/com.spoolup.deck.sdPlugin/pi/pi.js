@@ -18,6 +18,9 @@ const T = {
     "Shows the link to the game and SpoolUp's round trip.": "Muestra el enlace con el juego y el tiempo de respuesta de SpoolUp.",
     "Turning the dial only chooses; pushing it presses once.": "Girar el dial solo elige; pulsarlo presiona una vez.",
     "Optional: an action this key presses.": "Opcional: una acción que pulsa esta tecla.",
+    "View": "Vista", "Does": "Hace", "Systems, then Camera": "Sistemas, luego Cámara",
+    "Press to load this view; hold to save the current view into it.": "Pulsa para cargar esta vista; mantén para guardar en ella la vista actual.",
+    "Each detent you turn presses one step, up to ten a second. Touch the strip for the next; push for its button.": "Cada muesca que giras pulsa un paso, hasta diez por segundo. Toca la franja para el siguiente; pulsa para su botón.",
   },
   fr: {
     "Action": "Action", "Search, e.g. gear": "Rechercher, ex. train", "Nothing matches that.": "Aucun résultat.",
@@ -32,6 +35,9 @@ const T = {
     "Shows the link to the game and SpoolUp's round trip.": "Affiche le lien avec le jeu et le temps de réponse de SpoolUp.",
     "Turning the dial only chooses; pushing it presses once.": "Tourner la molette choisit seulement ; l'enfoncer appuie une fois.",
     "Optional: an action this key presses.": "Facultatif : une action que cette touche déclenche.",
+    "View": "Vue", "Does": "Fait", "Systems, then Camera": "Systèmes, puis Caméra",
+    "Press to load this view; hold to save the current view into it.": "Appuyez pour charger cette vue ; maintenez pour y enregistrer la vue actuelle.",
+    "Each detent you turn presses one step, up to ten a second. Touch the strip for the next; push for its button.": "Chaque cran tourné appuie un pas, jusqu'à dix par seconde. Touchez la bande pour le suivant ; enfoncez pour son bouton.",
   },
   de: {
     "Action": "Aktion", "Search, e.g. gear": "Suchen, z. B. Fahrwerk", "Nothing matches that.": "Keine Treffer.",
@@ -46,6 +52,9 @@ const T = {
     "Shows the link to the game and SpoolUp's round trip.": "Zeigt die Verbindung zum Spiel und SpoolUps Antwortzeit.",
     "Turning the dial only chooses; pushing it presses once.": "Drehen wählt nur aus; Drücken löst einmal aus.",
     "Optional: an action this key presses.": "Optional: eine Aktion, die diese Taste auslöst.",
+    "View": "Ansicht", "Does": "Macht", "Systems, then Camera": "Systeme, dann Kamera",
+    "Press to load this view; hold to save the current view into it.": "Drücken lädt diese Ansicht; halten speichert die aktuelle Ansicht darin.",
+    "Each detent you turn presses one step, up to ten a second. Touch the strip for the next; push for its button.": "Jede gedrehte Raste drückt einen Schritt, bis zu zehn pro Sekunde. Tippe auf den Streifen für den nächsten; drücke für seine Taste.",
   },
 };
 
@@ -178,7 +187,7 @@ function draw() {
       app.append(el("p", { class: "hint", text: t("Optional: an action this key presses.") }), picker("press", true));
       break;
     case "station": {
-      const opts = [{ id: "follow", label: t("Follow game") }, { id: "next", label: t("Next station") }, { id: "prev", label: t("Previous station") }]
+      const opts = [{ id: "follow", label: t("Follow game") }, { id: "next", label: t("Next station") }, { id: "prev", label: t("Previous station") }, { id: "more", label: t("Systems, then Camera") }]
         .concat(cat.stations.map((s) => ({ id: s.id, label: stationName(s) })));
       app.append(select(t("Station"), "station", opts, "follow"));
       break;
@@ -186,6 +195,14 @@ function draw() {
     case "alerts": app.append(el("p", { class: "hint full", text: t("Shows the most serious alert. Press to dismiss it.") })); break;
     case "quantum": app.append(el("p", { class: "hint full", text: t("Shows the quantum drive. Hold to engage.") })); break;
     case "status": app.append(el("p", { class: "hint full", text: t("Shows the link to the game and SpoolUp's round trip.") })); break;
+    case "view":
+      app.append(select(t("View"), "slot", [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: String(n), label: String(n) })), "1"));
+      app.append(el("p", { class: "hint full", text: t("Press to load this view; hold to save the current view into it.") }));
+      break;
+    case "dial.camera":
+      app.append(select(t("Does"), "fn", cat.camera || [], "zoom"));
+      app.append(el("p", { class: "hint full", text: t("Each detent you turn presses one step, up to ten a second. Touch the strip for the next; push for its button.") }));
+      break;
     default: app.append(el("p", { class: "hint full", text: t("Turning the dial only chooses; pushing it presses once.") }));
   }
   if (!cat.online) app.append(el("p", { class: "hint full", text: t("SpoolUp isn't running: start it to see the game on your keys.") }));

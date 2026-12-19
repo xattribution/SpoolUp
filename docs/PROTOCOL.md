@@ -246,6 +246,10 @@ How a press reaches the game (the one press path):
    the player's binds have it (the optional SpoolUp profile is installed). The
    binds are read again when `actionmaps.xml` changes and when the running
    channel changes. Holds are owned by the connection that made them.
+   A bind may hold F4, which the game reads as the Advanced Camera Controls
+   modifier: `f4+np_add` presses F4, taps Numpad + and keeps F4 down 350 ms
+   in all, so the game doesn't also read F4 alone as a tap that cycles the
+   camera.
 3. Otherwise the press is refused (`unbound`, or `offline` when the game isn't
    running and telemetry isn't live).
 
@@ -307,6 +311,15 @@ These follow the Star Citizen Developer Terms, and SpoolUp enforces them:
 
 - One `act` is one press, started by the player. Nothing in the core presses
   on a timer or in response to telemetry.
+- A dial presses once when it is pushed. Turning a dial only chooses what it
+  shows or would press, except for a dial whose actions are steps (the Stream
+  Deck plugin's Camera dial: zoom, field of view, orbit, tilt, depth of field,
+  height): it presses one step for each detent the player turns, as a slider
+  sends one tap per step. At most ten such presses a second: a detent that
+  comes sooner than 100 ms after the last press is dropped, never queued, so a
+  fast spin leaves no backlog of presses behind it.
+- Following the game only changes the page a device shows, and never presses
+  anything.
 - State stays on the player's PC and local network.
 - Plugins are free, like SpoolUp.
 

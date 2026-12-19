@@ -44,6 +44,8 @@ const (
 	DialPower       = "dial.power"
 	DialQuantum     = "dial.quantum"
 	DialOpmode      = "dial.opmode"
+	DialCamera      = "dial.camera"
+	KindView        = "view"
 )
 
 // minPaint keeps every key and strip segment within Stream Deck's limit of
@@ -97,6 +99,10 @@ type settings struct {
 	Page *int `json:"page"`
 	// Sel is the choice a dial starts on.
 	Sel *int `json:"sel"`
+	// Fn is what a Camera dial does (cameraFns' ids).
+	Fn string `json:"fn"`
+	// Slot is a View key's saved view, "1" to "9".
+	Slot string `json:"slot"`
 }
 
 type key struct {
@@ -122,6 +128,9 @@ type device struct {
 	follow  bool
 }
 
+// sent is an act waiting for its ack: the key that sent it and the action.
+type sent struct{ ctx, id string }
+
 // Plugin is the running plugin.
 type Plugin struct {
 	o  Options
@@ -134,10 +143,11 @@ type Plugin struct {
 	online   bool
 	rtt      time.Duration
 	alerts   map[string]*alertEntry
-	acks     map[int64]string // act counter → key context
+	acks     map[int64]sent // act counter → the key and action it pressed
 	trip     float64
 	context  string // the station the game's context asked for last
 	noFollow map[string]bool
+	build    string // the core's build (hello), to notice an update
 
 	cache      map[render.Face]string
 	stripCache map[render.Strip]string
@@ -161,7 +171,7 @@ func New(o Options) *Plugin {
 		o.PluginUUID = PluginUUID
 	}
 	p := &Plugin{o: o, in: make(chan func(), 1024), keys: map[string]*key{}, devices: map[string]*device{},
-		cat: o.Data.Catalog, tree: NewTree(), alerts: map[string]*alertEntry{}, acks: map[int64]string{},
+		cat: o.Data.Catalog, tree: NewTree(), alerts: map[string]*alertEntry{}, acks: map[int64]sent{},
 		noFollow: map[string]bool{}, cache: map[render.Face]string{}, stripCache: map[render.Strip]string{}}
 	for _, d := range o.Info.Devices {
 		p.devices[d.ID] = &device{id: d.ID, typ: d.Type, page: -1, follow: true}
@@ -230,6 +240,9 @@ func (p *Plugin) onSD(e streamdeck.Event) {
 			if k.s.Sel != nil {
 				k.sel = *k.s.Sel
 			}
+			if i := cameraFnIndex(k.s.Fn); i >= 0 {
+				k.sel = i
+			}
 		} else {
 			p.applySettings(k, pl.Settings)
 		}
@@ -256,6 +269,9 @@ func (p *Plugin) onSD(e streamdeck.Event) {
 	case "didReceiveSettings":
 		if k != nil {
 			p.applySettings(k, pl.Settings)
+			if i := cameraFnIndex(k.s.Fn); i >= 0 {
+				k.sel = i
+			}
 			p.refresh(k)
 		}
 	case "keyDown", "dialDown":
@@ -267,12 +283,18 @@ func (p *Plugin) onSD(e streamdeck.Event) {
 			p.up(k)
 		}
 	case "dialRotate":
-		// Rotation only chooses what the dial shows or would press: it
-		// never presses anything itself.
-		if k != nil && pl.Ticks != 0 {
-			k.sel += pl.Ticks
-			p.refresh(k)
+		// Rotation only chooses what the dial shows or would press, except
+		// on a Camera dial, whose detents are steps the player turns: one
+		// press per detent, at most ten a second.
+		if k == nil || pl.Ticks == 0 {
+			return
 		}
+		if k.kind == DialCamera {
+			p.step(k, pl.Ticks)
+			return
+		}
+		k.sel += pl.Ticks
+		p.refresh(k)
 	case "touchTap":
 		if k != nil {
 			k.sel++
@@ -341,6 +363,8 @@ func (p *Plugin) applySettings(k *key, raw json.RawMessage) {
 		s.Lamp = "pwr"
 	case k.kind == KindStation && s.Station == "":
 		s.Station = "follow"
+	case k.kind == KindView && s.Slot == "":
+		s.Slot = "1"
 	}
 	k.s = s
 }
@@ -385,6 +409,13 @@ func (p *Plugin) sendPI(ctx, action string) {
 	for _, s := range p.cat.Stations {
 		ss = append(ss, opt{ID: s.ID, Label: s.Label, I18n: s.I18n})
 	}
+	for _, e := range extraPages {
+		ss = append(ss, opt{ID: e.ID, Label: e.Label})
+	}
+	var cams []opt
+	for _, f := range cameraFns {
+		cams = append(cams, opt{ID: f.ID, Label: f.Name})
+	}
 	lang := p.o.Info.Application.Language
 	words := map[string]string{}
 	if d := p.o.Data.I18n[lang]; d != nil {
@@ -395,7 +426,7 @@ func (p *Plugin) sendPI(ctx, action string) {
 		}
 	}
 	p.send(streamdeck.SendToPropertyInspector(ctx, action, map[string]any{
-		"t": "catalog", "actions": acts, "fields": fs, "lamps": ls, "info": is, "stations": ss,
+		"t": "catalog", "actions": acts, "fields": fs, "lamps": ls, "info": is, "stations": ss, "camera": cams,
 		"words": words, "online": p.online,
 	}))
 }
@@ -430,8 +461,64 @@ func (p *Plugin) pressAction(k *key) string {
 	case DialOpmode:
 		n := len(opModes)
 		return opModes[((k.sel%n)+n)%n].Action
+	case DialCamera:
+		return cameraFn(k.sel).Push
 	}
 	return ""
+}
+
+// slot is a View key's saved view, "" when it has none.
+func (k *key) slot() string {
+	if len(k.s.Slot) == 1 && k.s.Slot[0] >= '1' && k.s.Slot[0] <= '9' {
+		return k.s.Slot
+	}
+	return ""
+}
+
+// armedAt is when a key held down presses by itself: a danger action once
+// held for armFor, a View key's save once held for saveAfter. Zero: never.
+// Either is the player's own deliberate hold, the only press not started by
+// a key going down or up.
+func (p *Plugin) armedAt(k *key) time.Time {
+	if !k.run.down || k.run.fired || !p.online {
+		return time.Time{}
+	}
+	if k.kind == KindView {
+		if k.slot() == "" {
+			return time.Time{}
+		}
+		return k.run.downAt.Add(saveAfter)
+	}
+	if a := p.cat.Get(k.run.pressID); a != nil && a.Tone == "danger" {
+		return k.run.downAt.Add(armFor)
+	}
+	return time.Time{}
+}
+
+// step is one detent of a Camera dial: one press of the way it turned,
+// unless the last one was less than stepEvery ago (then it is dropped).
+func (p *Plugin) step(k *key, ticks int) {
+	now := p.o.Now()
+	f := cameraFn(k.sel)
+	id, dir := f.Inc, int8(1)
+	if ticks < 0 {
+		id, dir = f.Dec, -1
+	}
+	k.run.stepDir, k.run.stepUntil = dir, now.Add(stepShow)
+	switch {
+	case !p.online:
+		k.run.flash, k.run.flashUntil = "OFFLINE", now.Add(flashFor)
+	case !k.run.lastStep.IsZero() && now.Sub(k.run.lastStep) < stepEvery:
+		// too soon after the last: dropped, not queued
+	default:
+		k.run.lastStep = now
+		if n, err := p.o.Core.Act(id, "tap"); err != nil {
+			k.run.flash, k.run.flashUntil = "OFFLINE", now.Add(flashFor)
+		} else {
+			p.acks[n] = sent{k.ctx, id}
+		}
+	}
+	p.refresh(k)
 }
 
 func (p *Plugin) down(k *key) {
@@ -452,6 +539,14 @@ func (p *Plugin) down(k *key) {
 		p.refreshKind(KindAlerts)
 	case KindStation:
 		p.station(k)
+	case KindView:
+		// pressed when it comes up (load) or once held (save)
+		k.run.pressID = ""
+		if !p.online {
+			k.run.note, k.run.noteUntil = "Offline", now.Add(noteFor)
+		}
+		p.refresh(k)
+		return
 	}
 	id := p.pressAction(k)
 	k.run.pressID = id
@@ -484,7 +579,7 @@ func (p *Plugin) fire(k *key, a *Action, id string) {
 	if err != nil {
 		k.run.note, k.run.noteUntil = "Offline", p.o.Now().Add(noteFor)
 	} else {
-		p.acks[n] = k.ctx
+		p.acks[n] = sent{k.ctx, id}
 		k.run.holdSent = ph == "down"
 	}
 	p.refresh(k)
@@ -495,6 +590,14 @@ func (p *Plugin) up(k *key) {
 		return
 	}
 	k.run.down = false
+	if k.kind == KindView {
+		// a short press loads the view; a long one already saved it
+		if !k.run.fired && p.online && k.slot() != "" {
+			p.fire(k, p.cat.Get(loadViewAction+k.slot()), loadViewAction+k.slot())
+		}
+		p.refresh(k)
+		return
+	}
 	id := k.run.pressID
 	a := p.cat.Get(id)
 	if a != nil && a.Tone == "danger" && !k.run.fired && p.online {
@@ -527,14 +630,14 @@ func (p *Plugin) station(k *key) {
 	if d == nil {
 		return
 	}
-	n := len(p.cat.Stations)
+	n := p.cat.Pages()
 	switch k.s.Station {
 	case "follow":
 		d.follow = !d.follow
 		if d.follow {
 			delete(p.noFollow, d.id)
 			// following again: go where the game is now
-			if i := p.cat.StationIndex(p.context); i >= 0 {
+			if i := p.cat.StationIndex(p.context); i >= 0 && i != d.page {
 				p.switchPage(d, i)
 			}
 		} else {
@@ -552,8 +655,12 @@ func (p *Plugin) station(k *key) {
 			step = -1
 		}
 		p.switchPage(d, ((cur+step)%n+n)%n)
+	case "more":
+		if i := p.cat.PageIndex(morePage(d.page, p.cat)); i >= 0 {
+			p.switchPage(d, i)
+		}
 	default:
-		if i := p.cat.StationIndex(k.s.Station); i >= 0 {
+		if i := p.cat.PageIndex(k.s.Station); i >= 0 {
 			p.switchPage(d, i)
 		}
 	}
@@ -583,8 +690,9 @@ func (p *Plugin) follow() {
 	}
 	for _, d := range p.devices {
 		// only decks showing the SpoolUp profile: following never takes a
-		// deck away from another profile
-		if d.follow && d.visible > 0 && d.page != i {
+		// deck away from another profile, nor from the Camera page, where
+		// the player is filming
+		if d.follow && d.visible > 0 && d.page != i && !p.cat.extra(d.page) {
 			p.switchPage(d, i)
 		}
 	}
@@ -596,7 +704,7 @@ func (p *Plugin) onCore(e core.Event) {
 	switch e.Kind {
 	case core.Connected:
 		p.online = true
-		p.acks = map[int64]string{}
+		p.acks = map[int64]sent{}
 	case core.Disconnected:
 		p.online = false
 		p.tree.Clear()
@@ -634,6 +742,8 @@ func (p *Plugin) message(raw []byte) bool {
 		OK     bool            `json:"ok"`
 		Err    string          `json:"err"`
 		V      int             `json:"v"`
+		Core   string          `json:"core"`
+		Build  string          `json:"build"`
 	}
 	if json.Unmarshal(raw, &m) != nil {
 		return false
@@ -644,9 +754,35 @@ func (p *Plugin) message(raw []byte) bool {
 		if m.V > core.ProtocolVersion {
 			p.log("SpoolUp speaks protocol %d; this plugin knows %d and keeps to it", m.V, core.ProtocolVersion)
 		}
+		if m.Build != p.build {
+			// another SpoolUp than last time (an update): its catalog and
+			// words may differ, so every key is drawn again from scratch
+			if p.build != "" {
+				p.log("SpoolUp %s (build %s) replaced build %s; redrawing every key", m.Core, m.Build, p.build)
+			}
+			p.build = m.Build
+			p.cache = map[render.Face]string{}
+			p.stripCache = map[render.Strip]string{}
+			for _, k := range p.keys {
+				k.shown = ""
+			}
+			return true
+		}
 		return false
 	case "catalog":
 		if c, err := ParseCatalog(raw); err == nil && len(c.Actions) > 0 {
+			// An older SpoolUp may not know an action this plugin's profiles
+			// use (the camera actions): the key keeps its look from the
+			// bundled catalog, and the core answers its press.
+			if b := p.o.Data.Catalog; b != nil {
+				extra := c.Actions
+				for _, a := range b.Actions {
+					if c.Get(a.ID) == nil {
+						extra = append(extra, a)
+					}
+				}
+				c = newCatalog(extra, c.Stations, c.Rev)
+			}
 			p.cat = c
 		}
 	case "snap":
@@ -665,13 +801,13 @@ func (p *Plugin) message(raw []byte) bool {
 	case "ack":
 		var n int64
 		_ = json.Unmarshal(m.N, &n)
-		ctx, ok := p.acks[n]
+		s, ok := p.acks[n]
 		delete(p.acks, n)
 		if !ok || m.OK {
 			return false
 		}
-		if k := p.keys[ctx]; k != nil {
-			k.run.flash, k.run.flashUntil = refusal(m.Err), now.Add(flashFor)
+		if k := p.keys[s.ctx]; k != nil {
+			k.run.flash, k.run.flashUntil = refusal(m.Err, p.cat.Get(s.id), p.tree), now.Add(flashFor)
 			p.refresh(k)
 		}
 		return false
@@ -786,6 +922,8 @@ func (p *Plugin) faceOf(w *world, k *key) (svg string, due time.Time) {
 		f, due = stationFace(w, k.s.Station, dv, r)
 	case KindStatus:
 		f, due = statusFace(w, r)
+	case KindView:
+		f, due = viewFace(w, k.slot(), r)
 	default:
 		f, due = actionFace(w, "", r)
 	}
@@ -832,11 +970,16 @@ func (p *Plugin) tick() {
 	now := p.o.Now()
 	w := p.world()
 	for _, k := range p.keys {
-		if k.run.down && !k.run.fired && p.online && now.Sub(k.run.downAt) >= armFor {
-			if a := p.cat.Get(k.run.pressID); a != nil && a.Tone == "danger" {
-				p.fire(k, a, k.run.pressID)
-				continue
+		if at := p.armedAt(k); !at.IsZero() && !now.Before(at) {
+			if k.kind == KindView {
+				id := saveViewAction + k.slot()
+				p.fire(k, p.cat.Get(id), id)
+				k.run.note, k.run.noteUntil = "Saved", now.Add(noteFor)
+				p.refresh(k)
+			} else {
+				p.fire(k, p.cat.Get(k.run.pressID), k.run.pressID)
 			}
+			continue
 		}
 		if !k.due.IsZero() && !now.Before(k.due) {
 			p.refreshIn(w, k)
@@ -856,12 +999,8 @@ func (p *Plugin) schedule() {
 				cand = t
 			}
 		}
-		if k.run.down && !k.run.fired && p.online {
-			if a := p.cat.Get(k.run.pressID); a != nil && a.Tone == "danger" {
-				if t := k.run.downAt.Add(armFor); cand.IsZero() || t.Before(cand) {
-					cand = t
-				}
-			}
+		if t := p.armedAt(k); !t.IsZero() && (cand.IsZero() || t.Before(cand)) {
+			cand = t
 		}
 		if !cand.IsZero() && (at.IsZero() || cand.Before(at)) {
 			at = cand
