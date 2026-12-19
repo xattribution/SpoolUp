@@ -6,13 +6,13 @@ import { h, setText, setData, setAttr, setStyle, isNum } from "../core/util.js";
 import { text as fmtText } from "../core/format.js";
 
 /** A control for one of a model's actions, lit from its live state. Returns {el, update(state)}. */
-export function actionButton(api, model, key, { cls = "b-btn", label, icon = true, guard = null, mode = null } = {}) {
+export function actionButton(api, model, key, { cls = "su-b-btn", label, icon = true, guard = null, mode = null } = {}) {
   const a = model.actions[key];
   if (!a) return null;
   const el = h("button", { class: cls, type: "button", "aria-label": a.label, title: a.keys ? `${a.label} · ${a.keys}` : a.label });
-  const fill = h("span", { class: "b-fill" });
-  if (icon) el.append(api.icon(a.icon, "b-ico"));
-  el.append(h("span", { class: "b-label", text: label || a.short }), fill);
+  const fill = h("span", { class: "su-b-fill" });
+  if (icon) el.append(api.icon(a.icon, "su-b-ico"));
+  el.append(h("span", { class: "su-b-label", text: label || a.short }), fill);
   setData(el, "tone", a.tone);
   const g = guard || a.guard;
   const press = () => model.press(key);
@@ -40,9 +40,9 @@ export function actionButton(api, model, key, { cls = "b-btn", label, icon = tru
 }
 
 function readoutRow(r) {
-  const val = h("span", { class: "b-val" }), unit = h("span", { class: "b-unit" });
-  const bar = isNum(r.ratio) || r.ratio === null ? h("span", { class: "b-bar" }, h("i")) : null;
-  const row = h("div", { class: "b-row" + (r.big ? " b-big" : "") }, h("span", { class: "b-lbl", text: r.label }), h("span", { class: "b-v" }, val, unit), bar);
+  const val = h("span", { class: "su-b-val" }), unit = h("span", { class: "su-b-unit" });
+  const bar = isNum(r.ratio) || r.ratio === null ? h("span", { class: "su-b-bar" }, h("i")) : null;
+  const row = h("div", { class: "su-b-row" + (r.big ? " su-b-big" : "") }, h("span", { class: "su-b-lbl", text: r.label }), h("span", { class: "su-b-v" }, val, unit), bar);
   return {
     row,
     set(r2) {
@@ -56,28 +56,28 @@ function readoutRow(r) {
 
 /** The generic view: works for every kind. */
 export function baseView(model, api) {
-  const body = h("div", { class: "b-body" });
-  const root = h("section", { class: `b-card w-${model.kind}`, data: { kind: model.kind, size: model.size } },
-    h("header", { class: "b-head" }, h("h2", { text: model.title })), body);
+  const body = h("div", { class: "su-b-body" });
+  const root = h("section", { class: `su-b-card su-w-${model.kind}`, data: { kind: model.kind, size: model.size } },
+    h("header", { class: "su-b-head" }, h("h2", { text: model.title })), body);
   let sig = "", parts = null;
 
   function build(d) {
     body.textContent = "";
     parts = { rows: [], lamps: [], btns: [] };
     if (d.readouts && d.readouts.length) {
-      const box = h("div", { class: "b-readouts" });
+      const box = h("div", { class: "su-b-readouts" });
       for (const r of d.readouts) { const x = readoutRow(r); parts.rows.push(x); box.append(x.row); }
       body.append(box);
     }
     if (d.lamps) {
-      const box = h("div", { class: "b-lamps" });
-      for (const l of d.lamps) { const el = h("span", { class: "b-lamp", text: l.label }); parts.lamps.push(el); box.append(el); }
+      const box = h("div", { class: "su-b-lamps" });
+      for (const l of d.lamps) { const el = h("span", { class: "su-b-lamp", text: l.label }); parts.lamps.push(el); box.append(el); }
       body.append(box);
     }
-    if (d.list && d.list.length) body.append(h("ul", { class: "b-list" }, d.list.map((x) => h("li", { text: x.text, data: { tone: x.tone || "" } }))));
+    if (d.list && d.list.length) body.append(h("ul", { class: "su-b-list" }, d.list.map((x) => h("li", { text: x.text, data: { tone: x.tone || "" } }))));
     const keys = [...(d.toggles || []), ...(d.buttons || []), ...(d.guarded || [])];
     if (keys.length) {
-      const box = h("div", { class: "b-btns" });
+      const box = h("div", { class: "su-b-btns" });
       for (const k of keys) {
         const b = actionButton(api, model, k, d.guarded && d.guarded.includes(k) ? { guard: { mode: "arm", ms: 1500 } } : {});
         if (b) { b.key = k; b.toggle = (d.toggles || []).includes(k); parts.btns.push(b); box.append(b.el); }
@@ -103,9 +103,9 @@ export function baseView(model, api) {
 export function emptyState(kind, api) {
   const msg = { waiting: ["empty.waiting", "empty.waitingSub", "pilot"], noship: ["empty.noship", "empty.noshipSub", "foot"], dead: ["empty.dead", "empty.deadSub", "destruct"] }[kind];
   if (!msg) return null;
-  const el = h("div", { class: "b-empty", data: { kind } }, api.icon(msg[2], "b-empty-ico"), h("h2", { text: api.t(msg[0]) }), h("p", { text: api.t(msg[1]) }));
+  const el = h("div", { class: "su-b-empty", data: { kind } }, api.icon(msg[2], "su-b-empty-ico"), h("h2", { text: api.t(msg[0]) }), h("p", { text: api.t(msg[1]) }));
   if (kind === "noship") {
-    const go = h("button", { class: "b-btn b-go", type: "button" }, h("span", { class: "b-label", text: api.t("empty.goFoot") }));
+    const go = h("button", { class: "su-b-btn su-b-go", type: "button" }, h("span", { class: "su-b-label", text: api.t("empty.goFoot") }));
     api.bind(go, { mode: "tap", onFire: () => api.stations.select("foot") });
     el.append(go);
   }

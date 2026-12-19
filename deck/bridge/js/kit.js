@@ -45,6 +45,20 @@ export async function act(btn, route, body, { errEl, timeout, onError } = {}) {
   }
 }
 
+/** "Copy diagnostics": the core's privacy-safe report, onto the clipboard. */
+export async function copyDiagnostics(btn) {
+  if (btn?.getAttribute("aria-busy") === "true") return;
+  btn?.setAttribute("aria-busy", "true");
+  try {
+    const res = await fetch("/api/bridge/diagnostics", { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    await navigator.clipboard.writeText(await res.text());
+    toast(t("diag.copied"));
+  } catch (e) {
+    toast(errText({ code: e instanceof TypeError ? "offline" : "failed", message: t("err.offline") }), "bad");
+  } finally { btn?.removeAttribute("aria-busy"); }
+}
+
 export function toggle(on, { label, onChange } = {}) {
   const sw = h("button", { type: "button", role: "switch", class: "switch", "aria-checked": String(!!on), "aria-label": label }, h("i"));
   sw.addEventListener("click", () => onChange?.(sw.getAttribute("aria-checked") !== "true", sw));

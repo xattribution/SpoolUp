@@ -80,7 +80,8 @@ export function vitals(model, api) {
     food.n.update(fmt.percent(v.food), levelTone(v.food, 0.15, 0.3)); food.b.update(v.food, levelTone(v.food, 0.15, 0.3));
     water.n.update(fmt.percent(v.water), levelTone(v.water, 0.15, 0.3)); water.b.update(v.water, levelTone(v.water, 0.15, 0.3));
     nB.update(fmt.bpm(v.bpm), v.bpm > 140 ? "caution" : null);
-    setStyle(heart, "animation-duration", v.bpm ? (60 / v.bpm).toFixed(2) + "s" : "0s");
+    // the dot beats with the heart, but never faster than 2 Hz (a racing pulse would strobe)
+    setStyle(heart, "animation-duration", v.bpm ? Math.max(0.5, 60 / v.bpm).toFixed(2) + "s" : "0s");
     setData(heart, "on", v.bpm ? "1" : null);
     nT.update(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
     nE.update(fmt.temp(v.env.temp));

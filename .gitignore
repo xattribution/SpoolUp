@@ -1,18 +1,16 @@
-# Per-player settings: pairing code, ports and local game paths.
+# A settings file a SpoolUp 2 checkout kept here (pairing code, ports, game paths).
 config.json
-
-# Built on first run from native/keysender.cs.
-native/*.exe
-
-# Other keybind profiles you keep locally.
-# The SpoolUp keybind profile lives in keybinds/ and is committed.
-profiles/
 
 node_modules/
 
-# npm run build: intermediate files and the finished installer.
-build/
-dist/
+# scripts/build.ps1: the release files.
+/dist/
+/bin/
+*.exe
+
+# scripts/build.ps1 writes them; they carry the version.
+cmd/spoolup/rsrc_windows_*.syso
+cmd/spoolup-sd/rsrc_windows_*.syso
 
 # scripts/build-site.js: the assembled website.
 _site/
@@ -23,8 +21,5 @@ CLAUDE.md
 .claude/
 promo/
 
-# scratch
+# scratch: screenshots and interaction checks made while building
 .audit/
-/dist/
-/bin/
-*.exe

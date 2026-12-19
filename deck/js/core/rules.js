@@ -4,7 +4,7 @@
 // FILE      {"version": 1, "rules": [rule, ...]}
 //
 // RULE      {key, sev, text, i18n?, args?, when?, clear?, edge?, for?, ttl?, cooldown?, id?}
-//   key       stable alert kind (PROTOCOL Â§6). id defaults to key; one alert per id.
+//   key       stable alert kind (PROTOCOL §6). id defaults to key; one alert per id.
 //   sev       "info" | "caution" | "warning" | "critical"
 //   text      English text; {name} is replaced by args[name]. i18n: {es, fr, de} texts.
 //   args      {name: "state.path"}: values read from the state when the alert turns on.
@@ -24,7 +24,7 @@
 // COND      {path, op, value} | {all: [cond...]} | {any: [cond...]} | {not: cond}
 //   op        eq | ne | lt | le | gt | ge | in | truthy | falsy | soon
 //   soon      the value is a time (unix ms) at most `value` ms in the future (0 <= v - now <= value)
-//   A value that is absent or null is NOT KNOWN, and every op on it is false â€” including ne,
+//   A value that is absent or null is NOT KNOWN, and every op on it is false — including ne,
 //   in and falsy. ("Unknown" never raises an alert.) Use falsy (false, 0 or "") rather than
 //   {not: {.. truthy}} when unknown must not count. `in` takes a list in `value`.
 //   `all` of an empty list is true, `any` of an empty list is false.
@@ -72,7 +72,7 @@ const matchOne = (spec, v) => spec === undefined || (Array.isArray(spec) ? spec.
  * [{id, key, sev, on, text, args, at, ttl}]. active() lists those on.
  */
 export function createEvaluator(rules) {
-  const st = new Map(); // id â†’ {since, on, latched, offAt, coolUntil, prev, alert}
+  const st = new Map(); // id → {since, on, latched, offAt, coolUntil, prev, alert}
   const out = (r, s, on, now, args) => {
     const alert = {
       id: r.id || r.key, key: r.key, sev: r.sev, on, text: fill(r.text, args), i18n: r.i18n || null,

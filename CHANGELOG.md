@@ -5,6 +5,124 @@ section becomes the notes of its
 [GitHub release](https://github.com/xattribution/SpoolUp/releases), so add one
 before tagging a release.
 
+## 3.0.0 (unreleased)
+
+SpoolUp 3 is a rewrite. The deck now shows the game's real state, read from
+Star Citizen's official Game Telemetry, and presses go through the game's own
+API where it offers one. It's tested end to end against a simulated game;
+reports from the real game are welcome.
+
+### Live game data
+
+- **Real state from the game** (Star Citizen 5.0 or newer, with Game
+  Telemetry on): landing gear and VTOL, lights, doors and locks, speed,
+  altitude, heading, G, fuel, boost, the power of each system, shields by
+  face, hull, master mode, the quantum drive from spool to arrival, the ten
+  warning lamps, the flight assists, weapon groups and countermeasures, and on
+  foot your health, oxygen, hunger, thirst, location, jurisdiction, CrimeStat,
+  wallet and contract. What the game doesn't report shows as unknown, never as
+  off; a few toggles the game doesn't report are SpoolUp's best guess and look
+  different.
+- **Presses through the game's API.** Actions the game lets a client trigger
+  go through `TriggerGameAction`: no keys, and Star Citizen doesn't need to be
+  in front. Everything else still presses your own keybind once, only while
+  the game is in front.
+- **Older game versions** work as before, by keys, with the live readouts dark.
+
+### The new deck and themes
+
+- A new deck, written from scratch, with stations (Pilot, Combat, Power &
+  Systems, Navigation, Mining, Salvage, Scanning, Ship, On Foot, Social) that
+  follow what you're doing in the game.
+- **Four themes**, each with its own controls, not just colors: **Meridian**
+  (glass instruments), **Ironclad** (switches, lamps and dials), **Solstice**
+  (light and calm) and **Chrysalis** (a honeycomb that blooms).
+- Settings on each device: larger text, night dim, left-handed, reduce motion,
+  calm alerts (nothing flashes), keep screen on, sounds and vibration. A short
+  first-run tour. English, Español, Français and Deutsch.
+- The fonts are built in; the deck no longer loads Google Fonts.
+
+### Alerts
+
+- Alerts from the live state: missile inbound, taking fire, shields low, hull
+  critical, fuel low, gear up while low and slow, gear down at speed,
+  armistice in and out, CrimeStat, oxygen, health, hunger, thirst, bad air,
+  radiation, quantum ready and arrived, contract ending, death and
+  incapacitation, system faults and a poor connection. Each device chooses, by
+  severity, which alerts show, sound and vibrate. Alerts never cover controls and never press
+  anything.
+
+### Setup
+
+- **One portable `SpoolUp.exe`** (about 10 MB) instead of an installer. Run it;
+  there's nothing else to install. It lives in the notification area and opens
+  the SpoolUp window (the Bridge), which checks the setup and says what to fix.
+- **Turn on live data** with one click: SpoolUp adds the documented telemetry
+  settings to the game's `user.cfg`, with a backup, and **Undo** takes them out.
+- **Pairing by approval:** scan the QR code (a one-time code), or approve a
+  device on the PC after checking its PIN. Each device has its own token,
+  listed and removable in the window. The fixed pairing code is gone.
+- **Fix it** for a Public network or a firewall that blocks SpoolUp, with
+  Windows' confirmation. **Copy diagnostics** and `SpoolUp.exe --diagnose`
+  for bug reports, with no addresses, names or secrets.
+- **Start with Windows** is off until you turn it on.
+- Settings now live in `%APPDATA%\SpoolUp`. SpoolUp 2's settings and paired
+  tablets aren't carried over: pair your devices again.
+
+### Stream Deck
+
+- **A free Stream Deck plugin** (`SpoolUp.streamDeckPlugin`), attached to each
+  release: keys with live state, gauges, warning lamps, alerts, quantum,
+  shields, info, stations and status, dials on the Stream Deck + and + XL, and
+  a profile for every model. It finds SpoolUp on the same PC and pairs itself.
+- SpoolUp for Stream Deck 2.x and the Stream Deck pack from SpoolUp 2.0 and
+  earlier don't work with SpoolUp 3.
+
+### Android
+
+- The Android app 3.0 finds the PC on the network by itself, pairs by
+  approval or QR code, keeps the device's token in the Android Keystore, stays
+  paired when the PC's address changes, and has an offline demo. It replaces
+  the 2.x app and keeps its list of PCs; it can't connect to SpoolUp 2.
+
+### Lights
+
+- **Room lights follow the game:** WLED, Philips Hue, Govee (LAN), Razer
+  Chroma, OpenRGB and Home Assistant show the most serious alert and what
+  you're doing. Add them in the SpoolUp window with **Discover**.
+
+### Under the hood
+
+- The core is written in Go with only its standard library; the deck is
+  plain ES modules with no build step. The protocol decks and plugins speak is
+  documented in `docs/PROTOCOL.md`.
+- One catalog of 262 actions (`data/actions.json`) is shared by the deck, the
+  core and the Stream Deck plugin.
+- `SpoolUp.exe --demo` runs a simulated game for trying SpoolUp out; it
+  presses no keys.
+
+### Removed
+
+These SpoolUp 2 features aren't in 3.0. Some may come back later; 2.2.1 stays
+on the releases page.
+
+- The **layout editor**, custom layouts and dashboards, and the starter and
+  ship layouts (Combat, Mining & Salvage, Hauling & Exploration, Prospector,
+  Vulture). Stations are fixed for now.
+- **Voice commands** and the push-to-talk key.
+- Playing button sounds through the **PC's audio outputs** (your headset);
+  sounds play on the device.
+- **Battle alerts from Game.log** (hits and who fired, kills). Alerts now come
+  from Game Telemetry.
+- **The installer** and one-click updates. SpoolUp says when a new version is
+  out and links to it; you download it yourself.
+- **The 12 manufacturer themes** (RSI, Drake, Aegis and the rest), high
+  contrast, icons-only buttons and emote favorites.
+- **Open websites on the PC** (UEX, Erkul and other links).
+- Changing a button's keys, label or icon, the tap length setting, and turning
+  off the "only while Star Citizen is in front" check.
+- The showcase page.
+
 ## 2.2.1 (2026-11-08)
 
 - **Star Citizen folder in Settings.** The app window's Settings shows the copy
@@ -79,7 +197,7 @@ before tagging a release.
   the PC's name, the deck's port and SpoolUp's version, skipping VPN and
   virtual adapters. Settings → Network → **Let
   the SpoolUp app find this PC** in the app window turns it off.
-- **An iPhone and iPad app is on the way** (see [docs/IOS.md](docs/IOS.md)):
+- **An iPhone and iPad app is on the way** (see [docs/IOS.md](https://github.com/xattribution/SpoolUp/blob/v2.2.1/docs/IOS.md)):
   it finds your PC by itself, pairs with the QR code, keeps the screen on and
   includes an offline demo. The deck is ready for it already: inside either
   app it plays the device's own haptics, Deck settings gets **Switch PC**

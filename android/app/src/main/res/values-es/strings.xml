@@ -1,7 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="scan_title">Escanea el código QR</string>
     <string name="scan_hint">Apunta la cámara al código QR de la ventana de SpoolUp en tu PC.</string>
     <string name="scan_cancel">Cancelar</string>
-    <string name="scan_no_camera">Para escanear hace falta la cámara. Permítela en los ajustes de Android para SpoolUp, o escribe la dirección del PC.</string>
+    <string name="scan_no_camera">Para escanear hace falta la cámara. Permítela para SpoolUp en los ajustes de Android, o escribe la dirección del PC.</string>
     <string name="scan_not_spoolup">Ese código QR no es una dirección de SpoolUp en tu red doméstica.</string>
+
+    <string name="l_tagline">El panel de control para tu cabina</string>
+    <string name="l_searching">Buscando SpoolUp en tu red…</string>
+    <string name="l_searching_sub">Abre SpoolUp en tu PC de juego. Aparecerá aquí solo.</string>
+    <string name="l_found_title">En tu red</string>
+    <string name="l_saved_title">Usados antes</string>
+    <string name="l_not_seen">Ahora no está en la red</string>
+    <string name="l_paired">Emparejado</string>
+    <string name="l_new_pc">Toca para conectar</string>
+    <string name="l_older">Este PC tiene un SpoolUp antiguo. Actualízalo para conectar.</string>
+    <string name="l_opening">Abriendo %1$s…</string>
+    <string name="l_opening_not">Elegir yo</string>
+    <string name="l_finding">Buscando %1$s…</string>
+    <string name="l_connecting">Conectando con %1$s…</string>
+    <string name="l_cancel">Cancelar</string>
+    <string name="l_help_title">Aún no se ha encontrado ningún PC con SpoolUp</string>
+    <string name="l_help_running">¿Está SpoolUp abierto en el PC? Su icono está en la bandeja de la barra de tareas.</string>
+    <string name="l_help_wifi">¿Están este dispositivo y el PC en la misma red Wi-Fi?</string>
+    <string name="l_help_qr">O escanea el código QR de la ventana de SpoolUp en el PC.</string>
+    <string name="l_scan">Escanear código QR</string>
+    <string name="l_enter">Escribir dirección</string>
+    <string name="l_demo">Probar la demo</string>
+    <string name="l_demo_sub">Sin PC</string>
+    <string name="l_addr_label">La dirección del PC</string>
+    <string name="l_addr_hint">192.168.1.20:8765</string>
+    <string name="l_addr_open">Conectar</string>
+    <string name="l_p_empty">Escribe la dirección que muestra la ventana de SpoolUp.</string>
+    <string name="l_p_not_http">Las direcciones de SpoolUp empiezan por http://, no https://.</string>
+    <string name="l_p_not_local">Esa no es una dirección de tu red doméstica.</string>
+    <string name="l_p_ipv6">Usa la dirección IPv4 del PC, como 192.168.1.20.</string>
+    <string name="l_p_bad_port">Ese puerto no es correcto. SpoolUp usa el 8765 si no lo cambiaste.</string>
+    <string name="l_n_unreachable">%1$s no respondió en %2$s. ¿Está SpoolUp abierto allí?</string>
+    <string name="l_n_not_found">No se encontró %1$s en tu red.</string>
+    <string name="l_n_not_core">%1$s responde, pero no con SpoolUp 3. Actualiza SpoolUp en ese PC.</string>
+    <string name="l_n_last_away">%1$s no está en la red ahora. Se abrirá solo cuando vuelva.</string>
+    <string name="l_lost_title">Esperando a %1$s</string>
+    <string name="l_lost_sub">El panel no se pudo cargar. SpoolUp se reconecta solo en cuanto vuelva el PC.</string>
+    <string name="l_lost_other">Elegir otro PC</string>
+    <string name="l_leave_title">¿Salir del panel?</string>
+    <string name="l_leave_sub">Cambia a otro PC o cierra SpoolUp.</string>
+    <string name="l_leave_stay">Quedarme</string>
+    <string name="l_leave_switch">Cambiar de PC</string>
+    <string name="l_leave_close">Cerrar SpoolUp</string>
+    <string name="l_forget">Olvidar</string>
+    <string name="l_version">Versión %1$s</string>
+    <string name="l_fan">Un proyecto de fans, sin relación con Cloud Imperium Games.</string>
 </resources>

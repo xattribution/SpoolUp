@@ -99,6 +99,7 @@ func (a *App) session(id string) *session {
 }
 
 func (a *App) onMessage(c *hub.Client, data []byte) {
+	defer a.recoverConn(c)
 	s := a.session(c.ID)
 	if s == nil {
 		return
@@ -119,13 +120,15 @@ func (a *App) onMessage(c *hub.Client, data []byte) {
 	case "act":
 		owner := c.ID
 		go func() {
-			defer func() {
-				if r := recover(); r != nil {
-					a.releaseAll("crash")
-					panic(r)
-				}
-			}()
+			defer a.recoverConn(c)
 			r := a.disp.Press(a.ctx, owner, m.ID, dispatch.PhaseOf(m.Ph))
+			// The device may have gone while this press was on its way: its
+			// close already let go of what it held, so a hold made after
+			// that must come up here or it would stay down.
+			if a.session(owner) == nil {
+				a.disp.ReleaseOwner(owner, keys.WhyGone)
+				return
+			}
 			_ = c.SendRaw(ackMessage(m.N, r))
 		}()
 	case "hb":
@@ -151,6 +154,22 @@ func (a *App) onMessage(c *hub.Client, data []byte) {
 		// depends on it yet.
 	}
 }
+
+// recoverConn contains a panic to the one connection it happened on: that
+// connection's keys come up, it is closed, and the core and every other
+// device carry on.
+func (a *App) recoverConn(c *hub.Client) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	a.disp.ReleaseOwner(c.ID, keys.WhyGone)
+	a.log.errorf("a message from a device failed (%v); its keys were released and it was disconnected", r)
+	c.Close(closeInternal, "internal error")
+}
+
+// closeInternal is WebSocket's "internal error" close code.
+const closeInternal = 1011
 
 func rawOrNull(n json.RawMessage) []byte {
 	if len(n) == 0 {

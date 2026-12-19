@@ -86,10 +86,11 @@ function makeStep(s) {
   const ico = h("span", { class: "st-ico" });
   const title = h("b", { class: "st-title" });
   const text = h("p", { class: "st-text" });
+  const list = h("ol", { class: "st-list", hidden: true });
   const err = h("p", { class: "st-err", role: "alert", hidden: true });
   const actBox = h("div", { class: "st-act" });
-  const li = h("li", { class: "step" }, ico, h("div", { class: "st-main" }, title, text, err), actBox);
-  li._ = { ico, title, text, err, actBox, btn: null, undo: null, glyph: null };
+  const li = h("li", { class: "step" }, ico, h("div", { class: "st-main" }, title, text, list, err), actBox);
+  li._ = { ico, title, text, list, err, actBox, btn: null, undo: null, glyph: null, listKey: "" };
   return li;
 }
 
@@ -112,6 +113,11 @@ function updateStep(li, s, handlers) {
   }
   if (s.note) text += " " + t(...s.note);
   setText(r.text, text);
+  // A few numbered steps to take elsewhere (in the game), when the row has them.
+  const items = (s.list || []).map((p) => t(...p));
+  const listKey = items.join("|");
+  if (r.listKey !== listKey) { r.listKey = listKey; r.list.replaceChildren(...items.map((x) => h("li", { text: x }))); }
+  show(r.list, items.length > 0);
 
   // One action, kept across updates so a running request keeps its spinner.
   const want = s.action ? s.action.route + "|" + s.action.key : "";

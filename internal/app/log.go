@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,7 @@ func newLogRing(out io.Writer) *logRing {
 }
 
 func (l *logRing) add(level, format string, args ...any) {
-	text := strings.TrimSpace(fmt.Sprintf(format, args...))
+	text := scrubSecrets(strings.TrimSpace(fmt.Sprintf(format, args...)))
 	now := time.Now()
 	l.mu.Lock()
 	l.lines[l.next] = LogLine{At: now.UnixMilli(), Level: level, Text: text}
@@ -66,4 +67,16 @@ func (l *logRing) snapshot() []LogLine {
 	out := make([]LogLine, 0, logLines)
 	out = append(out, l.lines[l.next:]...)
 	return append(out, l.lines[:l.next]...)
+}
+
+// secretRe finds a pair code or token in a URL or header, in case one ever
+// reaches a log line through an error message: the log is shown in the Bridge
+// and goes into diagnostics.
+var secretRe = regexp.MustCompile(`(?i)([?&](?:pair|k)=|Bearer\s+)[^\s&"']+`)
+
+func scrubSecrets(s string) string {
+	if !strings.ContainsAny(s, "=B") {
+		return s
+	}
+	return secretRe.ReplaceAllString(s, "${1}…")
 }

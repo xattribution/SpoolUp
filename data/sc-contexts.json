@@ -1,5 +1,5 @@
 {
-  "note": "Which Star Citizen actionmaps are active together. A key combo bound to two actions in one context fires both in-game; vehicle and on-foot maps never are, and global maps work in both. Used by tools/make-profile.js and the merged keybind profile in server.js. A map not listed counts as global, so it is checked against everything.",
+  "note": "Which Star Citizen actionmaps are active together. A key combo bound to two actions in one context fires both in-game; vehicle and on-foot maps never are, and global maps work in both. Used to place the optional keybind profile's keys (internal/profile). A map not listed counts as global, so it is checked against everything.",
   "contexts": {
     "lights_controller": "vehicle",
     "seat_general": "vehicle",

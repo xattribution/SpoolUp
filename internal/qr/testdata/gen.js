@@ -1,7 +1,11 @@
 "use strict";
 const fs = require("fs"), path = require("path");
-// Regenerates the golden matrices from the 2.x qr.js: node internal/qr/testdata/gen.js
-const qr = require(path.join(__dirname, "../../../qr.js"));
+// Regenerates the golden matrices from SpoolUp 2's qr.js, which 3.0 no longer ships. Take it
+// from the last 2.x release first:
+//   git show v2.2.1:qr.js > qr-v2.js
+//   node internal/qr/testdata/gen.js qr-v2.js
+if (!process.argv[2]) { console.error("Usage: node internal/qr/testdata/gen.js <SpoolUp 2's qr.js>"); process.exit(1); }
+const qr = require(path.resolve(process.argv[2]));
 
 const out = __dirname;
 const cases = {

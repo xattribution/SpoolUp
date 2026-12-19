@@ -4,7 +4,7 @@
     <style name="Theme.SpoolUp" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:colorBackground">@color/ground</item>
-        <item name="android:colorAccent">@color/icon_line</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>

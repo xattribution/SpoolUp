@@ -53,9 +53,9 @@ export function annunciators(model, api) {
       if (l.level === "minor" || l.level === "major") n++;
     });
     const worst = v.lamps.some((l) => l.level === "major") ? "major" : n ? "minor" : null;
-    setText(say, !v.has ? L(api, "unknownLamps") : n ? L(api, "attention", { n }) : L(api, "nominal"));
-    setData(say, "level", worst);
-    setData(p.el, "level", worst);
+    setText(say, !v.has || !v.live ? L(api, "unknownLamps") : n ? L(api, "attention", { n }) : L(api, "nominal"));
+    setData(say, "level", v.live ? worst : null);
+    setData(p.el, "level", v.live ? worst : null);
   });
   return p.el;
 }
@@ -141,8 +141,8 @@ export function instruments(model, api) {
     nG.update(fmt.gforce(v.g), v.g > 6 ? "danger" : v.g > 4 ? "caution" : null);
     setText(gmax, v.gmax != null ? `max ${fmt.gforce(v.gmax).v}` : "");
     nR.update(v.space ? { v: "—", u: "", unknown: true } : fmt.altitude(v.ralt));
-    setText(p.meta, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed") : t("airborne"));
-    setData(p.meta, "tone", v.landed ? "ok" : null);
+    setText(p.meta, !v.live ? t("unknown") : !v.has ? t("noShip") : v.landed ? t("landed") : t("airborne"));
+    setData(p.meta, "tone", v.live && v.landed ? "ok" : null);
   });
   return p.el;
 }
@@ -162,7 +162,7 @@ export function gear(model, api) {
     s("path", { d: "M30 76 H90", class: "gr-ground" }));
   const word = h("b", { class: "gr-word" }), sub = h("span", { class: "gr-sub" });
   const a = model.actions.gear;
-  const sl = a ? slider(api, { axis: "y", labels: [t("dep.up"), t("dep.down")], cls: "sl-gear", aria: a.label, commit: () => model.press("gear") }) : null;
+  const sl = a ? slider(api, { axis: "y", labels: [api.icon("up", "sl-chev"), api.icon("down", "sl-chev")], cls: "sl-gear", aria: a.label, commit: () => model.press("gear") }) : null;
   const vtol = toggleRow(api, model, "vtol", { label: "VTOL", words: [t("dep.down"), t("dep.up")] });
   const atc = tile(api, model, "atc", { label: t("atc"), cls: "tl-text" }), dock = tile(api, model, "dock", { label: t("dock"), cls: "tl-text" });
   p.body.append(
@@ -172,7 +172,8 @@ export function gear(model, api) {
     const g = v.gear;
     setData(p.el, "g", g || "u");
     setText(word, g ? t("dep." + g) : "—");
-    setText(sub, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed")
+    setData(word, "long", word.textContent.length > 8 ? "1" : null);
+    setText(sub, !v.live ? t("unknown") : !v.has ? t("noShip") : v.landed ? t("landed")
       : v.nearGround && v.ralt != null ? `${t("ralt")} ${fmt.text(fmt.altitude(v.ralt))}` : t("airborne"));
     if (sl) sl.set({ pos: g ? (g === "down" || g === "lowering" ? 1 : 0) : null, trans: g === "lowering" || g === "raising", known: g != null });
     if (vtol) { setData(vtol.el, "hide", v.hasVtol === false ? "1" : null); vtol.update(v.act.vtol, v.vtol ? t("dep." + v.vtol) : null); }
@@ -200,6 +201,7 @@ export function ifcs(model, api) {
   const p = sheet(api, model);
   const list = h("div", { class: "if-list" }), foot = h("p", { class: "if-foot" });
   const rows = new Map();
+  const lamp = toggleRow(api, model, "lamp", { label: model.actions.lamp ? model.actions.lamp.short : "" });
   p.body.append(list, foot);
   model.on((v) => {
     for (const it of v.items) {
@@ -218,8 +220,11 @@ export function ifcs(model, api) {
       if (x.read) { setData(x.el, "on", on == null ? null : String(on)); setText(x.w, word); }
       else x.update({ on, known: on != null, assumed: false }, word, it.key === "coupled" && on === false ? "caution" : null);
     }
-    setData(list, "n", String(v.items.length));
-    setText(p.meta, v.lamp ? "LAMP" : "");
+    if (lamp) {
+      if (!lamp.el.parentNode) list.append(lamp.el);
+      lamp.update({ ...v.act.lamp, on: v.lamp, known: v.lamp != null });
+    }
+    setData(list, "n", String(v.items.length + (lamp ? 1 : 0)));
   });
   return p.el;
 }

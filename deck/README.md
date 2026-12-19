@@ -15,6 +15,14 @@ node deck/dev-server.mjs 8796 --pairing   # answers /api/pair as an unpaired cor
 `?demo=<scene>` starts at a scene (`hangar takeoff combat missile quantum travel arrival
 landing onfoot mining salvage gunner keys offline`); `&pause` freezes the story there.
 
+Links can set things for one visit without saving them (demos, tests, screenshots):
+`?theme=<id>`, `?lang=en|es|fr|de`, `?station=<id>` (also stops following the game for that
+visit, so the station stays), `?calm`, `?large`, `?coach` (the first-run tour again). `?preview` is
+a theme card's live mini deck: the demo, silent, motionless, saving nothing.
+
+```n/?demo=combat&pause&theme=ironclad&station=combat&lang=de
+```
+
 ## Layout
 
 | path | role |
@@ -24,20 +32,22 @@ landing onfoot mining salvage gunner keys offline`); `&pause` freezes the story 
 | `js/deck.js` | builds the theme API, mounts the shell, renders a station's widgets |
 | `js/core/conn.js` | WebSocket client: pairing (QR code, approve-on-PC), token per PC, heartbeats, reconnects, latency |
 | `js/core/store.js` | the state tree with path subscriptions, `snap` and dotted `p` patches, frame-batched |
-| `js/core/actions.js` | the catalog, `press` (one `act`), holds with guaranteed release, acks |
-| `js/core/input.js` | touch gestures: tap on pointer down, hold, hold-to-arm, slide, flick, swipe paging |
+| `js/core/actions.js` | the catalog, `press` (one `act`), holds with guaranteed release, `commit` (confirm-style gestures), acks |
+| `js/core/actions.test.mjs`, `alerts.test.mjs` | node tests: the press paths with a fake connection and clock; alert silence vs dismiss |
+| `js/core/check-models.mjs` | node check: catalog, stations, widget models and PROTOCOL §4 agree |
+| `js/core/input.js` | touch gestures: tap on pointer down (or up, in scrollers), hold, hold-to-arm, slide, flick, radial, swipe paging |
 | `js/core/rules.js` | the alert rule evaluator shared (by contract) with the Go core; semantics at its top |
-| `js/core/alerts.js` | the active alert list: severity order, momentary vs latched, dismiss |
+| `js/core/alerts.js` | the active alert list: severity order, momentary vs latched, silence vs dismiss |
 | `js/core/stations.js` | stations and following the game |
 | `js/core/demo.js` | the simulated game (a fake core speaking the protocol), loaded only in demo |
 | `js/core/sound.js`, `haptics.js`, `wake.js` | Web Audio UI sounds, vibration / app haptics, keep-screen-on |
 | `js/core/settings.js`, `i18n.js`, `format.js`, `icons.js`, `theme.js`, `util.js` | settings, translations, HUD number formats, icons, theme loader, helpers |
 | `js/widgets/*.js` | widget **models**: the theme-independent logic of each widget kind |
 | `js/base-views/index.js` | a plain view for every kind, used for any kind a theme leaves out |
-| `js/screens/*.js` | pairing, splash, connection lost, settings sheet |
-| `css/base.css` | fonts, tokens' defaults, the screens and the base views |
+| `js/screens/*.js` | pairing, splash, connection lost, settings sheet, theme cards, the first-run tour |
+| `css/base.css` | fonts, tokens' defaults, the screens and the base views (every class `su-`) |
 | `i18n/extras.json` | the deck's own strings in en, es, fr, de |
-| `themes/themes.json` | installed themes (with preview colors for Settings) |
+| `themes/themes.json` | installed themes (preview colors and a one-line blurb for the theme cards) |
 | `themes/meridian/` | the reference theme |
 | `fixtures/actions.json` | a stand-in catalog, used only if `data/actions.json` can't be loaded |
 | `fonts/` | Saira and Saira Semi Condensed, latin subsets, OFL ([LICENSES.md](fonts/LICENSES.md)) |
@@ -57,8 +67,19 @@ Data comes from `data/` (served at `/data/`): `actions.json` (the catalog), `sta
 - **Unknown is not off.** `null`/absent state means not known. Draw it differently (Meridian
   hatches it). Assumed states (`act[k].assumed`) are guesses: draw them differently too
   (Meridian dashes them).
-- Animate `transform` and `opacity`; respect `prefers-reduced-motion` (`api.smooth` already
+- **Stale is not live.** `model.value.live` is false while telemetry isn't live *or* the deck
+  has lost the PC (`deck.link` not `open`); draw live readouts in your unknown style then.
+- Animate `transform` and `opacity`; respect reduced motion (`api.reducedMotion()`: the
+  system's setting or Settings → Reduce motion, `html.reduce-motion`; `api.smooth` already
   does). No blur or filters on many elements.
+- **Flashing is at most 2 Hz**, and with Settings → Calm alerts (`html.calm-alerts`,
+  `api.calm()`) nothing flashes, pulses or strobes: alerts and ambients use steady colors.
+- **Color is never the only signal**: on/off, severity and unknown also differ in shape,
+  label or pattern.
+- **Larger text** (`html.large-text`, `--scale` = 1.125): size text in `rem` or multiply by
+  `var(--scale)`. Touch targets stay at least 48 px.
+- The core's own classes are all `su-…` (screens, settings sheet, base views); keep your
+  theme's classes under its own prefix.
 
 ## Writing a theme
 
@@ -82,8 +103,9 @@ A theme is a folder `themes/<id>/` with `theme.js` and `theme.css`, added to
 | `views` | no | `{kind: (model, api) => HTMLElement}`; any kind left out uses the base view |
 | `presentAlerts(api, shell)` | no | shows alerts; returns `{destroy()}` |
 | `ambient(api, root)` | no | ambient effects; returns `{destroy()}` |
-| `sounds` | no | sound palette: `{name: [tone…]}`, tone = `{wave, f: hz | [from, to], len, level, at, attack, lp}` (seconds, 0..1). Names the core plays: `tap ok refused arm armed nav info caution warning critical online offline`; add your own and call `api.sound(name)`. |
+| `sounds` | no | sound palette: `{name: [tone…]}`, tone = `{wave, f: hz | [from, to], len, level, at, attack, lp}` (seconds, 0..1). Names the core plays: `tap ok refused arm armed nav info caution warning critical online offline`; add your own and call `api.sound(name)`. `tap` is played for every press; a theme whose controls make their own sounds sets `tap: null` (or binds those controls with `sound: false`), so nothing plays twice. |
 | `haptics` | no | vibration patterns `{kind: [ms…]}` for the same names |
+| `strings` | no | the theme's own words: `{en: {key: text}, es: {…}, fr: {…}, de: {…}}`, kept under the theme's namespace (`<id>.<key>`); read them with `api.tt(key, args)`, which falls back to the deck's key of the same name |
 
 ### The shell
 
@@ -115,24 +137,29 @@ columns form are the shell's choice. Use `api.stations.list/current/suggested/fo
 state      api.store.get(path)                read the state tree (PROTOCOL §4; plus deck.link,
            api.store.on(path, fn)             deck.latency, deck.pc). "ship.*" watches a subtree.
            api.link()                         {game, telemetry, actions, keys, focus, conn, latency, pc, demo}
-pressing   api.bind(el, opts)                 make a control (see input modes below)
+pressing   api.bind(el, opts) → {cancel(), unbind()}   make a control (input modes below)
            api.press(id, ph?)                 one act; resolves with {ok, via, err}
-           api.hold(id) → release()
+           api.hold(id) → release()           `down` now, `up` once at release()
+           api.commit(id)                     one press for a confirm-style gesture (below)
            api.onAck(id, fn) / api.onAck(fn)  acks: {id, ok, via: "game"|"keys", err}
-           api.action(id)                     catalog entry; api.actionState(id) → {on, trans, assumed, known, stateless}
+           api.action(id)                     catalog entry; api.actionState(id) → {on, trans, assumed, known, stateless, na}
            api.label(id)                      localized label
-alerts     api.alerts.list() / top() / ack(id) / pref(sev) / on("change"|"raise", fn)
+alerts     api.alerts.list() / top() / loud() / silence(id) / ack(id) / pref(sev) / on("change"|"raise"|"silence", fn)
 stations   api.stations (above), api.on("station"|"following"|"size", fn), api.size {cls, orient, w, h}
 feedback   api.sound(name), api.haptic(kind)
-text       api.t(key, args), api.tr(entry, field), api.lang(), api.fmt.* (below)
+text       api.t(key, args), api.tt(key, args) (the theme's strings), api.tr(entry, field), api.lang(), api.fmt.* (below)
 drawing    api.h(tag, attrs, ...kids), api.s(svgTag, …), api.icon(name, cls)
            api.setText / setAttr / setData / setStyle / toggle  (write only on change)
            api.smooth(initial, apply, {tau, wrap}) → {set(v)}   eased values at 60 fps
-           api.arcPath(cx, cy, r, a0, a1), api.polar(...), api.clamp, api.isNum, api.reducedMotion()
+           api.arcPath(cx, cy, r, a0, a1), api.polar(...), api.clamp, api.isNum
+           api.reducedMotion(), api.calm()    reduce motion / calm alerts (settings or system)
            api.lamp(v) → {level: "ok"|"off"|"minor"|"major"|null, flash}
 reuse      api.baseView(model), api.actionButton(model, key, opts), api.emptyState(kind), api.view(model)
 other      api.settings.get/set/on, api.openSettings(), api.demo (scene control or null), api.themes
 ```
+
+Settings a theme reads: `large` (`--scale`), `left` (`html.left-handed`), `dim` (`--night`),
+`calm` (`html.calm-alerts`), `reduce` (`html.reduce-motion`), `follow`, `sounds`, `haptics`.
 
 Subscriptions made through `api` while a view is built are dropped when the station changes,
 so views don't need cleanup. Formats (`api.fmt`) return `{v, u, unknown?}`: `distance` (m,
@@ -144,13 +171,34 @@ and `text(x)` to join.
 
 | mode | fires | options |
 |---|---|---|
-| `tap` | `onFire` on pointer **down**, once per touch | |
-| `hold` | `onDown` at the touch, `onUp` at release/cancel (always once) | |
-| `arm` | `onFire` after `ms` held inside the element; early release or sliding off cancels | `ms`, `onProgress(0..1)`, `onArmStart`, `onCancel`, `onDone` |
-| `slide` | `onFire` after dragging `dist` px along `axis` | `axis: "x"|"y"`, `dist`, `onProgress` |
-| `flick` | `onFire` on a quick stroke of `dist` px along `axis` in direction `dir` (−1 up/left) | `axis`, `dist`, `dir`, `onProgress` |
+| `tap` | `onFire(e, {tap})` on pointer **down**, once per touch | `scrollable: true`: fires on pointer **up** instead, only if the pointer stayed within ~10 px and the scroller under it didn't scroll (for controls inside a native scroller; elsewhere keep the default) |
+| `hold` | `onDown` at the touch, `onUp(end)` at release/cancel (always once) | |
+| `arm` | `onFire` after `ms` held inside the element; early release or sliding off cancels | `ms`, `onProgress(0..1)`, `onArmStart`, `onCancel(end)`, `onDone(end)` |
+| `slide` | `onFire(e, {dir})` once after dragging `dist` px in `dir` | `dir: "right" \| "left" \| "up" \| "down" \| "both-x" \| "both-y"` (`both-*` locks to the way the finger first goes and reports it), `dist`, `onProgress(0..1, dir)`, `onCancel(end)`, `onDone(end)`. (`axis: "x"\|"y"` with a signed `dist` still works.) |
+| `flick` | `onFire(e, {tap: false, dir})` on a quick stroke of `dist` px along `axis` in direction `dir` (−1 up/left, or a word) | `axis`, `dist`, `dir`, `onProgress`; `tap: true`: a short still touch also fires, as `onFire(null, {tap: true})` |
+| `radial` | `onOpen({x, y})` at the touch, `onMove({x, y, angle, dist, dx, dy})` while moving, then exactly one of `onChoose(end)` (released) or `onCancel(end)` (pointercancel, blur, page hidden, `cancel()`, or released inside `minDist`) | `minDist`; `angle` is degrees from up, clockwise |
+
+Every mode also calls `onEnd(end)` last; `end` is `{canceled, x, y, dx, dy, duration}` (plus
+`dir` for slide, `angle`/`dist` for radial). Everything a gesture fires counts as the same
+deliberate touch, and binding an element again replaces its old binding (a control can change
+mode). `api.bind` also takes `sound: false | "name"` and `haptic: false | "name"`: the feedback
+for presses made by that control (`false` when the theme plays its own).
 
 Use `arm` (or `slide`) for anything with `tone: "danger"` (`model.actions[k].guard` says so).
+
+**Confirm-style gestures and how long a press is.** A catalog action with `mode: "hold"` is
+sent to the game as one trigger held for as long as `down`..`up` lasted (PROTOCOL §5); a bare
+`tap` of it is a press with no duration, which for some actions (quantum engage: Star Citizen
+wants the key held) does little. So:
+
+- a control the player holds → `api.hold(id)` / `model.hold(key)`: `down` at the touch, `up` at
+  release;
+- a gesture that commits (slide to confirm, hold to fill) → `api.commit(id)` /
+  `model.commit(key)`: for a `hold` action, `down` at the commit and `up` after the catalog's
+  `ms` (800 ms without one), from a timer that only ends that one press; losing the page,
+  focus or the connection sends the `up` at once; a second commit while it's down is ignored.
+  For `timed` and `tap` actions it is one `tap` (the core gives `timed` its duration);
+- anything else → `press`.
 
 ### Widget models
 
@@ -160,10 +208,11 @@ Use `arm` (or `slide`) for anything with `tone: "danger"` (`model.actions[k].gua
 model.kind, model.spec, model.title (localized), model.size, model.prio
 model.actions[key]  {id, label, short, icon, tone, mode, ms, keys, missing, guard}
 model.value         derived values for the kind (below) plus:
-  value.live          telemetry is live (false: readouts unknown, controls still work by keys)
-  value.act[key]      live state of each action: {on: bool|null, trans, assumed, known, stateless}
+  value.live          telemetry is live and the deck hears the PC (false: readouts unknown,
+                      controls still work by keys)
+  value.act[key]      live state of each action: {on: bool|null, trans, assumed, known, stateless, na}
 model.on(fn)        fn(value, prev) now and on every change (≤ once per frame)
-model.press(key, ph?) / model.hold(key) → release()
+model.press(key, ph?) / model.hold(key) → release() / model.commit(key)
 model.describe()    a generic description, what the base view draws
 ```
 
@@ -196,11 +245,61 @@ model.describe()    a generic description, what the base view draws
 ### Alerts
 
 `api.alerts.on("change", list => …)` gives visible alerts, most severe first; each is
-`{id, key, sev, label (localized text), text, args, at, ttl}`. `on("raise", a)` fires once
-when one turns on: play `api.sound(a.sev)` / `api.haptic(a.sev)` if `api.alerts.pref(a.sev)`
-allows. `api.alerts.ack(id)` dismisses one here. Warnings must never cover controls.
+`{id, key, sev, label (localized text), text, args, at, ttl, latched, silenced}`. `on("raise",
+a)` fires once when one turns on: play `api.sound(a.sev)` / `api.haptic(a.sev)` if
+`api.alerts.pref(a.sev)` allows. Warnings must never cover controls.
+
+Two different things a player does to an alert:
+
+- **Silence** (`api.alerts.silence(id)`, e.g. a master caution press): no more sound,
+  vibration or flashing, but it stays listed while its condition holds, drawn quietly (steady).
+- **Dismiss** (`api.alerts.ack(id)`): a momentary alert (`ttl` > 0) goes away here and the core
+  is told; a latched alert (`latched`, `ttl` 0) can't go while its condition holds, so it is
+  silenced instead.
+
+An alert that comes back, or gets worse, is loud again. `api.alerts.top()` is the highest
+severity shown, `loud()` the highest not silenced (what should still flash or sound).
+
+## Inside the SpoolUp apps
+
+The Android and iOS apps load the deck in a web view and expose `window.SpoolUpApp`. When it is
+there the deck uses it, else the browser's own means:
+
+| method | used for | browser fallback |
+|---|---|---|
+| `getToken(pcId)`, `setToken(pcId, token)`, `clearToken(pcId)` | the device token per PC | `localStorage` |
+| `deviceName()` | the name the PC shows when pairing | a guess from the user agent |
+| `haptic(kind)` | vibration | `navigator.vibrate` |
+| `keepAwake(on)` | keep the screen on (follows Settings → Keep screen on) | Wake Lock, else a silent video |
+| `switchPC()` | Settings → Switch PC opens the app's PC chooser | forget this PC's token and pair again |
+
+Any of them may answer at once or with a Promise.
+
+## Sleep, Wi-Fi and stale values
+
+Tablets sleep and Wi-Fi blinks; the deck must never show old values as live. No message from
+the core for 3 s marks the link lost (`deck.link` = `lost`): held controls are released,
+`link.telemetry` becomes `stale` until the next snap and `value.live` goes false, so live
+readouts draw as unknown. At 5 s the socket is dropped and opened again. Coming back to the
+front (`visibilitychange`, `pageshow`, `online`) reconnects at once, which brings a fresh
+`snap`.
+
+## The first-run tour and theme cards
+
+The first time a deck opens paired it shows three short cards (`js/screens/coach.js`): live
+state, stations following the game, and picking a look. Skippable, shown once (`?coach` shows
+it again). The theme cards there and in Settings (`js/screens/themecard.js`) show each theme's
+live mini deck: the deck itself in a scaled frame with `?preview`.
 
 ## Checking
 
-`node --check` every file; the screenshots and interaction checks used while building
-Meridian live in `.audit/deck/` (headless Edge over the DevTools protocol), not in `deck/`.
+```
+node --check <every changed file>
+node deck/js/core/rules.test.mjs       # the alert rules against data/alerts.tests.json
+node deck/js/core/actions.test.mjs     # tap / hold / commit / interruption, with a fake connection
+node deck/js/core/alerts.test.mjs      # silence vs dismiss
+node deck/js/core/check-models.mjs     # catalog, stations, widget models and PROTOCOL §4 agree
+```
+
+The screenshots and interaction checks used while building the themes live in `.audit/`
+(headless Edge over the DevTools protocol), not in `deck/`.

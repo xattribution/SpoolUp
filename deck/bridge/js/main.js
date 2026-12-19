@@ -8,6 +8,7 @@ import { mountStatus } from "./status.js";
 import { mountConnect } from "./connect.js";
 import { mountLog } from "./log.js";
 import { mountSheets, chooseFolder } from "./sheets.js";
+import { act, toast } from "./kit.js";
 
 const app = document.getElementById("app");
 const REPO = "https://github.com/xattribution/SpoolUp";
@@ -23,7 +24,8 @@ let langPickedAt = 0; // a language just picked here wins over a status that has
 function build() {
   app.replaceChildren();
   const pcName = h("span", { class: "tb-pc" });
-  const update = h("a", { class: "tb-update", hidden: true, target: "_blank", rel: "noopener noreferrer", href: REPO + "/releases/latest" }, icon("spark", "tb-update-ico"), h("span"));
+  // Test mode (--dry-run, --demo) is said on every screen: nothing reaches the game.
+  const dry = h("span", { class: "tb-dry", hidden: true, role: "status" }, icon("info", "tb-dry-ico"), h("span"));
   const nav = (id, ico, key) => {
     const b = h("button", { type: "button", class: "tb-btn", "data-sheet": id }, icon(ico, "tb-ico"), h("span", { text: t(key) }));
     b.addEventListener("click", () => (ui.sheets.current() === id ? ui.sheets.close() : ui.sheets.open(id)));
@@ -31,21 +33,28 @@ function build() {
   };
   const top = h("header", { class: "topbar" },
     h("div", { class: "brand" }, mark("brand-mark"), h("span", { class: "brand-name", text: "SpoolUp" }), pcName),
-    h("nav", { class: "tb-nav" }, update, nav("lights", "bulb", "top.lights"), nav("settings", "gear", "top.settings"), nav("about", "shield", "top.about")));
+    h("nav", { class: "tb-nav" }, dry, nav("lights", "bulb", "top.lights"), nav("settings", "gear", "top.settings"), nav("about", "shield", "top.about")));
   const banner = h("div", { class: "banner", role: "status", hidden: true }, h("i", { class: "spin" }), h("span"));
+  // A new version: one quiet row; nothing is downloaded or installed by SpoolUp.
+  const updText = h("span", { class: "up-text" });
+  const updNotesBtn = h("button", { type: "button", class: "up-link", "aria-expanded": "false" });
+  const updGet = h("a", { class: "up-link", target: "_blank", rel: "noopener noreferrer", href: REPO + "/releases/latest" });
+  const updNotes = h("pre", { class: "up-notes", hidden: true });
+  const update = h("div", { class: "updrow", hidden: true }, h("div", { class: "up-line" }, icon("spark", "up-ico"), updText, updNotesBtn, updGet), updNotes);
+  updNotesBtn.addEventListener("click", () => { const open = updNotes.hidden; updNotes.hidden = !open; updNotesBtn.setAttribute("aria-expanded", String(open)); });
   const left = h("div", { class: "col col-main" });
   const right = h("div", { class: "col col-side" });
   const main = h("main", { class: "main" }, h("div", { class: "grid" }, left, right));
-  app.append(top, banner, main);
+  app.append(top, update, banner, main);
 
   // "Choose folder…" in the checklist: the core's folder picker, or the typed path in Settings.
-  const statusView = mountStatus(left, { "game/locate": chooseFolderFromChecklist });
+  const statusView = mountStatus(left, { "game/locate": chooseFolderFromChecklist, "profile/install": installProfile });
   const connect = mountConnect(right);
   const log = mountLog(app);
   const sheets = mountSheets(app, { onLanguage: (code) => { langPickedAt = Date.now(); applyLanguage(code, true); } });
   connect.onCelebrate = () => render();
 
-  ui = { top, pcName, update, banner, statusView, connect, log, sheets, main };
+  ui = { top, pcName, dry, update, updText, updNotesBtn, updGet, updNotes, banner, statusView, connect, log, sheets, main };
 }
 
 function render() {
@@ -54,7 +63,14 @@ function render() {
   setText(ui.pcName, status.pc?.name || "");
   const upd = status.update || {};
   show(ui.update, !!upd.available);
-  setText(ui.update.lastChild, t("top.update", { v: upd.version || "" }));
+  setText(ui.updText, t("upd.text", { v: upd.version || "" }));
+  setText(ui.updNotesBtn, t("upd.notes")); show(ui.updNotesBtn, !!upd.notes);
+  setText(ui.updGet, t("upd.get"));
+  if (upd.url) ui.updGet.href = upd.url;
+  setText(ui.updNotes, upd.notes || "");
+  show(ui.dry, !!status.keys?.dryRun);
+  setText(ui.dry.lastChild, t("top.dry"));
+  ui.dry.title = t("st.keys.dry.d");
   ui.statusView.update(status, ctx);
   ui.connect.update(status, ctx);
   ui.log.update(status);
@@ -83,6 +99,14 @@ function stoppedScreen() {
   setTimeout(() => { try { window.close(); } catch { /* not a script-opened window */ } }, 1500);
 }
 document.addEventListener("bridge:stopped", () => { stoppedScreen(); conn.close(); });
+
+/** "Install keybind profile": writes it, then says what moved; the row then shows the in-game steps. */
+async function installProfile(btn, errEl) {
+  const r = await act(btn, "profile/install", btn._a.body || {}, { errEl });
+  if (!r) return;
+  const moved = r.moved || [];
+  toast(moved.length ? t("prof.done.moved", { n: moved.length }) : t("prof.done"));
+}
 
 async function chooseFolderFromChecklist(btn, errEl) {
   const input = { hidden: true, focus() { ui.sheets.open("settings"); const f = document.querySelector(".sheet input.mono"); if (f) { f.hidden = false; f.focus(); } } };

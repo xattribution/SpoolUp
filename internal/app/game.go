@@ -40,6 +40,10 @@ type gameWatch struct {
 	stopBinds   context.CancelFunc
 	passReadAt  time.Time
 	installsSet bool
+
+	// lastTelErr is the last telemetry failure of a client that has gone (or
+	// of the action list), for diagnostics.
+	lastTelErr string
 }
 
 func hex16() string {
@@ -164,7 +168,8 @@ func (a *App) telemetryAddr() string {
 // reloads what depends on the active one: telemetry settings, passphrase,
 // binds.
 func (a *App) refreshInstalls() {
-	if a.o.NoGameFiles {
+	dir := a.cfg.Get().GameDir
+	if a.o.NoGameFiles && dir == "" {
 		return
 	}
 	g := &a.game
@@ -172,7 +177,7 @@ func (a *App) refreshInstalls() {
 	exe := g.exe
 	g.mu.Unlock()
 	var list []scfiles.Install
-	if dir := a.cfg.Get().GameDir; dir != "" {
+	if dir != "" {
 		list = scfiles.FindInstallsIn(dir, exe)
 	} else {
 		list = scfiles.FindInstalls()
@@ -297,6 +302,11 @@ func (a *App) stopTelemetry() {
 	g := &a.game
 	g.mu.Lock()
 	stop, done := g.stopClient, g.clientDone
+	if g.client != nil {
+		if e := g.client.LastError(); e != "" {
+			g.lastTelErr = e
+		}
+	}
 	g.client, g.stopClient, g.clientDone, g.clientAddr = nil, nil, nil, ""
 	g.status, g.gameState = telemetry.Off, telemetry.GameStateUnspecified
 	g.mu.Unlock()
@@ -339,6 +349,9 @@ func (a *App) onTelemetryStatus(c *telemetry.Client, s telemetry.Status) {
 			}
 			if err != nil {
 				a.log.warnf("telemetry: the game's action list: %v", err)
+				a.game.mu.Lock()
+				a.game.lastTelErr = "the action list: " + err.Error()
+				a.game.mu.Unlock()
 				a.disp.SetTriggerable(nil)
 			} else {
 				a.disp.SetTriggerable(list)
@@ -433,6 +446,7 @@ func (a *App) updateLink() {
 	g.mu.Unlock()
 	if changed {
 		a.store.SetLink(l)
+		a.updateLights()
 		a.bridgeChanged()
 	}
 }
@@ -481,6 +495,8 @@ func (a *App) evalAlerts() {
 	var changes []rules.Alert
 	now := time.Now().UnixMilli()
 	a.store.Read(func(t *state.Table) { changes = a.engine.Step(t, now) })
+	// The lights follow the game's context too, which changes without alerts.
+	defer a.updateLightsLocked()
 	if len(changes) == 0 {
 		return
 	}
@@ -497,22 +513,67 @@ func (a *App) evalAlerts() {
 			a.broadcast(data)
 		}
 	}
-	a.updateSeverityLocked()
 }
 
 var sevRank = map[string]int{"info": 1, "caution": 2, "warning": 3, "critical": 4}
 
-func (a *App) updateSeverityLocked() {
+// updateLightsLocked tells the lights what the game looks like now, when it
+// changed. Callers hold alertsMu, so the alerts it reads are the ones sent.
+func (a *App) updateLightsLocked() {
 	top := ""
+	var keys []string
 	for _, al := range a.engine.Active() {
 		if sevRank[al.Sev] > sevRank[top] {
 			top = al.Sev
 		}
+		keys = append(keys, al.Key)
 	}
-	if top != a.topSev {
-		a.topSev = top
-		a.o.Lights.Severity(top)
+	a.topSev = top
+	a.game.mu.Lock()
+	link := a.game.link
+	a.game.mu.Unlock()
+	var v lightView
+	a.store.Read(func(t *state.Table) { v = readLightView(t) })
+	sig := lightSignal(link, v, top, keys)
+	f := &a.lights
+	f.mu.Lock()
+	changed := !f.sent || f.last != sig
+	f.last, f.sent = sig, true
+	f.mu.Unlock()
+	if changed {
+		a.o.Lights.Apply(sig)
 	}
+}
+
+func (a *App) updateLights() {
+	a.alertsMu.Lock()
+	defer a.alertsMu.Unlock()
+	a.updateLightsLocked()
+}
+
+func readLightView(t *state.Table) lightView {
+	b := func(p string) bool { v := t.Lookup(p); return v.Kind == rules.Bool && v.B }
+	s := func(p string) string { return t.Lookup(p).S }
+	var v lightView
+	v.meKnown = t.Lookup("me").Kind == rules.Object
+	v.dead = b("me.dead") || b("me.downed")
+	v.armistice = b("me.loc.armistice")
+	v.seated = s("me.loco") == "seat"
+	v.inShip = t.Lookup("ship").Kind == rules.Object
+	v.quantum = s("ship.q.state") == "travel"
+	v.annHit = annActive(rawNumber(t.Lookup("ship.ann.hit")))
+	v.annMissile = annActive(rawNumber(t.Lookup("ship.ann.misl")))
+	if lv := t.Lookup("ship.shields.level"); lv.Kind == rules.Number {
+		v.shieldsKnown, v.shields = true, lv.N
+	}
+	return v
+}
+
+func rawNumber(v rules.Value) any {
+	if v.Kind == rules.Number {
+		return v.N
+	}
+	return nil
 }
 
 // alertClock evaluates the rules four times a second while telemetry is up

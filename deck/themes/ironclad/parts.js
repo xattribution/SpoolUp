@@ -2,14 +2,15 @@
 // (bat-handle toggles, rockers, illuminated pushbuttons, guard covers, rotary selectors, dials,
 // edgewise meters, LED ladders, drum counters). Every update writes only what changed.
 
-// Legends Ironclad adds to the deck's own strings, in the deck's four languages.
-const LEX = {
-  en: { mc: "Master caution", mw: "Master warning", more: "More", lift: "Lift", engage: "Engage", spool: "Spool", cancel: "Cancel", slide: "Slide", transit: "Transit", nose: "Nose", left: "Left", right: "Right", drag: "Drag", noData: "No data", raise: "Raise", fire: "Fire", cycle: "Cycle", hit: "Hit", fault: "Fault", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Shield gen", master: "Master", levels: "Levels not reported", navFirst: "NAV first", ready: "Ready", travel: "In QT", cool: "Cool", stations: "Stations", lampTest: "Lamp test", refused: "Refused", dist: "Dist", eta: "ETA", qt: "QT fuel", safe: "Safe", cold: "Cold", air: "Air", noAir: "No air", rad: "Rad", aUEC: "aUEC", ack: "Press to silence", downed: "Downed" },
-  es: { mc: "Precaución general", mw: "Alarma general", more: "Más", lift: "Alzar", engage: "Activar", spool: "Cargar", cancel: "Cancelar", slide: "Deslizar", transit: "Tránsito", nose: "Morro", left: "Izq.", right: "Der.", drag: "Arrastrar", noData: "Sin datos", raise: "Subir", fire: "Disparo", cycle: "Ciclar", hit: "Impacto", fault: "Fallo", missile: "Misil", flagOff: "Off", maxG: "Máx", gen: "Gen. escudo", master: "General", levels: "Niveles no informados", navFirst: "NAV antes", ready: "Listo", travel: "En QT", cool: "Enfriar", stations: "Estaciones", lampTest: "Prueba", refused: "Rechazado", dist: "Dist", eta: "Llegada", qt: "Comb. QT", safe: "Seguro", cold: "Frío", air: "Aire", noAir: "Sin aire", rad: "Rad", aUEC: "aUEC", ack: "Pulsa para silenciar", downed: "Abatido" },
-  fr: { mc: "Alerte générale", mw: "Alarme générale", more: "Plus", lift: "Lever", engage: "Engager", spool: "Charger", cancel: "Annuler", slide: "Glisser", transit: "Transit", nose: "Nez", left: "Gauche", right: "Droite", drag: "Tirer", noData: "Sans données", raise: "Renforcer", fire: "Tir", cycle: "Cycler", hit: "Impact", fault: "Panne", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Gén. bouclier", master: "Général", levels: "Niveaux non transmis", navFirst: "NAV d'abord", ready: "Prêt", travel: "En QT", cool: "Refroid.", stations: "Postes", lampTest: "Test", refused: "Refusé", dist: "Dist", eta: "Arrivée", qt: "Carb. QT", safe: "Sûreté", cold: "Froid", air: "Air", noAir: "Sans air", rad: "Rad", aUEC: "aUEC", ack: "Appuyer pour couper", downed: "À terre" },
-  de: { mc: "Hauptvorsicht", mw: "Hauptwarnung", more: "Mehr", lift: "Heben", engage: "Starten", spool: "Laden", cancel: "Abbruch", slide: "Schieben", transit: "Fährt", nose: "Bug", left: "Links", right: "Rechts", drag: "Ziehen", noData: "Keine Daten", raise: "Stärken", fire: "Feuer", cycle: "Weiter", hit: "Treffer", fault: "Defekt", missile: "Rakete", flagOff: "Aus", maxG: "Max", gen: "Schildgen.", master: "Haupt", levels: "Stufen nicht gemeldet", navFirst: "Erst NAV", ready: "Bereit", travel: "Im QT", cool: "Kühlt", stations: "Stationen", lampTest: "Test", refused: "Abgelehnt", dist: "Dist", eta: "Ankunft", qt: "QT-Treibst.", safe: "Gesichert", cold: "Kalt", air: "Luft", noAir: "Keine Luft", rad: "Strahl.", aUEC: "aUEC", ack: "Drücken zum Quittieren", downed: "Kampfunfähig" },
-};
-export const tx = (api, k) => (LEX[api.lang()] || LEX.en)[k] ?? LEX.en[k] ?? k;
+// Legends Ironclad adds to the deck's own strings live in theme.js (`strings`).
+export const tx = (api, k) => api.tt(k);
+
+/** Live readouts are unknown while the deck isn't hearing live telemetry (stale is not live). */
+/** Long one-word legends (German, French) get tighter letter-spacing so they break less. */
+export const fit = (el, n = 9) => { if (Math.max(0, ...String(el.textContent).split(/[\s-]+/).map((w) => w.length)) > n) el.classList.add("is-long"); return el; };
+export const isLive = (v) => v.live !== false;
+/** An action state as it may be shown: a game-reported state goes unknown while stale; assumed (the deck's own guess) stays. */
+export const shown = (v, s) => (v.live === false && s && !s.assumed && !s.stateless ? { ...s, on: null, known: false, trans: false } : s);
 
 /** A panel plate: engraved title, an optional LCD tag at the right, a body. */
 export function panel(api, model, cls = "") {
@@ -74,23 +75,14 @@ function ackFx(api, el, id) {
   });
 }
 
-// The flick gesture has no tap of its own; a short, still touch that ends with a real pointerup
-// (not a cancel) is read as a tap. The window sees pointerup/cancel before the control does.
-const lastEnd = { type: "", id: -1 };
-addEventListener("pointerup", (e) => { lastEnd.type = "up"; lastEnd.id = e.pointerId; }, true);
-addEventListener("pointercancel", (e) => { lastEnd.type = "cancel"; lastEnd.id = e.pointerId; }, true);
+// A flick throws the switch; a short, still tap throws it too (the core's flick `tap`). The
+// control plays its own throw, so the core's default press tick and buzz are off for it.
 function flickOrTap(api, el, opts) {
-  let id = null, x0 = 0, y0 = 0, t0 = 0, moved = 0;
-  el.addEventListener("pointerdown", (e) => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); moved = 0; opts.onStart && opts.onStart(); });
-  el.addEventListener("pointermove", (e) => { if (e.pointerId === id) moved = Math.max(moved, Math.hypot(e.clientX - x0, e.clientY - y0)); });
   const o = {
-    mode: "flick", axis: opts.axis || "y", dist: opts.dist || 26, dir: -1,
+    mode: "flick", tap: true, axis: opts.axis || "y", dist: opts.dist || 26, dir: -1, sound: false, haptic: false,
     onProgress: (p) => opts.onDrag(p),
     onFire: () => { opts.onDrag(null); opts.onFire(); },
-    onCancel: () => {
-      opts.onDrag(null);
-      if (opts.tap !== false && lastEnd.type === "up" && lastEnd.id === id && performance.now() - t0 < 550 && moved < 14) opts.onFire();
-    },
+    onCancel: () => opts.onDrag(null),
   };
   api.bind(el, o);
   return o; // o.dir / o.dist may be changed later: the gesture reads them on every move
@@ -136,7 +128,7 @@ export function toggle(api, model, k, o = {}) {
   const well = h("span", { class: "tg-well" }, h("i", { class: "tg-ring" }), h("i", { class: "tg-sh" }), h("i", { class: "tg-bat" }), h("i", { class: "tg-nut" }), h("i", { class: "tg-tip" }));
   const lp = lamp(api, "tg-lamp");
   const el = h("div", { class: "ic-tgl " + (o.cls || ""), role: "switch", "aria-label": o.label || a.label, title: a.keys ? `${a.label} · ${a.keys}` : a.label },
-    h("b", { class: "tg-lbl", text: o.label || a.short }),
+    fit(h("b", { class: "tg-lbl", text: o.label || a.short })),
     h("span", { class: "tg-pos tg-u", text: o.on || api.t("on") }), well, lp.el,
     h("span", { class: "tg-pos tg-d", text: o.off || api.t("off") }));
   const S = { up: 1, down: -1, mid: 0.08 };
@@ -173,9 +165,9 @@ export function rocker(api, model, k, o = {}) {
   const lp = lamp(api, "rk-lamp");
   const el = h("button", { class: "ic-rk " + (o.cls || ""), type: "button", role: "switch", "aria-label": o.label || a.label },
     h("span", { class: "rk-bez" }, h("span", { class: "rk-sw" }, h("i", { class: "rk-a", text: "I" }), h("i", { class: "rk-b", text: "O" }))),
-    h("span", { class: "rk-foot" }, lp.el, h("b", { class: "rk-lbl", text: o.label || a.short })));
+    h("span", { class: "rk-foot" }, lp.el, fit(h("b", { class: "rk-lbl", text: o.label || a.short }))));
   const sw = switchState(api, model, k, el, (pos, ls) => { setData(el, "pos", pos); setAttr(api, el, pos); lp.set(ls, ls === "caution"); });
-  api.bind(el, { mode: "tap", onFire() { sw.throwTo(sw.pos() !== "up"); api.sound("rocker"); api.haptic("toggle"); model.press(k); } });
+  api.bind(el, { mode: "tap", sound: false, haptic: false, onFire() { sw.throwTo(sw.pos() !== "up"); api.sound("rocker"); api.haptic("toggle"); model.press(k); } });
   return { el, update: (st) => sw.update(st) };
 }
 
@@ -191,14 +183,15 @@ export function push(api, model, k, o = {}) {
   const ind = h("span", { class: "pb-ind" });
   const fill = h("i", { class: "pb-fill" });
   const el = h("button", { class: "ic-pb " + (o.cls || ""), type: "button", "aria-label": o.label || a.label, title: a.keys ? `${a.label} · ${a.keys}` : a.label },
-    h("span", { class: "pb-cap" }, o.icon ? api.icon(o.icon === true ? a.icon : o.icon, "pb-ico") : null, h("b", { class: "pb-lgd", text: o.label || a.short }), ind), fill);
+    h("span", { class: "pb-cap" }, o.icon ? api.icon(o.icon === true ? a.icon : o.icon, "pb-ico") : null, fit(h("b", { class: "pb-lgd", text: o.label || a.short }), 11), ind), fill);
   setData(el, "tone", a.tone !== "neutral" ? a.tone : null);
-  const fire = () => (o.onFire ? o.onFire() : model.press(k));
   const arm = o.arm || (a.guard ? a.guard.ms : 0);
+  // hold-to-fill is a confirm-style gesture: one commit (a `hold` action gets its duration)
+  const fire = () => (o.onFire ? o.onFire() : arm ? model.commit(k) : model.press(k));
   if (arm) {
     el.classList.add("is-arm");
     api.bind(el, {
-      mode: "arm", ms: arm,
+      mode: "arm", ms: arm, sound: false, haptic: false,
       onArmStart: () => { api.haptic("arm"); api.sound("arm"); },
       onProgress: (p) => setStyle(fill, "transform", `scaleY(${p.toFixed(3)})`),
       onFire: () => { api.haptic("armed"); api.sound("armed"); fire(); },
@@ -247,7 +240,7 @@ export function guard(api, inner, o = {}) {
       timer = setTimeout(close, o.ms || 5000);
     },
   });
-  return o.label ? h("div", { class: "ic-guarded" }, h("b", { class: "gd-lbl", text: o.label }), el) : el;
+  return o.label ? h("div", { class: "ic-guarded" }, fit(h("b", { class: "gd-lbl", text: o.label }), 7), el) : el;
 }
 
 /**
@@ -262,7 +255,7 @@ export function rotary(api, pos, angles, onPick, cls = "") {
   const items = pos.map((p, i) => {
     el.insertBefore(h("i", { class: "ro-tk", style: { "--a": angles[i] + "deg" } }), knob);
     const b = h("button", { class: "ro-pos", type: "button", style: { "--a": angles[i] + "deg", "--sx": Math.abs(Math.sin((angles[i] * Math.PI) / 180)).toFixed(3) }, "aria-label": p.label }, h("b", { text: p.label }));
-    api.bind(b, { mode: "tap", onFire: () => onPick(p.key, i) });
+    api.bind(b, { mode: "tap", sound: false, haptic: false, onFire: () => onPick(p.key, i) });
     el.append(b);
     return { key: p.key, b };
   });
@@ -332,7 +325,7 @@ export function edge(api, label, bands, withLamp) {
   const win = h("span", { class: "em-win" }, scale, ptr, h("b", { class: "em-flag" }));
   const n = seg(api, 3, "em-seg");
   const lp = lamp(api, "em-lamp");
-  const el = h("div", { class: "ic-edge" }, win, n.el, h("span", { class: "em-lbl" }, withLamp ? lp.el : null, h("b", { text: label })));
+  const el = h("div", { class: "ic-edge" }, win, n.el, h("span", { class: "em-lbl" + (withLamp ? " has-lamp" : "") }, withLamp ? lp.el : null, fit(h("b", { text: label }), 7)));
   const sm = api.smooth(0, (v) => setStyle(ptr, "transform", `translateY(${(-v * 100).toFixed(2)}%)`), { tau: 0.25 });
   return {
     el, n, lamp: lp,

@@ -1,11 +1,15 @@
-# Builds the Windows installer and publishes it as a GitHub Release.
+# Builds SpoolUp and publishes it as a GitHub Release: SpoolUp.exe (one portable exe, no
+# installer), the Stream Deck plugin SpoolUp.streamDeckPlugin, SHA256SUMS.txt, and the
+# Android app when its key is set up.
 #
-#   git tag v1.0.0 && git push origin v1.0.0    build and publish "SpoolUp 1.0.0"
+#   git tag v3.0.0 && git push origin v3.0.0    build and publish "SpoolUp 3.0.0"
 #   Actions tab -> Release -> Run workflow       build only; download it from the run's artifacts
 #   ... -> Run workflow with "Publish" ticked     build and publish the version in package.json,
 #                                                tagging the commit it ran on
 #
-# The tag must match "version" in package.json.
+# The tag must match "version" in package.json, and CHANGELOG.md needs a section for it.
+# scripts/build.ps1 does the building; docs/DEVELOPMENT.md ("Releases and signing") explains
+# the signing options below.
 name: Release
 
 on:
@@ -19,15 +23,15 @@ on:
         default: false
 
 permissions:
-  contents: write # create the release and upload the installer
+  contents: write # create the release and upload its files
 
 jobs:
   build:
     runs-on: windows-latest
     env:
-      # ---- Code signing (optional) ----
-      # Builds are unsigned until one of these is set up. Unsigned installers work, but
-      # Windows SmartScreen shows an "unknown publisher" warning.
+      # ---- Code signing ----
+      # Test builds are unsigned. A published release is always signed: with none of these
+      # set up, the run stops before building.
       #
       # Option A, a code signing certificate (.pfx) stored in repo secrets:
       #   SIGNING_CERT_PFX_BASE64   the .pfx file, base64-encoded
@@ -36,32 +40,35 @@ jobs:
       SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
       SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
       #
-      # Option B, SignPath Foundation (free for open source; see CODE_SIGNING.md):
+      # Option B, SignPath (free for open source through SignPath Foundation):
       #   secret   SIGNPATH_API_TOKEN         the CI user's API token from SignPath
       #   variable SIGNPATH_ORGANIZATION_ID   your SignPath organization ID
       #   variable SIGNPATH_PROJECT_SLUG      optional, default "tablet-deck"
       #   variable SIGNPATH_POLICY_SLUG       optional, default "release-signing"
+      # The artifact configuration "app" must list SpoolUp.exe and spoolup-sd.exe (the XML is
+      # in docs/DEVELOPMENT.md).
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
       #
-      # Option C, Azure Artifact Signing, the way Quartermaster's tools/sign.sh signs (jsign
-      # against an Artifact Signing account, as an app registration with the Certificate
-      # Profile Signer role); the same values as its sign.env:
+      # Option C, Azure Artifact Signing (jsign against an Artifact Signing account, as an app
+      # registration with the Certificate Profile Signer role):
       #   secret   AZURE_TENANT_ID      the app registration's directory (tenant) ID
       #   secret   AZURE_CLIENT_ID      its application (client) ID
       #   secret   AZURE_CLIENT_SECRET  its client secret
       #   variable TD_SIGN_ENDPOINT     the account's endpoint without https://, e.g. wus2.codesigning.azure.net
       #   variable TD_SIGN_ALIAS        <signing account>/<certificate profile>
-      # Only the two build steps that sign see the secrets; this flag just says they're set.
+      # Only the build step that signs sees the secrets; this flag just says they're set.
       AZURE_SIGNING: ${{ secrets.AZURE_CLIENT_SECRET != '' }}
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false # the standard library only: nothing to download
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-
-      - run: npm ci
 
       # RELEASE_TAG is the release this run publishes: the pushed tag, or v<version> when
       # run by hand with "Publish" ticked. Empty for a build-only run.
@@ -91,21 +98,10 @@ jobs:
           node scripts/release-notes.js $version > $null
           if ($LASTEXITCODE -ne 0) { throw "Add a '## $version' section to CHANGELOG.md." }
 
-      - name: Install Inno Setup if missing
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and -not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
-            choco install innosetup -y --no-progress
-          }
-
-      # ---- Code signing ----
-      # Only release runs (RELEASE_TAG set) are signed; build-only runs, such as test builds
-      # from a branch, stay unsigned and never send a signing request.
-      #
       # ---- Code signing, option A: certificate in repo secrets ----
-      # Runs only when SIGNING_CERT_PFX_BASE64 is set. scripts/build.js signs TabletDeck.exe
-      # and the native helpers with SIGN_CMD, and Inno Setup signs the installer and
-      # uninstaller with it ($f is the file to sign).
+      # Only release runs (RELEASE_TAG set) are signed; build-only runs never send a signing
+      # request. scripts/build.ps1 signs SpoolUp.exe and spoolup-sd.exe with SIGN_CMD ($f is
+      # the file to sign).
       - name: Set up signing (certificate)
         if: env.SIGNING_CERT_PFX_BASE64 != '' && env.RELEASE_TAG != ''
         shell: pwsh
@@ -117,8 +113,7 @@ jobs:
 
       # ---- Code signing, option C: Azure Artifact Signing ----
       # Runs only for releases, when AZURE_CLIENT_SECRET is set (and no certificate is).
-      # scripts/build.js signs the .exe files with SIGN_CMD and Inno Setup the installer and
-      # uninstaller; jsign is pinned by its SHA-256, as in Quartermaster's tools/sign.sh.
+      # jsign is pinned by its SHA-256.
       - uses: actions/setup-java@v4
         if: env.AZURE_SIGNING == 'true' && env.SIGNING_CERT_PFX_BASE64 == '' && env.RELEASE_TAG != ''
         with:
@@ -143,30 +138,31 @@ jobs:
         if: env.RELEASE_TAG != ''
         shell: pwsh
         run: |
-          if (-not $env:SIGN_CMD -and -not $env:SIGNPATH_API_TOKEN) { throw "Releases are signed: set up code signing first (option C, Azure Artifact Signing: the AZURE_* secrets and TD_SIGN_* variables; see docs/DEVELOPMENT.md)." }
+          if (-not $env:SIGN_CMD -and -not $env:SIGNPATH_API_TOKEN) { throw "Releases are signed: set up code signing first (see 'Releases and signing' in docs/DEVELOPMENT.md)." }
 
-      # The build runs in two stages so SignPath (option B) can sign the app files before
-      # they go into the installer, and then the installer itself. Without SignPath the
-      # signing steps are skipped; with option A, SIGN_CMD signs everything in the build.
-      - name: Build the app files
+      # The build runs in two stages so SignPath (option B) can sign the exes before they go
+      # into the Stream Deck plugin and the checksums. With option A or C, SIGN_CMD signs them
+      # in the first stage.
+      - name: Check and build the exes
+        shell: pwsh
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-        run: npm run build -- --app
+        run: ./scripts/build.ps1 -Stage Exes
 
       # ---- Code signing, option B: SignPath ----
-      # Runs only when SIGNPATH_API_TOKEN is set. The artifact configurations "app" and
-      # "installer" in SignPath are copies of .signpath/artifact-configurations/*.xml.
-      - name: Upload the app files for signing
-        id: unsigned-app
+      - name: Upload the exes for signing
+        id: unsigned
         if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
         uses: actions/upload-artifact@v7
         with:
-          name: app-unsigned
-          path: build/app
+          name: exes-unsigned
+          path: |
+            dist/SpoolUp.exe
+            dist/spoolup-sd.exe
 
-      - name: Sign the app files (SignPath)
+      - name: Sign the exes (SignPath)
         if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
         uses: signpath/github-action-submit-signing-request@v2
         with:
@@ -175,59 +171,37 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'tablet-deck' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: app
-          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
-          output-artifact-directory: build/app-signed
-          # Each request waits for an approver in SignPath; an hour leaves time to approve from a phone.
-          wait-for-completion-timeout-in-seconds: 3600
-
-      - name: Use the signed app files
-        if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
-        shell: pwsh
-        run: Copy-Item build/app-signed/* build/app -Recurse -Force
-
-      - name: Build the installer
-        env:
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-        run: npm run build -- --installer
-
-      - name: Upload the installer for signing
-        id: unsigned-setup
-        if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: setup-unsigned
-          path: dist/*.exe
-
-      - name: Sign the installer (SignPath)
-        if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'tablet-deck' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
-          artifact-configuration-slug: installer
-          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
           output-artifact-directory: dist-signed
           # Each request waits for an approver in SignPath; an hour leaves time to approve from a phone.
           wait-for-completion-timeout-in-seconds: 3600
 
-      # Signing changes the installer, so its checksum (which the app's updater checks) is redone.
-      - name: Use the signed installer
+      - name: Use the signed exes
         if: env.SIGNPATH_API_TOKEN != '' && env.RELEASE_TAG != ''
         shell: pwsh
+        run: Copy-Item dist-signed/*.exe dist -Force
+
+      - name: Check the signatures
+        if: env.RELEASE_TAG != ''
+        shell: pwsh
         run: |
-          Copy-Item dist-signed/*.exe dist -Force
-          npm run build -- --checksum
+          foreach ($f in "dist/SpoolUp.exe", "dist/spoolup-sd.exe") {
+            $s = Get-AuthenticodeSignature $f
+            if ($s.Status -ne "Valid") { throw "$f isn't validly signed: $($s.Status) $($s.StatusMessage)" }
+            "$f signed by $($s.SignerCertificate.Subject)"
+          }
+
+      - name: Build the Stream Deck plugin and checksums
+        shell: pwsh
+        run: ./scripts/build.ps1 -Stage Package
 
       - uses: actions/upload-artifact@v7
         with:
-          name: SpoolUp-Setup
+          name: SpoolUp
           path: |
-            dist/*.exe
-            dist/*.sha256
+            dist/SpoolUp.exe
+            dist/streamdeck/SpoolUp.streamDeckPlugin
+            dist/SHA256SUMS.txt
 
       - name: Publish the release
         if: env.RELEASE_TAG != ''
@@ -236,8 +210,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_TAG.TrimStart("v")
-          $setup = "dist/SpoolUp-Setup-$version.exe"
-          $hash = (Get-Content "$setup.sha256").Split(" ")[0]
           $changes = (node scripts/release-notes.js $version) -join "`n"
           $notes = @"
           ## What's new
@@ -246,22 +218,23 @@ jobs:
 
           ## Download
 
-          Download **SpoolUp-Setup-$version.exe** below and run it. No Node.js needed. Already have SpoolUp (or Tablet Deck, its old name)? Run it over your copy; your settings are kept. After that it offers updates itself.
+          - **SpoolUp.exe**: the whole app for Windows 10 and 11. Download it and run it; there is nothing to install. Keep it wherever you like.
+          - **SpoolUp.streamDeckPlugin**: the free Stream Deck plugin. Double-click it with the Stream Deck app installed; it finds SpoolUp on the same PC by itself.
+          - **SHA256SUMS.txt**: the SHA-256 checksum of each file.
 
-          The installer and everything in it are code-signed: its Properties → Digital Signatures shows the publisher. You can also check it against the SHA-256 below. See the [code signing policy](https://github.com/xattribution/SpoolUp/blob/main/CODE_SIGNING.md).
+          The exes are code-signed: Properties → Digital Signatures shows the publisher. See the README for setup.
 
-          SHA-256: ``$hash``
-
-          > Fan project. Not affiliated with or endorsed by Cloud Imperium Games.
+          > Unofficial fan project. Not endorsed by or affiliated with Cloud Imperium Games or Roberts Space Industries.
           "@
           # --target tags this commit when the tag doesn't exist yet (a run by hand).
-          gh release create $env:RELEASE_TAG $setup "$setup.sha256" --target "${{ github.sha }}" --title "SpoolUp $version" --notes $notes
+          gh release create $env:RELEASE_TAG dist/SpoolUp.exe dist/streamdeck/SpoolUp.streamDeckPlugin dist/SHA256SUMS.txt --target "${{ github.sha }}" --title "SpoolUp $version" --notes $notes
 
   # ---- The Android app (android/, docs/ANDROID.md) ----
   # Builds a signed APK, SpoolUp-<version>.apk, and attaches it to the release the build job
   # just published (or keeps it as a run artifact on a build-only run), with the bundle
-  # (.aab) for Google Play as a run artifact. Runs only when the upload key is set up as
-  # repository secrets; without them it skips, and the release is Windows only:
+  # (.aab) for Google Play as a run artifact. The version comes from package.json. Runs only
+  # when the upload key is set up as repository secrets; without them it skips, and the
+  # release is Windows only:
   #   ANDROID_KEYSTORE           the keystore file, base64-encoded (base64 -w0 spoolup-upload.jks)
   #   ANDROID_KEYSTORE_PASSWORD  its password
   #   ANDROID_KEY_ALIAS          the key's alias in it

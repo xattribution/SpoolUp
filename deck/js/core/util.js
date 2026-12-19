@@ -56,7 +56,10 @@ export const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The system's setting or the deck's own (Settings → Reduce motion, html.reduce-motion).
+export const reducedMotion = () => document.documentElement.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Calm alerts (Settings): nothing may flash, pulse or strobe; steady colors only. */
+export const calm = () => document.documentElement.classList.contains("calm-alerts");
 
 // One animation loop for every eased value on the page.
 const movers = new Set();
@@ -122,9 +125,11 @@ export function emitter() {
 
 /** Per-device storage (localStorage, prefixed, JSON). */
 export const kv = {
+  /** A preview (a theme card's live mini deck) reads but never writes. */
+  readonly: false,
   get(k, d = null) { try { const v = localStorage.getItem("spoolup." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("spoolup." + k, JSON.stringify(v)); } catch { /* private mode: this visit only */ } },
-  del(k) { try { localStorage.removeItem("spoolup." + k); } catch { /* nothing kept */ } },
+  set(k, v) { if (kv.readonly) return; try { localStorage.setItem("spoolup." + k, JSON.stringify(v)); } catch { /* private mode: this visit only */ } },
+  del(k) { if (kv.readonly) return; try { localStorage.removeItem("spoolup." + k); } catch { /* nothing kept */ } },
 };
 
 /** Where data/*.json is served from: "data/" next to the deck, or <html data-data="...">. */

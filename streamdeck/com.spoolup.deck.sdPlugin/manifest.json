@@ -1,0 +1,177 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "SpoolUp",
+  "Version": "3.0.0.0",
+  "Author": "SpoolUp",
+  "UUID": "com.spoolup.deck",
+  "Description": "Star Citizen on your Stream Deck, with the game's real live state on every key: gear, power, shields, quantum, warning lamps and alerts. Works with the free SpoolUp app on the same PC, with nothing to set up. Free and unofficial: a fan project, not affiliated with or endorsed by Cloud Imperium Games or Roberts Space Industries.",
+  "URL": "https://xattribution.github.io/SpoolUp/",
+  "Icon": "imgs/plugin/icon",
+  "Category": "SpoolUp",
+  "CategoryIcon": "imgs/plugin/category",
+  "SDKVersion": 3,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "CodePathWin": "bin/spoolup-sd.exe",
+  "PropertyInspectorPath": "pi/index.html",
+  "Actions": [
+    {
+      "UUID": "com.spoolup.deck.action",
+      "Name": "Action",
+      "Tooltip": "Presses one Star Citizen action and shows its real state when the game reports one.",
+      "Icon": "imgs/actions/action/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/action/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.gauge",
+      "Name": "Gauge",
+      "Tooltip": "One live value: hull, shields, fuel, speed, altitude, heading, health, ping and more.",
+      "Icon": "imgs/actions/gauge/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/gauge/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.lamp",
+      "Name": "Warning Lamp",
+      "Tooltip": "One of the ship's ten warning lamps: dark when all is well, amber or red when not.",
+      "Icon": "imgs/actions/lamp/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/lamp/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.alerts",
+      "Name": "Alerts",
+      "Tooltip": "The most serious alert right now, or all clear. Press to dismiss it.",
+      "Icon": "imgs/actions/alerts/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/alerts/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.quantum",
+      "Name": "Quantum",
+      "Tooltip": "The quantum drive on one key: spool, ready, travel with its countdown, cooldown. Hold to engage.",
+      "Icon": "imgs/actions/quantum/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/quantum/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.shields",
+      "Name": "Shields",
+      "Tooltip": "Your four shield faces around their total.",
+      "Icon": "imgs/actions/shields/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/shields/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.info",
+      "Name": "Info",
+      "Tooltip": "Where you are, the jurisdiction, your CrimeStat, your contract, your ship or its modes.",
+      "Icon": "imgs/actions/info/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/info/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.station",
+      "Name": "Station",
+      "Tooltip": "Goes to a page of the SpoolUp profile, or turns Follow game on and off.",
+      "Icon": "imgs/actions/station/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/station/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.status",
+      "Name": "Status",
+      "Tooltip": "The link to the game: LIVE, KEYS or OFFLINE, and the round trip to SpoolUp.",
+      "Icon": "imgs/actions/status/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/status/key", "ShowTitle": false }]
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.instruments",
+      "Name": "Instruments Dial",
+      "Tooltip": "Turn to choose speed, altitude, heading, vertical speed or G.",
+      "Icon": "imgs/actions/instruments/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/instruments/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/instruments/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Rotate": "Choose the instrument", "Touch": "Next instrument" } }
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.ship",
+      "Name": "Ship Dial",
+      "Tooltip": "Turn to choose hull, shields, hydrogen, quantum fuel or boost.",
+      "Icon": "imgs/actions/ship/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/ship/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/ship/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Rotate": "Choose the value", "Touch": "Next value" } }
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.power",
+      "Name": "Power Dial",
+      "Tooltip": "Turn to choose weapons, thrusters or shields; push to switch that system on or off.",
+      "Icon": "imgs/actions/power/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/power/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/power/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Rotate": "Choose a system", "Push": "Switch it on or off", "Touch": "Next system" } }
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.quantum",
+      "Name": "Quantum Dial",
+      "Tooltip": "The quantum drive's progress and countdown; hold the dial in to engage.",
+      "Icon": "imgs/actions/quantumdial/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/quantumdial/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/quantumdial/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Push": "Engage (hold)" } }
+    },
+    {
+      "UUID": "com.spoolup.deck.dial.opmode",
+      "Name": "Operator Mode Dial",
+      "Tooltip": "Turn to choose an operator mode; push to ask the game for it.",
+      "Icon": "imgs/actions/opmode/icon",
+      "Controllers": ["Encoder"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/actions/opmode/key", "ShowTitle": false }],
+      "Encoder": { "layout": "layouts/strip.json", "Icon": "imgs/actions/opmode/key", "StackColor": "#0e1626",
+        "TriggerDescription": { "Rotate": "Choose a mode", "Push": "Set that mode", "Touch": "Next mode" } }
+    }
+  ],
+  "Profiles": [
+    { "Name": "profiles/SpoolUp", "DeviceType": 0, "DontAutoSwitchWhenInstalled": true },
+    { "Name": "profiles/SpoolUp Mini", "DeviceType": 1, "DontAutoSwitchWhenInstalled": true },
+    { "Name": "profiles/SpoolUp XL", "DeviceType": 2, "DontAutoSwitchWhenInstalled": true },
+    { "Name": "profiles/SpoolUp Plus", "DeviceType": 7, "DontAutoSwitchWhenInstalled": true },
+    { "Name": "profiles/SpoolUp Neo", "DeviceType": 9, "DontAutoSwitchWhenInstalled": true },
+    { "Name": "profiles/SpoolUp Plus XL", "DeviceType": 13, "DontAutoSwitchWhenInstalled": true }
+  ]
+}

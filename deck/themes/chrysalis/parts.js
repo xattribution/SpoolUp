@@ -3,34 +3,43 @@
 // and the guard membrane for hold-to-confirm. Writes go through api.set* (only what changed)
 // and motion is transform and opacity only.
 
-// ---- the theme's own words (everything else comes from api.t) ----
-const STR = {
-  en: { cancel: "Cancel", slide: "Slide to a petal · release to choose", more: "Hold for more", touch: "Touch to dismiss", nominal: "Nominal", faults: "Faults", cycle: "Cycle targets", g1: "Greet & signal", g2: "Celebrate", g3: "Moods", stations: "Stations", tapTo: "Tap: {x}", menu: "Menu", choose: "Tap or hold to choose", fill: "Hold until full", readout: "Reading only", travel: "Traveling" },
-  es: { cancel: "Cancelar", slide: "Desliza a un pétalo · suelta para elegir", more: "Mantén para más", touch: "Toca para descartar", nominal: "Nominal", faults: "Fallos", cycle: "Cambiar objetivo", g1: "Saludos y señales", g2: "Celebrar", g3: "Ánimos", stations: "Estaciones", tapTo: "Toca: {x}", menu: "Menú", choose: "Toca o mantén para elegir", fill: "Mantén hasta llenar", readout: "Solo lectura", travel: "En viaje" },
-  fr: { cancel: "Annuler", slide: "Glissez vers un pétale · relâchez pour choisir", more: "Maintenir pour plus", touch: "Touchez pour ignorer", nominal: "Nominal", faults: "Défauts", cycle: "Changer de cible", g1: "Saluts et signaux", g2: "Célébrer", g3: "Humeurs", stations: "Postes", tapTo: "Touchez : {x}", menu: "Menu", choose: "Touchez ou maintenez pour choisir", fill: "Maintenir jusqu'au plein", readout: "Lecture seule", travel: "En voyage" },
-  de: { cancel: "Abbrechen", slide: "Zu einem Blatt ziehen · loslassen zum Wählen", more: "Halten für mehr", touch: "Tippen zum Schließen", nominal: "Normal", faults: "Störungen", cycle: "Ziele wechseln", g1: "Grüße & Zeichen", g2: "Feiern", g3: "Stimmungen", stations: "Stationen", tapTo: "Tippen: {x}", menu: "Menü", choose: "Tippen oder halten zum Wählen", fill: "Halten bis voll", readout: "Nur Anzeige", travel: "Unterwegs" },
-};
-export function tx(api, k, args) {
-  const l = api.lang();
-  let s = (STR[l] && STR[l][k]) || STR.en[k] || k;
-  if (args) s = s.replace(/\{(\w+)\}/g, (_, x) => (args[x] != null ? args[x] : ""));
-  return s;
-}
+// ---- the theme's own words: `strings` in theme.js, read through api.tt ----
+export const tx = (api, k, args) => api.tt(k, args);
 
 export const HR = 0.866; // hex height / width (flat-top, regular)
 const HEXPTS = "25,2 75,2 98,50 75,98 25,98 2,50";
 export const levelTone = (r, lo = 0.25, mid = 0.5) => (r == null ? null : r < lo ? "danger" : r < mid ? "caution" : null);
 
 // ---- one ResizeObserver for every membrane and comb ----
-const fits = new Map();
+const fits = new Map(); // element → [fn]
 const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver((entries) => {
   for (const e of entries) {
-    const fn = fits.get(e.target);
+    const fns = fits.get(e.target);
     if (!e.target.isConnected) { ro.unobserve(e.target); fits.delete(e.target); continue; }
-    if (fn) fn(e.contentRect.width, e.contentRect.height);
+    if (fns) for (const fn of fns) fn(e.contentRect.width, e.contentRect.height);
   }
 }) : null;
-export function watch(el, fn) { fits.set(el, fn); ro && ro.observe(el); }
+export function watch(el, fn) { const l = fits.get(el); if (l) l.push(fn); else { fits.set(el, [fn]); ro && ro.observe(el); } }
+
+/**
+ * Labels that won't fit their cell at its size: a shorter form if the action has one
+ * (data-lshort), else a smaller, hyphenated setting (data-lsmall). Runs when a stage resizes.
+ */
+function fitLabels(api, stg, cwOf) {
+  const sc = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1;
+  for (const c of stg.querySelectorAll(".cx")) {
+    const l = c.querySelector(".cx-l");
+    const txt = l ? l.textContent : "";
+    if (!txt) { api.setData(c, "lshort", null); api.setData(c, "lsmall", null); continue; }
+    const cw = cwOf ? cwOf(c) : c.offsetWidth;
+    const fs = Math.min(24, Math.max(14, cw * 0.14)) * sc, room = cw * 0.72;
+    const word = Math.max(0, ...txt.split(/\s+/).map((x) => x.length));
+    const long = (txt.length * fs * 0.56) / room > 1.9 || word * fs * 0.56 > room;
+    const sh = l.dataset.short;
+    api.setData(c, "lshort", long && sh ? "1" : null);
+    api.setData(c, "lsmall", long && !sh ? "1" : null);
+  }
+}
 
 /** Rounded hexagon membrane path, flat top, points at mid-left and mid-right. */
 export function membranePath(w, h, c, r = 9) {
@@ -50,7 +59,7 @@ export function membranePath(w, h, c, r = 9) {
 
 /** A widget's membrane: <section> with a grown outline, a title and a body. */
 export function cluster(api, model, cls = "") {
-  const { h, s, setAttr } = api;
+  const { h, s, setAttr, setData } = api;
   const meta = h("span", { class: "cy-meta" });
   const body = h("div", { class: "cy-body" });
   const glow = s("path", { class: "mb-glow" }), line = s("path", { class: "mb-line" }), fill = s("path", { class: "mb-fill" }), pulse = s("path", { class: "mb-pulse" });
@@ -59,6 +68,8 @@ export function cluster(api, model, cls = "") {
   const el = h("section", { class: `cy-cl cy-${model.kind} ${cls}`, data: { kind: model.kind, size: model.size } },
     svg, h("header", { class: "cy-h" }, h("h2", { text: model.title }), meta), body);
   if (model.spec.compact) el.classList.add("is-compact");
+  // not live (no telemetry, or the deck lost the PC): every live readout draws as unknown (CSS)
+  model.on((v) => setData(el, "stale", v.live === false ? "1" : null));
   watch(el, (w, hgt) => {
     if (w < 4 || hgt < 4) return;
     const d = membranePath(w, hgt, Math.max(14, Math.min(40, hgt * 0.12)));
@@ -89,6 +100,7 @@ export function stage(api, uw, uh, cls = "") {
     return c;
   };
   const resize = (w2, h2) => { uw = w2; uh = h2; el.style.setProperty("--uw", String(w2)); el.style.setProperty("--uh", String(h2)); };
+  watch(fit, () => fitLabels(api, el));
   return { el, fit, add, resize };
 }
 
@@ -121,7 +133,10 @@ export function comb(api, cells, { min = 104, max = 6, gap = 0.94, cls = "" } = 
       const rows = Math.ceil(n0 / n);
       const uw = 0.75 * n + 0.29, uh = HR * (rows + (n > 1 ? 0.5 : 0)) + 0.04;
       const cw = phone ? w / uw : Math.min(w / uw, h / uh);
-      if (phone ? cw >= min || n === 1 : cw > score + 0.5) { pick = n; score = cw; }
+      // the phone takes as many columns as keep cells `min` wide, but not a lopsided last row
+      // (5 cells as 4 + 1 leave a hole; 3 + 2 interlock)
+      const full = n0 / (rows * n) >= 0.8 || rows === 1;
+      if (phone ? (cw >= min && full) || n === 1 : cw > score + 0.5) { pick = n; score = cw; }
     }
     return pick;
   }
@@ -133,6 +148,11 @@ export function comb(api, cells, { min = 104, max = 6, gap = 0.94, cls = "" } = 
     const list = cells.filter((c) => !c.hidden).length || 1, rows = Math.ceil(list / n);
     const cw = api.size.cls === "phone" ? lastW / (0.75 * n + 0.29) : Math.min(lastW / (0.75 * n + 0.29), lastH / (HR * (rows + (n > 1 ? 0.5 : 0)) + 0.04));
     api.setData(st.el, "tight", cw < 96 ? "1" : null);
+    // on the phone a comb of two or three never swells into giant cells: they stop at 150 px
+    const cap = api.size.cls === "phone" ? 150 * (0.75 * n + 0.29) : null;
+    api.setStyle(st.el, "max-width", cap && lastW > cap ? cap.toFixed(0) + "px" : "");
+    // labels too long for the cells at this size (after the column count settled)
+    fitLabels(api, st.el);
   };
   watch(st.fit, refit);
   layout(Math.min(N() || 1, 3)); cols = 0;
@@ -146,7 +166,9 @@ export function comb(api, cells, { min = 104, max = 6, gap = 0.94, cls = "" } = 
 export function cell(api, opts = {}) {
   const { h, s, setText, setData, setStyle } = api;
   const lv = h("i", { class: "cx-lv" });
-  const v = h("b", { class: "cx-v" }), u = h("small", { class: "cx-u" }), l = h("span", { class: "cx-l", text: opts.label || "", data: opts.short ? { short: opts.short } : null }), st = h("span", { class: "cx-s" });
+  // a trailing sign stays with its word ("Beam Spacing +" never leaves the + alone on a line)
+  const glue = (x) => String(x ?? "").replace(/ ([+−–-])$/, "\u00a0$1");
+  const v = h("b", { class: "cx-v" }), u = h("small", { class: "cx-u" }), l = h("span", { class: "cx-l", text: glue(opts.label), data: opts.short ? { short: opts.short } : null }), st = h("span", { class: "cx-s" });
   const el = h(opts.tag || "div", { class: "cx " + (opts.cls || ""), ...(opts.tag === "button" ? { type: "button" } : {}), ...(opts.aria ? { "aria-label": opts.aria } : {}) },
     h("i", { class: "cx-liq" }, lv),
     s("svg", { class: "cx-ln", viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" },
@@ -162,8 +184,8 @@ export function cell(api, opts = {}) {
       setStyle(lv, "transform", `translateY(${((1 - lvl) * 100).toFixed(1)}%)`);
       if (o.value !== undefined) { setText(v, o.value); const n = String(o.value ?? "").length; setData(el, "long", n > 7 ? "2" : n > 5 ? "1" : null); }
       if (o.unit !== undefined) setText(u, o.unit);
-      if (o.text !== undefined) setText(st, o.text);
-      if (o.label !== undefined) setText(l, o.label);
+      if (o.text !== undefined) { setText(st, o.text); setData(el, "slong", String(o.text ?? "").length > 8 ? "1" : null); }
+      if (o.label !== undefined) setText(l, glue(o.label));
     },
   };
 }
@@ -186,6 +208,8 @@ export function guard(api, el, { ms = 1400, onFire, onStart }) {
   el.classList.add("is-guarded");
   api.bind(el, {
     mode: "arm", ms,
+    // the guard plays its own seal (arm → armed), so the press adds no tick of its own
+    sound: false, haptic: false,
     onArmStart: () => { api.haptic("arm"); api.sound("arm"); setData(el, "arming", "1"); onStart && onStart(); },
     onProgress: (p) => { setStyle(mem, "transform", `scale(${(1.7 - 0.7 * p).toFixed(3)})`); setStyle(mem, "opacity", p > 0 ? (0.25 + 0.75 * p).toFixed(2) : "0"); },
     onFire: () => { setData(el, "arming", null); setData(el, "sealed", "1"); api.haptic("armed"); api.sound("armed"); onFire(); },
@@ -211,11 +235,13 @@ export function ackOn(api, el, id, stEl) {
 export function actCell(api, model, k, opts = {}) {
   const a = model.actions[k];
   if (!a) return null;
-  const c = cell(api, { tag: "button", label: opts.label ?? a.short, icon: opts.icon === false ? null : opts.iconName || a.icon, cls: "cx-act " + (opts.cls || ""), aria: a.label });
+  const label = opts.label ?? a.short;
+  const c = cell(api, { tag: "button", label, short: label && a.short && a.short.length < label.length ? a.short : undefined, icon:opts.icon === false ? null : opts.iconName || a.icon, cls: "cx-act " + (opts.cls || ""), aria: a.label });
   c.el.title = a.keys ? `${a.label} · ${a.keys}` : a.label;
   api.setData(c.el, "atone", a.tone !== "neutral" ? a.tone : null);
-  const fire = () => (opts.onFire ? opts.onFire() : model.press(k));
   const g = opts.guard || a.guard;
+  // a sealed guard is a confirm-style gesture: commit (a `hold` action gets its full press)
+  const fire = () => (opts.onFire ? opts.onFire() : g ? model.commit(k) : model.press(k));
   if (g) guard(api, c.el, { ms: g.ms || 1400, onFire: fire });
   else if (a.mode === "hold" && !opts.tap) {
     let rel = null;
@@ -236,8 +262,9 @@ export function setLayer(el) { layer = el; }
  * one and release to choose: exactly one choice per release, nothing on a release in the
  * center or away from the petals. A quick tap runs `primary` (if any) or opens the bloom
  * latched, so petals also work by tapping. petals() → [{key, label, icon, sel, tone, hint, run()}].
- * The gesture rides on api.bind (tap mode starts it) plus pointer tracking on the hub; only
- * the release handler below ever calls run().
+ * The gesture is the core's radial mode: only its onChoose (or a latched petal's tap) ever
+ * calls run(), and anything that interrupts the touch (blur, a hidden page, pointercancel)
+ * ends in onCancel, which closes a sliding bloom without a choice.
  */
 export function hub(api, el, { petals, primary = null, title = "", small = false }) {
   const { h, s, setData, setText, setStyle } = api;
@@ -254,6 +281,8 @@ export function hub(api, el, { petals, primary = null, title = "", small = false
   root.append(scrim, svg, ring, core, hint);
   // outside the petals (the scrim or the center) a touch only closes the bloom
   for (const x of [scrim, core]) x.addEventListener("pointerdown", (e) => { e.preventDefault(); close(); });
+  // a hub whose tap does something of its own shows that more blooms from it on a hold
+  if (primary && el.classList.contains("cx")) el.append(h("i", { class: "cx-more", "aria-hidden": "true" }));
   const cells = new Map(); // key → {c, item}
   const keyNav = (e) => { if (e.key === "Escape") close(); };
 
@@ -342,28 +371,39 @@ export function hub(api, el, { petals, primary = null, title = "", small = false
     if (item) item.run();
   }
 
-  api.bind(el, {
-    mode: "tap",
-    onFire(e) {
-      if (open) { close(); return; }
-      if (!e) { show("latched"); return; } // keyboard
-      g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, timer: setTimeout(() => { if (g && !open) show("slide"); }, HOLD_MS) };
+  const bound = api.bind(el, {
+    mode: "radial",
+    onOpen() {
+      // a touch on the hub while its bloom stands open only closes it
+      if (open) { close(); g = { closing: true }; return; }
+      g = { timer: setTimeout(() => { if (g && !g.closing && !open) show("slide"); }, HOLD_MS) };
+    },
+    onMove({ x, y, dist }) {
+      if (!g || g.closing) return;
+      if (!open && dist > SLOP) { clearTimeout(g.timer); show("slide"); }
+      if (open && open.mode === "slide") hot(x, y);
+    },
+    onChoose(end) {
+      const cur = g;
+      g = null;
+      if (!cur || cur.closing) return;
+      clearTimeout(cur.timer);
+      // a quick tap: the hub's primary action, or (without one, or when it declines) the bloom, latched
+      if (!open) { if (!primary || primary() === false) show("latched"); return; }
+      if (open.mode === "slide") { hot(end.x, end.y); const k = open.hot; if (k) choose(k); else close(); }
+    },
+    onCancel() {
+      const cur = g;
+      g = null;
+      if (cur && cur.timer) clearTimeout(cur.timer);
+      if (open && open.mode === "slide") close();
     },
   });
-  el.addEventListener("pointermove", (e) => {
-    if (!g || e.pointerId !== g.id) return;
-    if (!open && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > SLOP) { clearTimeout(g.timer); show("slide"); }
-    if (open && open.mode === "slide") hot(e.clientX, e.clientY);
+  // keyboards open the bloom latched (the radial mode leaves Enter/Space to the theme)
+  el.addEventListener("keydown", (e) => {
+    if ((e.key !== "Enter" && e.key !== " ") || e.repeat) return;
+    e.preventDefault();
+    if (open) close(); else show("latched");
   });
-  el.addEventListener("pointerup", (e) => {
-    if (!g || e.pointerId !== g.id) return;
-    clearTimeout(g.timer);
-    g = null;
-    // a quick tap: the hub's primary action, or (without one, or when it declines) the bloom, latched
-    if (!open) { if (!primary || primary() === false) show("latched"); return; }
-    if (open.mode === "slide") { hot(e.clientX, e.clientY); const k = open.hot; if (k) choose(k); else close(); }
-  });
-  const cancel = (e) => { if (!g || e.pointerId !== g.id) return; clearTimeout(g.timer); g = null; if (open && open.mode === "slide") close(); };
-  el.addEventListener("pointercancel", cancel);
-  return { close, get isOpen() { return !!open; } };
+  return { close, cancel: () => bound.cancel(), get isOpen() { return !!open; } };
 }

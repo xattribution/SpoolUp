@@ -27,15 +27,30 @@ export function quantum(model, api) {
     h("div", { class: "q-acts" }, qmode && qmode.el, map && map.el, nav && nav.el));
 
   let phaseNow = "none", tripEta = null;
+  // hold to fill, then commit: engage is a catalog hold action (the game wants the key held),
+  // so the commit sends down and, after the catalog's ms, up. The ring plays its own sounds.
   api.bind(core, {
-    mode: "arm", ms: 850,
+    mode: "arm", ms: 850, sound: false, haptic: false,
     onArmStart: () => { api.haptic("arm"); api.sound("qspool"); },
     onProgress: (x) => hold.set(x, true),
-    onFire: () => { api.haptic("armed"); api.sound(phaseNow === "ready" ? "qjump" : "armed"); model.press("engage"); },
+    onFire: () => { api.haptic("armed"); api.sound(phaseNow === "ready" ? "qjump" : "armed"); model.commit("engage"); },
     onDone: () => setTimeout(() => hold.set(0), 200),
   });
 
   model.on((v) => {
+    if (!v.live) {
+      // not live: the drive's state is unknown, but the hold still sends the key
+      phaseNow = null; tripEta = null;
+      setData(p.el, "phase", "unknown");
+      setAttr(core, "aria-disabled", null);
+      setText(phase, t("unknown")); setText(dest, ""); setText(hint, t("q.holdJump"));
+      big.update({ v: "", u: "" }); spool.set(0); cal.set(0);
+      nDist.update(fmt.distance(null)); setText(etaCell.firstChild, t("q.eta")); nEta.update(fmt.duration(null));
+      nFuel.update(fmt.percent(null)); fuelBar.update(null);
+      if (nav) { setData(nav.el, "hide", null); nav.update(null, ""); }
+      qmode && qmode.update(v.act.mode, ""); map && map.update(null, "");
+      return;
+    }
     phaseNow = v.phase;
     setData(p.el, "phase", v.phase);
     const canHold = ["idle", "spooling", "ready"].includes(v.phase) && !(v.phase === "idle" && v.mm === "scm");
@@ -74,14 +89,13 @@ export function power(model, api) {
   const all = key(api, model, "all", { label: t("pw.all") }), ready = key(api, model, "ready", { label: t("pw.ready") });
   const cluster = (pre, label, cls) => {
     const box = h("div", { class: "pw-node " + cls }, h("span", { class: "pw-cap", text: label }));
+    // a 2×2 pad: one step down / up, then all the way down / up
     const row = h("div", { class: "pw-btns" });
-    for (const [suf, ic] of [["Down", "minus"], ["Up", "plus"]]) {
-      const k = key(api, model, pre + suf, { label: "", iconName: ic, cls: "k-sq" });
+    for (const [suf, ic, word] of [["Down", "minus"], ["Up", "plus"], ["Min", null, "MIN"], ["Max", null, "MAX"]]) {
+      const k = key(api, model, pre + suf, ic ? { label: "", iconName: ic, cls: "k-sq" } : { label: word, icon: false, cls: "k-sq k-ext" });
       if (k) { k.update(null, ""); row.append(k.el); }
     }
-    const max = key(api, model, pre + "Max", { label: "MAX", icon: false, cls: "k-max" });
-    max && max.update(null, "");
-    box.append(row, max && max.el);
+    box.append(row);
     return box;
   };
   const tri = s("svg", { class: "pw-tri", viewBox: "0 0 120 104", "aria-hidden": "true" },
@@ -98,7 +112,7 @@ export function power(model, api) {
     for (const [k, x] of sys) { const st = v.systems.find((y) => y.key === k); x.update({ ...v.act[k], on: st.on, known: st.on != null }, st.on == null ? "" : st.on ? t("on") : t("off")); }
     all && all.update({ on: v.plants, known: v.plants != null }, v.plants == null ? "" : v.plants ? t("on") : t("off"));
     ready && ready.update({ stateless: true }, "");
-    v.others.forEach((o, i) => setData(oth[i], "on", o.on == null ? null : String(o.on)));
+    v.others.forEach((o, i) => setData(oth[i], "on", o.on == null || !v.live ? null : String(o.on)));
     setText(p.meta, v.has || !v.live ? "" : t("noShip"));
   });
   return p.el;
@@ -115,7 +129,8 @@ export function shields(model, api) {
     return { k, g, flash, a0, a1 };
   });
   const bubble = arc(api, C, C, R, 0, 360, "sh-a sh-bubble");
-  const ship = s("path", { class: "sh-ship", d: "M120 62 C124 62 127 70 128 82 L130 100 L160 118 L162 132 L131 128 L130 146 L142 158 L141 166 L124 162 L120 168 L116 162 L99 166 L98 158 L110 146 L109 128 L78 132 L80 118 L110 100 L112 82 C113 70 116 62 120 62 Z" });
+  // the ship sits small in the upper half of the bubble, the total under it (never on top of it)
+  const ship = s("path", { class: "sh-ship", transform: "translate(120 90) scale(.52) translate(-120 -115)", d: "M120 62 C124 62 127 70 128 82 L130 100 L160 118 L162 132 L131 128 L130 146 L142 158 L141 166 L124 162 L120 168 L116 162 L99 166 L98 158 L110 146 L109 128 L78 132 L80 118 L110 100 L112 82 C113 70 116 62 120 62 Z" });
   const svg = s("svg", { class: "sh-svg", viewBox: "-66 -66 372 372", "aria-hidden": "true" },
     s("circle", { cx: C, cy: C, r: R - 18, class: "sh-inner" }), ship, bubble.track, bubble.fill,
     ...arcs.flatMap((a) => [a.g.track, a.g.fill, a.flash]));
@@ -129,25 +144,28 @@ export function shields(model, api) {
   const pow = key(api, model, "power", { label: t("sys.shields") });
   p.body.append(stage, h("div", { class: "sh-row" }, pow && pow.el, reset && reset.el));
   let hits = model.value.hits;
+  // hit and face-drop flashes are motion and flashing: none with reduce motion or calm alerts
+  const quiet = () => api.reducedMotion() || api.calm();
   model.on((v) => {
     const n = v.count;
     setData(p.el, "faces", String(n));
     total.update(fmt.percent(v.level), levelTone(v.level, 0.25, 0.45));
-    bubble.set(n === 1 ? v.faces[0] : 0);
+    bubble.set(n === 1 && v.live ? v.faces[0] : 0);
     faceKeys.forEach((f, i) => {
       // two faces: front/back only; one: the bubble
-      const val = n === 4 || (n === 2 && i < 2) ? v.faces[i] : null;
+      const face = n === 4 || (n === 2 && i < 2);
+      const val = face && v.live ? v.faces[i] : null;
       const show = val != null;
       f.g.set(show ? val : 0);
       setData(f.g.fill, "tone", show ? levelTone(val, 0.2, 0.45) : null);
       setStyle(f.g.fill, "opacity", show ? (0.35 + 0.65 * val).toFixed(2) : "0");
       if (f.key) {
-        setData(f.key.el, "hide", show || n === 0 ? null : "1");
+        setData(f.key.el, "hide", face || n === 0 || !v.live ? null : "1");
         f.key.update(null, show ? fmt.percent(val).v + "%" : "—", show ? levelTone(val, 0.2, 0.45) : null);
       }
-      if (v.drop[i]) { f.flash.classList.remove("on"); void f.flash.getBoundingClientRect(); f.flash.classList.add("on"); }
+      if (v.drop[i] && v.live && !quiet()) { f.flash.classList.remove("on"); void f.flash.getBoundingClientRect(); f.flash.classList.add("on"); }
     });
-    if (v.hits !== hits) { hits = v.hits; p.el.classList.remove("is-hit"); void p.el.offsetWidth; p.el.classList.add("is-hit"); }
+    if (v.hits !== hits && !quiet()) { hits = v.hits; p.el.classList.remove("is-hit"); void p.el.offsetWidth; p.el.classList.add("is-hit"); }
     pow && pow.update({ on: v.on, known: v.on != null }, v.on == null ? "" : v.on ? t("on") : t("off"));
     reset && reset.update(null, "");
     setText(p.meta, v.fault ? "FAULT" : "");
@@ -187,9 +205,13 @@ export function opmode(model, api) {
   const p = panel(api, model);
   const grid = h("div", { class: "op-grid" });
   const ks = model.value.modes.map((m) => { const k = key(api, model, m.key, { label: m.label, icon: false, cls: "op-k" }); grid.append(k.el); return [m.key, k]; });
+  // cycling is its own key (the game's next-mode bind), drawn as a step, not as a mode
+  const next = model.actions.next && key(api, model, "next", { iconName: "cycle", label: api.lang() === "en" ? model.actions.next.short : model.actions.next.label, cls: "op-k op-next" });
+  if (next) { next.update(null, ""); grid.append(next.el); }
   p.body.append(grid);
   model.on((v) => {
-    for (const [k, x] of ks) { x.update(null, ""); setData(x.el, "sel", v.op === k ? "1" : null); }
+    for (const [k, x] of ks) { x.update(null, ""); setData(x.el, "sel", v.live && v.op === k ? "1" : null); }
+    setData(grid, "unknown", v.live && v.op ? null : "1");
     setText(p.meta, v.seat || "");
   });
   return p.el;

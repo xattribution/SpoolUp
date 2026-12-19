@@ -1,8 +1,8 @@
 // The deck: builds the theme API, mounts the theme's shell, and renders the current station's
 // widgets (a model per widget, a view from the theme or the base views). Theme-independent.
-import { h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, emitter, reducedMotion } from "./core/util.js";
+import { h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, emitter, reducedMotion, calm } from "./core/util.js";
 import { bindPress, bindSwipe } from "./core/input.js";
-import { t, tr, getLang } from "./core/i18n.js";
+import { t, tr, tns, getLang } from "./core/i18n.js";
 import * as fmt from "./core/format.js";
 import { icon } from "./core/icons.js";
 import { createModel } from "./widgets/index.js";
@@ -10,7 +10,7 @@ import { baseView, emptyState, actionButton } from "./base-views/index.js";
 import { lamp } from "./widgets/index.js";
 import { openSettings } from "./screens/settings.js";
 
-export function createDeck({ root, theme, store, settings, actions, alerts, stations, sound, haptics, conn, demo }) {
+export function createDeck({ root, theme, themeId, store, settings, actions, alerts, stations, sound, haptics, conn, demo }) {
   const ev = emitter();
   const shellScope = [];
   let scope = shellScope;
@@ -32,17 +32,18 @@ export function createDeck({ root, theme, store, settings, actions, alerts, stat
   const api = {
     version: 1,
     store: { get: store.get, on: (p, fn) => keep(store.on(p, fn)) },
-    settings,
+    settings: { ...settings, on: (k, fn) => keep(settings.on(k, fn)) },
     stations,
-    alerts: { list: alerts.list, top: alerts.top, ack: alerts.ack, pref: alerts.pref, on: (e, fn) => keep(alerts.on(e, fn)) },
+    alerts: { list: alerts.list, top: alerts.top, loud: alerts.loud, ack: alerts.ack, silence: alerts.silence, pref: alerts.pref, on: (e, fn) => keep(alerts.on(e, fn)) },
     link: () => ({ ...(store.get("link") || {}), conn: store.get("deck.link") || "connecting", latency: store.get("deck.latency") ?? null, pc: store.get("deck.pc") || null, demo: !!demo }),
     press: (id, ph) => actions.press(id, ph),
     hold: (id) => actions.hold(id),
+    commit: (id) => actions.commit(id),
     action: (id) => actions.get(id),
     actionState: (id) => actions.state(id),
     label: (id) => actions.label(id),
-    bind: (el, opts) => keep(bindPress(el, opts)),
-    swipe: (el, fn) => bindSwipe(el, fn),
+    bind(el, opts) { const hd = bindPress(el, opts); keep(hd.unbind); return hd; },
+    swipe: (el, fn) => keep(bindSwipe(el, fn)),
     onAck(id, fn) {
       if (typeof id === "function") return keep(actions.on("ack", id));
       return keep(actions.on("ack", (r) => { if (r.id === id) fn(r); }));
@@ -50,8 +51,10 @@ export function createDeck({ root, theme, store, settings, actions, alerts, stat
     sound: (name) => sound.play(name),
     haptic: (kind) => haptics.play(kind),
     t, tr, fmt, lang: getLang,
+    /** The theme's own string (theme `strings` export), else the deck's key of that name. */
+    tt: (key, args) => tns(themeId, key, args),
     icon: (name, cls) => icon(name, cls),
-    h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, reducedMotion,
+    h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, reducedMotion, calm,
     lamp,
     get size() { return size; },
     on: ev.on,

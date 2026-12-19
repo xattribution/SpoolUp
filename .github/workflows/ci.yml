@@ -1,0 +1,76 @@
+# Checks every push and pull request: go vet, go test, the catalog check and the deck's node
+# tests, then an unsigned build of SpoolUp.exe and the Stream Deck plugin (kept as a run
+# artifact for a week), and the Android app's unit tests and debug build.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"] # tags run the Release workflow
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false # the standard library only: nothing to download
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: gofmt
+        shell: pwsh
+        run: |
+          $files = gofmt -l (git ls-files "*.go")
+          if ($files) { $files; throw "These files need gofmt." }
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          $files = git ls-files "*.js" "*.mjs"
+          foreach ($f in $files) { node --check $f; if ($LASTEXITCODE -ne 0) { throw "$f" } }
+
+      # The checks (go vet, go test, catalog, deck tests) and an unsigned build.
+      - name: Check and build
+        shell: pwsh
+        run: ./scripts/build.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SpoolUp-unsigned
+          retention-days: 7
+          path: |
+            dist/SpoolUp.exe
+            dist/streamdeck/SpoolUp.streamDeckPlugin
+            dist/SHA256SUMS.txt
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up the Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Unit tests, lint and a debug build
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug

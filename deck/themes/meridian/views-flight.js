@@ -22,10 +22,10 @@ export function status(model, api) {
       const val = v[r.k], tone = r.tone(v);
       const hide = (r.k === "qt" && v.hasQt === false) || (r.k === "shields" && v.hasShields === false);
       setData(r.row, "hide", hide ? "1" : null);
-      const off = r.k === "shields" && v.shieldsOn === false;
+      const off = r.k === "shields" && v.shieldsOn === false && v.live;
       r.n.update(off ? { v: api.t("off").toUpperCase(), u: "", unknown: true } : fmt.percent(val), tone);
       r.b.update(off ? 0 : val, tone);
-      setData(r.row, "active", r.k === "boost" && v.boosting ? "1" : null);
+      setData(r.row, "active", r.k === "boost" && v.boosting && v.live ? "1" : null);
     }
   });
   return p.el;
@@ -37,7 +37,11 @@ export function annunciators(model, api) {
   const grid = h("div", { class: "an-grid" });
   const lamps = model.value.lamps.map((l) => { const el = h("span", { class: "an-l", text: l.label }, h("i")); grid.append(el); return el; });
   p.body.append(grid);
-  model.on((v) => v.lamps.forEach((l, i) => { setData(lamps[i], "level", l.level); setData(lamps[i], "flash", l.flash ? "1" : null); }));
+  model.on((v) => v.lamps.forEach((l, i) => {
+    const lv = v.live ? l.level : null;
+    setData(lamps[i], "level", lv);
+    setData(lamps[i], "flash", v.live && l.flash ? "1" : null);
+  }));
   return p.el;
 }
 
@@ -126,9 +130,9 @@ export function instruments(model, api) {
     nG.update(fmt.gforce(v.g), v.g > 6 ? "danger" : v.g > 4 ? "caution" : null);
     setText(nGm, v.gmax != null ? `MAX ${fmt.gforce(v.gmax).v}` : "");
     nR.update(v.space ? { v: "—", u: "", unknown: true } : fmt.altitude(v.ralt));
-    setData(p.el, "unknown", v.has ? null : "1");
-    setText(state, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed") : t("airborne"));
-    setData(state, "on", v.landed ? "1" : null);
+    setData(p.el, "unknown", v.has && v.live ? null : "1");
+    setText(state, !v.live ? t("unknown") : !v.has ? t("noShip") : v.landed ? t("landed") : t("airborne"));
+    setData(state, "on", v.live && v.landed ? "1" : null);
     resetG && resetG.update(null, "");
   });
   return p.el;
@@ -136,7 +140,7 @@ export function instruments(model, api) {
 
 // Three gear lamps (nose, left, right) like a gear panel: green down, amber moving, dark up.
 export function gear(model, api) {
-  const { h, s, t, fmt, setText, setData } = api;
+  const { h, s, t, fmt, setText, setData, setStyle } = api;
   const p = panel(api, model);
   const lamp = (x, y) => s("g", { class: "gl", transform: `translate(${x} ${y})` }, s("circle", { r: 15 }), s("circle", { r: 6, class: "gl-c" }));
   const lamps = [lamp(60, 22), lamp(28, 70), lamp(92, 70)];
@@ -150,11 +154,13 @@ export function gear(model, api) {
   p.body.append(h("div", { class: "gr-top" }, diagram, h("div", { class: "gr-read" }, word, sub)), lever.el,
     h("div", { class: "gr-row" }, vtol && vtol.el, atc && atc.el, dock && dock.el));
   model.on((v) => {
-    const g = v.gear;
+    const g = v.live ? v.gear : null;
     for (const l of lamps) setData(l, "s", g === "down" ? "down" : g === "lowering" || g === "raising" ? "moving" : g === "up" ? "up" : "unknown");
-    setText(word, g ? t("dep." + g) : "—");
+    const wtxt = g ? t("dep." + g) : "—";
+    setText(word, wtxt);
+    setStyle(word, "--len", String(Math.max(4, wtxt.length)));  // long words (Ausgefahren) set smaller
     setData(word, "s", g);
-    setText(sub, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed") : v.nearGround && v.ralt != null ? `${t("ralt")} ${fmt.text(fmt.altitude(v.ralt))}` : t("airborne"));
+    setText(sub, !v.live ? t("unknown") : !v.has ? t("noShip") : v.landed ? t("landed") : v.nearGround && v.ralt != null ? `${t("ralt")} ${fmt.text(fmt.altitude(v.ralt))}` : t("airborne"));
     lever.update(v.act.gear, g ? t("dep." + g) : "", g === "down" ? "ok" : g === "lowering" || g === "raising" ? "caution" : null);
     if (vtol) { setData(vtol.el, "hide", v.hasVtol === false ? "1" : null); vtol.update(v.act.vtol, v.vtol ? t("dep." + v.vtol) : ""); }
     atc && atc.update(null, ""); dock && dock.update(null, "");
@@ -169,8 +175,10 @@ export function mastermode(model, api) {
   const keys = ["nav", "scm"].map((k) => { const x = key(api, model, k, { icon: false, label: k.toUpperCase(), cls: "mm-k" }); seg.append(x.el); return [k, x]; });
   p.body.append(seg);
   model.on((v) => {
-    for (const [k, x] of keys) { x.update(null, ""); setData(x.el, "sel", v.mm === k ? "1" : null); setData(x.el, "spool", v.mm === k && v.ready === false ? "1" : null); }
-    setText(p.meta, v.mm && v.ready === false ? t("q.spooling") : "");
+    const mm = v.live ? v.mm : null;
+    for (const [k, x] of keys) { x.update(null, ""); setData(x.el, "sel", mm === k ? "1" : null); setData(x.el, "spool", mm === k && v.ready === false ? "1" : null); }
+    setData(seg, "unknown", mm ? null : "1");
+    setText(p.meta, mm && v.ready === false ? t("q.spooling") : "");
     setData(p.meta, "tone", v.ready === false ? "caution" : null);
   });
   return p.el;
@@ -181,6 +189,8 @@ export function ifcs(model, api) {
   const p = panel(api, model);
   const grid = h("div", { class: "if-grid" });
   const items = new Map();
+  // light amplification rides on the assists panel as one more toggle row (its state is live)
+  const lamp = key(api, model, "lamp", { icon: false, cls: "k-row" });
   p.body.append(grid);
   model.on((v) => {
     for (const it of v.items) {
@@ -190,12 +200,15 @@ export function ifcs(model, api) {
         else { const st = h("span", { class: "k-state" }); x = { el: h("div", { class: "m-key k-row is-read" }, h("span", { class: "k-label", text: it.label }), st, h("i", { class: "k-led" })), st, read: true }; }
         items.set(it.key, x); grid.append(x.el);
       }
-      const on = it.v == null ? null : it.v === 1;
+      const on = it.v == null || !v.live ? null : it.v === 1;
       const word = it.v == null ? "" : it.key === "coupled" ? (on ? t("on") : t("w.decoupled")) : on ? t("on") : t("off");
       if (x.read) { setData(x.el, "on", on == null ? null : String(on)); setData(x.el, "unknown", on == null && !v.live ? "1" : null); setText(x.st, word); }
       else x.update({ on, known: v.live, assumed: false }, word, it.key === "coupled" && on === false ? "caution" : null);
     }
-    setText(p.meta, v.lamp ? "LAMP" : "");
+    if (lamp) {
+      if (lamp.el.parentNode !== grid || grid.lastChild !== lamp.el) grid.append(lamp.el);
+      lamp.update({ on: v.lamp, known: v.live, assumed: v.act.lamp && v.act.lamp.assumed }, v.lamp == null ? "" : v.lamp ? t("on") : t("off"));
+    }
   });
   return p.el;
 }

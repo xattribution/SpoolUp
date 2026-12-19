@@ -1,5 +1,5 @@
 // Chrysalis views: status, annunciators, instruments (orbits), gear, mastermode, ifcs.
-import { cluster, cell, actCell, comb, stage, watch, hub, tx, levelTone, HR } from "./parts.js";
+import { cluster, cell, actCell, comb, stage, watch, hub, ackOn, tx, levelTone, HR } from "./parts.js";
 
 const pct = (api, v) => api.fmt.percent(v);
 
@@ -16,7 +16,7 @@ export function status(model, api) {
     ["boost", "boost", (v) => (v.boostCrit ? "caution" : null)],
   ].map(([k, label, tone]) => ({ k, tone, c: cell(api, { label: t(label), short: SHORT[k], cls: "cx-lvl" }) }));
   const slots = rows.map((r) => ({ el: r.c.el, hidden: false }));
-  const cb = comb(api, slots, { min: 100, max: 5 });
+  const cb = comb(api, slots, { min: 72, max: 5 });
   p.body.append(cb.fit);
   let sig = "";
   model.on((v) => {
@@ -52,7 +52,12 @@ export function annunciators(model, api) {
   const hubC = cell(api, { cls: "cx-hub an-hub", icon: "check" });
   st.add(hubC.el, 2.02, 1.5 * HR + 0.02, 0.95);
   p.body.append(st.fit);
-  model.on((v) => {
+  // a lamp flashes only while something still calls for attention: silenced, it burns steady
+  let lastV = null;
+  api.alerts.on("change", () => lastV && paint(lastV));
+  model.on((v) => { lastV = v; paint(v); });
+  function paint(v) {
+    const loud = !!api.alerts.loud();
     let bad = 0, known = 0;
     v.lamps.forEach((l, i) => {
       const c = lamps[i];
@@ -60,16 +65,16 @@ export function annunciators(model, api) {
       known++;
       if (l.level === "minor" || l.level === "major") bad++;
       c.set({ st: l.level === "ok" ? "nom" : l.level === "off" ? "lampoff" : "on", tone: l.level === "major" ? "danger" : l.level === "minor" ? "caution" : null, level: l.level === "minor" || l.level === "major" ? 1 : 0 });
-      setData(c.el, "flash", l.flash ? "1" : null);
+      setData(c.el, "flash", l.flash && loud ? "1" : null);
     });
     const major = v.lamps.some((l) => l.level === "major");
     if (!known) hubC.set({ st: "unk", value: "—", label: "" });
     else if (bad) hubC.set({ st: "on", tone: major ? "danger" : "caution", value: String(bad), label: "" });
     else hubC.set({ st: "nom", tone: null, value: "", label: "" });
-    setText(p.meta, !known ? "" : bad ? `${bad} ${tx(api, "faults")}` : tx(api, "nominal"));
+    setText(p.meta, !known ? "" : bad ? `${bad} ${tx(api, bad === 1 ? "fault" : "faults")}` : tx(api, "nominal"));
     setData(p.meta, "tone", !known ? null : bad ? (major ? "danger" : "caution") : "ok");
     void t;
-  });
+  }
   return p.el;
 }
 
@@ -138,8 +143,15 @@ export function instruments(model, api) {
   const st = stage(api, 2.2, 3.3, "in-stage");
   const spd = orbit(api, { label: t("speed") }), alt = orbit(api, { label: t("alt") }), vs = orbit(api, { label: t("vs"), signed: true, a0: -120, a1: 120, ticks: 7, cls: "ob-sm" });
   const hdg = compass(api);
-  const g = cell(api, { label: "G", cls: "cx-read in-g" });
-  const resetG = actCell(api, model, "resetG", { label: "", iconName: "reset", cls: "cx-mini" });
+  // the G cell is also the G-meter's reset: a tap clears the max it shows (no tiny extra button)
+  const ra = model.actions.resetG;
+  const g = cell(api, { label: "", cls: "cx-read in-g" + (ra ? " cx-act" : ""), tag: ra ? "button" : "div", aria: ra ? ra.label : null });
+  if (ra) {
+    g.el.title = ra.keys ? `${ra.label} · ${ra.keys}` : ra.label;
+    api.bind(g.el, { mode: "tap", onFire: () => model.press("resetG") });
+    ackOn(api, g.el, ra.id, g.st);
+  }
+  const resetG = null;
   const state = h("span", { class: "in-state" });
   const line = h("span", { class: "in-line" });
   const spdR = range(250), altR = range(1000);
@@ -151,21 +163,21 @@ export function instruments(model, api) {
       st.resize(2.2, 3.36);
       st.add(spd.el, 0.56, 0.6, 1.06, 1); st.add(alt.el, 1.64, 0.6, 1.06, 1);
       st.add(hdg.el, 1.1, 1.72, 1.14, 1);
-      st.add(vs.el, 0.48, 2.78, 0.84, 1); st.add(g.el, 1.72, 2.78, 0.8);
-      resetG && st.add(resetG.el, 1.98, 2.3, 0.52);
+      st.add(vs.el, 0.5, 2.78, 0.86, 1); st.add(g.el, 1.66, 2.72, 0.94);
       st.add(state, 1.1, 3.24, 1.2, 0.1);
     } else {
-      st.resize(3.4, 1.42);
+      // a strip: speed, heading, altitude and the G cell (the reset) in a row
+      st.resize(4.4, 1.42);
       st.add(spd.el, 0.58, 0.58, 1.1, 1); st.add(hdg.el, 1.7, 0.58, 1.02, 1); st.add(alt.el, 2.82, 0.58, 1.1, 1);
-      st.add(line, 1.7, 1.3, 3.3, 0.06);
+      st.add(g.el, 3.86, 0.6, 0.98);
+      st.add(line, 2.2, 1.3, 4.3, 0.05);
     }
-    // the wide strip is a compact readout: the G reset lives with the G cell in the tall shape
-    for (const el of [vs.el, g.el, state, resetG && resetG.el]) if (el) el.style.display = tall ? "" : "none";
+    for (const el of [vs.el, state]) el.style.display = tall ? "" : "none";
     line.style.display = tall ? "none" : "";
   }
   place(true);
-  // tall columns stack the orbits; wide boxes set them side by side
-  watch(st.fit, (w, hh) => place(api.size.cls === "phone" && api.size.orient === "portrait" ? true : w / Math.max(1, hh) <= 1.05));
+    // whichever shape draws the instruments larger (the phone in portrait always stacks them)
+  watch(st.fit, (w, hh) => place(api.size.cls === "phone" && api.size.orient === "portrait" ? true : Math.min(w / 2.2, hh / 3.36) >= Math.min(w / 4.4, hh / 1.42)));
   p.body.append(st.fit);
   model.on((v) => {
     const sp = v.speed;
@@ -180,12 +192,11 @@ export function instruments(model, api) {
     vs.set(vr, fmt.vspeed(v.vs), v.vs != null && v.vs < -12 && v.ralt != null && v.ralt < 200 ? "caution" : null);
     hdg.set(v.hdg);
     const gf = fmt.gforce(v.g);
-    g.set({ st: api.isNum(v.g) ? "read" : "unk", value: gf.v, unit: "", tone: v.g > 6 ? "danger" : v.g > 4 ? "caution" : null, text: v.gmax != null ? `MAX ${fmt.gforce(v.gmax).v}` : "" });
-    resetG && resetG.update(null, "");
+    g.set({ st: api.isNum(v.g) ? "read" : "unk", value: gf.v, unit: "G", tone: v.g > 6 ? "danger" : v.g > 4 ? "caution" : null, text: v.gmax != null ? `↺ MAX\u00a0${fmt.gforce(v.gmax).v}` : ra ? "↺ MAX" : "" });
     setData(p.el, "unknown", v.has ? null : "1");
     setText(state, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed") : t("airborne"));
     setData(state, "on", v.landed ? "1" : null);
-    setText(line, [`${t("vs")} ${fmt.text(fmt.vspeed(v.vs))}`, `G ${gf.v}`, state.textContent].join("   ·   "));
+    setText(line, [`${t("vs")} ${fmt.text(fmt.vspeed(v.vs))}`, state.textContent].join("   ·   "));
   });
   return p.el;
 }
@@ -206,19 +217,21 @@ export function gear(model, api) {
   function place(tall) {
     if (shape === tall) return;
     shape = tall;
+    // the satellites interlock as a honeycomb row, clear of the lever and the readout, and big
+    // enough to hit (0.9 of a unit: ≥ 48 px tall at 1024 × 768)
     if (tall) {
-      st.resize(2.5, 3.3);
-      st.add(lever, 1.25, 0.95, 1.8, 1); st.add(read, 1.25, 2.05, 2.3, 0.3);
-      sats.forEach(([, c], i) => c && st.add(c.el, 0.56 + i * 0.69, 2.78 - (i % 2) * 0.3, 0.8));
+      st.resize(2.5, 3.68);
+      st.add(lever, 1.25, 0.92, 1.76, 1); st.add(read, 1.25, 2.12, 2.3, 0.25);
+      sats.forEach(([, c], i) => c && st.add(c.el, 0.575 + i * 0.675, 2.86 + (i % 2) * 0.39, 0.9));
     } else {
-      st.resize(3.5, 2.0);
-      st.add(lever, 0.9, 1.0, 1.76, 1); st.add(read, 2.6, 0.4, 1.7, 0.4);
-      sats.forEach(([, c], i) => c && st.add(c.el, 1.97 + i * 0.6, 1.6 - (i % 2) * 0.35, 0.8));
+      st.resize(4.1, 2.0);
+      st.add(lever, 0.9, 1.0, 1.76, 1); st.add(read, 2.95, 0.4, 2.1, 0.32);
+      sats.forEach(([, c], i) => c && st.add(c.el, 2.27 + i * 0.675, 1.55 - (i % 2) * 0.39, 0.9));
     }
     api.setData(read, "tall", tall ? "1" : null);
   }
   place(false);
-  watch(st.fit, (w, hh) => place(Math.min(w / 2.5, hh / 3.3) > Math.min(w / 3.5, hh / 2)));
+  watch(st.fit, (w, hh) => place(Math.min(w / 2.5, hh / 3.68) > Math.min(w / 4.1, hh / 2)));
   p.body.append(st.fit);
   model.on((v) => {
     const g = v.gear;
@@ -229,7 +242,8 @@ export function gear(model, api) {
     setText(sub, !v.has ? (v.live ? t("noShip") : t("unknown")) : v.landed ? t("landed") : v.nearGround && v.ralt != null ? `${t("ralt")} ${fmt.text(fmt.altitude(v.ralt))}` : t("airborne"));
     for (const [k, c] of sats) {
       if (!c) continue;
-      if (k === "vtol") { setData(c.el, "hide", v.hasVtol === false ? "1" : null); c.update(v.act.vtol, v.vtol ? t("dep." + v.vtol) : ""); }
+      // VTOL's state is its fill (and gold while moving); a word ("Eingefahren") won't fit a satellite
+      if (k === "vtol") { setData(c.el, "hide", v.hasVtol === false ? "1" : null); c.update(v.act.vtol, ""); c.el.setAttribute("aria-description", v.vtol ? t("dep." + v.vtol) : ""); }
       else c.update(null, "");
     }
   });

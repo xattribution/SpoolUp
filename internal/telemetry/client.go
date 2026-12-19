@@ -111,6 +111,7 @@ type Client struct {
 	status atomic.Int32
 
 	lastFrame atomic.Int64 // unix nanos of the last message of any kind
+	lastErr   atomic.Value // string: the last reason the stream failed, for diagnostics
 	lastNew   atomic.Int64 // unix nanos of the last new sequence number
 
 	staleAfter, silentLimit time.Duration // the constants, shortened by tests
@@ -153,6 +154,13 @@ func New(opt Options) *Client {
 		staleAfter: staleAfter, silentLimit: silentLimit}
 	c.status.Store(int32(Connecting))
 	return c
+}
+
+// LastError is the last reason the stream failed ("" if it never did), for
+// diagnostics: what the game or the network said, word for word.
+func (c *Client) LastError() string {
+	s, _ := c.lastErr.Load().(string)
+	return s
 }
 
 // Status is the current state of the link.
@@ -208,6 +216,9 @@ func (c *Client) Run(ctx context.Context) {
 		gotFrames, err := c.stream(ctx, pass)
 		if ctx.Err() != nil {
 			return
+		}
+		if err != nil {
+			c.lastErr.Store(err.Error())
 		}
 
 		var delay time.Duration

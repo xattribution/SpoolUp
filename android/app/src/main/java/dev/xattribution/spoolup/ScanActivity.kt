@@ -4,10 +4,12 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
@@ -36,7 +38,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Reads the QR code the SpoolUp window on the PC shows (`http://192.168.1.20:8765/?t=1a2b3c4d`)
+ * Reads the QR code the SpoolUp window on the PC shows (`http://192.168.1.20:8765/?pair=k7qdm2xp`)
  * with the camera, on the device only (CameraX and ZXing; no image leaves the phone), and
  * hands the text back to MainActivity. A code that isn't a home network SpoolUp address is
  * ignored with a note, and scanning goes on.
@@ -65,30 +67,51 @@ class ScanActivity : ComponentActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(PANEL)
             val pad = dp(16)
             setPadding(pad, pad, pad, pad)
         }
-        note = TextView(this).apply {
-            setText(R.string.scan_hint)
+        // A square finder in the house accent, so it's clear where the code goes.
+        val finder = View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setStroke(dp(3), ACCENT); setColor(Color.TRANSPARENT) }
+        }
+        root.addView(finder, FrameLayout.LayoutParams(dp(240), dp(240), Gravity.CENTER).apply { bottomMargin = dp(80) })
+
+        val title = TextView(this).apply {
+            setText(R.string.scan_title)
             setTextColor(INK)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             gravity = Gravity.CENTER
         }
-        panel.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        note = TextView(this).apply {
+            setText(R.string.scan_hint)
+            setTextColor(INK_2)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.15f)
+        }
+        panel.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         val cancel = Button(this).apply {
             setText(R.string.scan_cancel)
             setTextColor(INK)
-            isAllCaps = true
-            minHeight = dp(48)
-            background = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setStroke(dp(1), LINE); setColor(PANEL) }
+            isAllCaps = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            minHeight = dp(52)
+            stateListAnimator = null
+            background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), LINE); setColor(PANEL) }
             setOnClickListener { finish() }
         }
-        panel.addView(cancel, LinearLayout.LayoutParams(dp(200), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        panel.addView(cancel, LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
         root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        panel.background = GradientDrawable().apply {
+            val r = dp(26).toFloat()
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(PANEL)
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            panel.setPadding(dp(16) + bars.left, dp(16), dp(16) + bars.right, dp(16) + bars.bottom)
+            panel.setPadding(dp(20) + bars.left, dp(22), dp(20) + bars.right, dp(20) + bars.bottom)
             insets
         }
         setContentView(root)
@@ -164,9 +187,12 @@ class ScanActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TEXT = "text"
-        private val GROUND = Color.rgb(0x05, 0x09, 0x0F)
-        private val PANEL = Color.rgb(0x0B, 0x17, 0x26)
-        private val LINE = Color.rgb(0x1F, 0x3A, 0x58)
-        private val INK = Color.rgb(0xE8, 0xEE, 0xF5)
+        // The deck's tokens (deck/css/base.css).
+        private val GROUND = Color.rgb(0x05, 0x08, 0x0F)
+        private val PANEL = Color.rgb(0x0E, 0x16, 0x26)
+        private val LINE = Color.argb(0x42, 0x96, 0xBE, 0xFF)
+        private val INK = Color.rgb(0xF4, 0xF8, 0xFF)
+        private val INK_2 = Color.rgb(0xB4, 0xC2, 0xD8)
+        private val ACCENT = Color.rgb(0x38, 0xE1, 0xFF)
     }
 }

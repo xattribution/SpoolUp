@@ -3,6 +3,7 @@
 import { h, icon, setText, setData, setAttr, show, syncList, deviceIcon } from "./dom.js";
 import { t, ago } from "./i18n.js";
 import { button, act, setLabel } from "./kit.js";
+import { paired } from "./model.js";
 
 export function mountConnect(root) {
   // ---- connect card ----
@@ -52,7 +53,7 @@ export function mountConnect(root) {
     onCelebrate: null,
     update(st, ctx) {
       const devices = st.devices || [];
-      const compact = devices.length > 0;
+      const compact = paired(st).length > 0;
       setData(card, "mode", compact ? "compact" : "big");
       setText(title, t(compact ? "conn.add" : "conn.title"));
       setText(scan, t("conn.scan"));
@@ -112,7 +113,7 @@ export function mountConnect(root) {
       const online = devices.filter((d) => d.online).length;
       setText(devCount, devices.length ? `${online} / ${devices.length}` : "");
       // With no devices the connect card is the whole story; the list appears with the first.
-      show(devCard, devices.length > 0);
+      show(devCard, compact);
       setText(devEmpty, t("dev.empty")); show(devEmpty, !devices.length);
       const sorted = [...devices].sort((a, b) => (b.online - a.online) || (b.lastSeen || 0) - (a.lastSeen || 0));
       syncList(devList, sorted, (d) => d.id, makeDevice, (el, d) => updateDevice(el, d, celebrating?.id === d.id));

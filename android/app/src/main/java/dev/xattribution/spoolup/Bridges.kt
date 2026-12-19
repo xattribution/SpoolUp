@@ -1,75 +1,133 @@
 package dev.xattribution.spoolup
 
+import android.os.Build
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
 /**
- * `window.SpoolUpApp`, for the deck the PC serves: the same two calls the iOS app offers
- * (ios/SpoolUp/Bridge.swift). The deck checks for it before use (public/app.js), so the
- * browser deck never sees it. Nothing here presses a key; the deck still talks only to the
- * PC, through the server's pairing and focus checks.
+ * One deck shown in one WebView: the PC it belongs to (null for the offline demo) and the
+ * only origin `window.SpoolUpApp` answers. [pageUrl] is the WebView's main frame, kept up
+ * to date by the WebViewClient; [alive] turns false when the deck is closed.
+ */
+class DeckSession(val pc: Pc?, val origin: String) {
+    @Volatile var pageUrl: String? = null
+    @Volatile var alive = true
+    val demo: Boolean get() = pc == null
+
+    /** The page asking is this deck's page, and the deck is still open. */
+    fun trusted(): Boolean = alive && PcAddress.sameOrigin(pageUrl, origin)
+}
+
+/**
+ * `window.SpoolUpApp`, for the deck page only: MainActivity adds it to the deck's WebView
+ * alone (the launch screen has its own WebView), that WebView loads nothing from any other
+ * origin, and every call checks the page is still the selected PC's ([DeckSession.trusted]).
+ * Tokens are per PC id and only for the PC this deck belongs to. Nothing here presses a key:
+ * the deck still talks only to the PC, through the core's pairing and focus checks.
  *
  * Methods run on the WebView's JavaBridge thread; anything that touches views hops to the
  * UI thread.
  */
-class DeckBridge(private val activity: MainActivity) {
-    /** `tick`, `tap`, `press`, `heavy` or `error`; unknown kinds are ignored. */
+class DeckBridge(private val activity: MainActivity, private val session: DeckSession) {
+    private fun mine(pcId: String?): Boolean =
+        session.trusted() && !session.demo && pcId != null && pcId == session.pc?.id
+
+    /** The device token for [pcId], or "" when there is none (or it isn't this deck's PC). */
     @JavascriptInterface
-    fun haptic(kind: String?) = activity.haptics.perform(kind)
+    fun getToken(pcId: String?): String = if (mine(pcId)) activity.tokens.get(pcId!!) else ""
+
+    @JavascriptInterface
+    fun setToken(pcId: String?, token: String?) {
+        if (mine(pcId) && token != null) activity.tokens.set(pcId!!, token)
+    }
+
+    @JavascriptInterface
+    fun clearToken(pcId: String?) {
+        if (mine(pcId)) activity.tokens.clear(pcId!!)
+    }
+
+    /** The name the player gave the device in Android's settings, else its model ("Pixel 8"). */
+    @JavascriptInterface
+    fun deviceName(): String {
+        if (!session.trusted()) return ""
+        val set = try { Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME) } catch (_: Exception) { null }
+        return Pc.cleanName(set).ifEmpty { Pc.cleanName(Build.MODEL).ifEmpty { "Android" } }
+    }
+
+    /** tap, ok, refused, arm, armed, nav, info, caution, warning, critical; others are ignored. */
+    @JavascriptInterface
+    fun haptic(kind: String?) {
+        if (session.trusted()) activity.haptics.perform(kind)
+    }
 
     /** Leaves the deck for the app's list of PCs. */
     @JavascriptInterface
-    fun switchPC() = activity.runOnUiThread { activity.showLaunch(null) }
+    fun switchPC() {
+        if (session.trusted()) activity.runOnUiThread { if (session.alive) activity.switchPC() }
+    }
+
+    @JavascriptInterface
+    fun appVersion(): String = if (session.trusted()) BuildConfig.VERSION_NAME else ""
+
+    /** The deck's "keep the screen on" setting; the app keeps it on by default. */
+    @JavascriptInterface
+    fun keepAwake(on: Boolean) {
+        if (session.trusted()) activity.runOnUiThread { if (session.alive) activity.keepAwake(on) }
+    }
 }
 
 /**
- * `window.SpoolUpLaunch`, for the app's own launch page (assets/launch/index.html) only:
- * MainActivity adds it before loading that page and removes it before loading a deck, and
- * every call checks the launch page is what's showing.
+ * `window.SpoolUpLaunch`, for the app's own launch screen (assets/launch/index.html), which
+ * has a WebView to itself. PCs are opened by their key in the lists the app made, never by an
+ * address the page hands over, so the page can't point the app anywhere else.
  */
 class LaunchBridge(private val activity: MainActivity) {
-    /** `{"version", "searching", "found": [...], "saved": [...]}`, each PC as [Pc.toJson]. */
+    /** The whole picture (MainActivity.launchState); also pushed through `spoolUp.update`. */
     @JavascriptInterface
-    fun state(): String = if (activity.onLaunchPage) activity.launchState() else "{}"
+    fun state(): String = activity.launchStateJson()
 
-    /** Opens a PC's deck. [code] is the pairing code from a QR code, or "". */
+    /** The screen's text in the device's language (res/values-*). */
     @JavascriptInterface
-    fun open(host: String?, port: Int, code: String?, name: String?, service: String?) {
-        if (!activity.onLaunchPage) return
-        val h = host?.trim()?.lowercase().orEmpty()
-        if (!PcAddress.isLocal(h) || port !in PcAddress.PORTS) return
-        val pc = Pc(name?.trim().orEmpty().take(Pc.MAX_NAME).ifEmpty { h }, h, port, service.orEmpty().take(Pc.MAX_SERVICE))
-        val c = code?.let(PcAddress::validCode)
-        activity.runOnUiThread { activity.connect(pc, c) }
+    fun strings(): String = activity.launchStrings()
+
+    /** Opens a PC from the found or saved list. */
+    @JavascriptInterface
+    fun open(key: String?) {
+        if (key != null) activity.runOnUiThread { activity.openKey(key) }
     }
 
-    /**
-     * Reads a typed address or a scanned link: `{"host","port","code"}` or `{"problem"}`
-     * (empty, notHttp, notLocal, ipv6, badPort), so the page and the app agree on what's local.
-     */
+    /** A typed address: "" when it's being opened, else the problem (empty, notHttp, notLocal, ipv6, badPort). */
     @JavascriptInterface
-    fun parse(text: String?): String = when (val r = PcAddress.parse(text)) {
-        is PcAddress.Result.Ok -> JSONObject().put("host", r.address.host).put("port", r.address.port).put("code", r.address.code ?: "").toString()
-        is PcAddress.Result.Bad -> JSONObject().put("problem", problemName(r.problem)).toString()
-    }
-
-    /** Opens the QR code scanner; the result comes back through `spoolUp.scanned(...)`. */
-    @JavascriptInterface
-    fun scan() {
-        if (activity.onLaunchPage) activity.runOnUiThread { activity.scan() }
-    }
-
-    /** Stops trying to reach a PC. */
-    @JavascriptInterface
-    fun cancel() {
-        if (activity.onLaunchPage) activity.runOnUiThread { activity.cancelConnect() }
+    fun openAddress(text: String?): String = when (val r = PcAddress.parse(text)) {
+        is PcAddress.Result.Ok -> { activity.runOnUiThread { activity.openAddress(r.address) }; "" }
+        is PcAddress.Result.Bad -> problemName(r.problem)
     }
 
     @JavascriptInterface
-    fun forget(host: String?, port: Int) {
-        if (!activity.onLaunchPage || host == null) return
-        activity.runOnUiThread { activity.forget(host, port) }
+    fun scan() = activity.runOnUiThread { activity.scan() }
+
+    @JavascriptInterface
+    fun demo() = activity.runOnUiThread { activity.openDemo() }
+
+    /** Stops connecting and stays on the list. */
+    @JavascriptInterface
+    fun cancel() = activity.runOnUiThread { activity.cancelConnect() }
+
+    @JavascriptInterface
+    fun forget(key: String?) {
+        if (key != null) activity.runOnUiThread { activity.forget(key) }
     }
+
+    /** The "leave the deck?" sheet: "stay", "switch" or "close". */
+    @JavascriptInterface
+    fun leave(answer: String?) {
+        if (answer != null) activity.runOnUiThread { activity.leaveAnswer(answer) }
+    }
+
+    /** The player touched the screen: nothing opens by itself any more. */
+    @JavascriptInterface
+    fun acted() = activity.runOnUiThread { activity.userActed() }
 
     @JavascriptInterface
     fun haptic(kind: String?) = activity.haptics.perform(kind)
@@ -84,3 +142,6 @@ class LaunchBridge(private val activity: MainActivity) {
         }
     }
 }
+
+/** For JSON sent to the launch page. */
+internal fun JSONObject.putPc(name: String, pc: Pc?): JSONObject = put(name, pc?.toJson() ?: JSONObject.NULL)

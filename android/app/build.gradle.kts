@@ -1,19 +1,22 @@
 import java.util.Properties
+import org.gradle.api.file.FileSystemOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-// The app's version is SpoolUp's: "version" in the repository's package.json. The version
-// code counts up with it (2.2.0 -> 20200), which Google Play needs for every upload.
-val spoolUpVersion: String = run {
-    val json = rootProject.file("../package.json").readText()
-    Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)\"").find(json)?.groupValues?.get(1)
-        ?: error("No x.y.z \"version\" in package.json")
-}
-val spoolUpVersionCode: Int = spoolUpVersion.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+// SpoolUp's version comes from the repository's package.json, the one place it is set, so the
+// app always matches the release it ships with. The version code counts up with it
+// (3.0.0 -> 30000), which Google Play needs for every upload; a pre-release suffix
+// ("3.0.1-beta.1") stays in the name but not in the code.
+val spoolUpVersion: String = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+    .find(rootProject.file("../package.json").readText())?.groupValues?.get(1)
+    ?: error("package.json has no \"version\"")
+val spoolUpVersionCode: Int = spoolUpVersion.substringBefore('-').substringBefore('+').split(".")
+    .map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
 // Release signing, from either:
 //  - environment variables (the Release workflow): SPOOLUP_KEYSTORE (a path),
@@ -37,9 +40,52 @@ val signing: Map<String, String>? = run {
     }
 }
 
+/**
+ * The offline demo: a copy of the repository's deck/ (and data/ as deck/data/) in the APK's
+ * assets, served by WebViewAssetLoader at https://appassets.androidplatform.net/deck/.
+ * Only what a browser would load: no dev server, tests, the PC's Bridge page or fixtures.
+ * It is copied at build time, so the demo is always the deck of the commit being built.
+ */
+abstract class BundleDeck : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val deckDir: DirectoryProperty
+
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dataDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun bundle() {
+        fs.sync {
+            into(outputDir.dir("deck"))
+            from(deckDir) {
+                // .mjs files are Node tools (the dev server, tests, checks); the deck's modules are .js.
+                exclude("bridge/**", "fixtures/**", "**/dev/**", "**/*.mjs", "README.md")
+            }
+            from(dataDir) {
+                into("data")
+                include("*.json")
+                exclude("*.tests.json")
+            }
+        }
+    }
+}
+
+val bundleDeck = tasks.register<BundleDeck>("bundleDeck") {
+    deckDir.set(rootProject.layout.projectDirectory.dir("../deck"))
+    dataDir.set(rootProject.layout.projectDirectory.dir("../data"))
+    outputDir.set(layout.buildDirectory.dir("generated/deckAssets"))
+}
+
 android {
     namespace = "dev.xattribution.spoolup"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "dev.xattribution.spoolup"
@@ -83,6 +129,11 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        // The deck's fonts are already compressed; JSON and JS compress well in the APK.
+        noCompress += listOf("woff2")
+    }
+
     lint {
         abortOnError = true
         checkReleaseBuilds = true
@@ -98,6 +149,12 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleDeck, BundleDeck::outputDir)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -108,6 +165,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
+    // WebViewAssetLoader: the launch screen and the offline demo from the APK's assets over
+    // https://appassets.androidplatform.net, so ES modules and fetch() work as on a server.
+    implementation("androidx.webkit:webkit:1.12.1")
     // The QR code scanner: CameraX for the preview and frames, ZXing to read the code.
     // Both work on the device alone; nothing is sent anywhere.
     implementation("androidx.camera:camera-camera2:1.4.2")
@@ -116,4 +176,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub in local unit tests; this is the real thing.
+    testImplementation("org.json:json:20240303")
 }

@@ -2,56 +2,14 @@
 // master mode, the gear), the slide-to-confirm pill, tiles and steppers.
 // Every write goes through api.set*, so a 10 Hz update that changes nothing touches nothing.
 
-// The theme's own words (the deck's shared ones come from api.t).
-const STR = {
-  en: {
-    follow: "Following the game", chosen: "Chosen by you", followOff: "Not following the game", suggest: "The game suggests {name}",
-    resume: "Follow the game", dismiss: "Swipe to dismiss", sent: "Sent", fuel: "Fuel", from: "From", to: "To",
-    nominal: "All nominal", attention: "{n} need attention", unknownLamps: "Not reported", decide: "Tap a mode to request it",
-    "slide.spool": "Slide to spool", "slide.depart": "Slide to depart", "slide.cancel": "Slide to cancel", "slide.exit": "Slide to exit",
-    "slide.eject": "Slide to eject", "slide.destruct": "Slide to self-destruct", "slide.confirm": "Slide to confirm",
-    transit: "In quantum", spoolNote: "Spool and calibration", trip: "Trip", master: "Main power", assign: "Assignment",
-    more: "More", less: "Less", max: "Max", raise: "Raise {face}", earlier: "Earlier modes", later: "Later modes", systems: "Systems",
-    receipt: "Reserves", crew: "Crew", stays: "Waiting for the game", inUse: "in use", here: "You are here",
-  },
-  es: {
-    follow: "Siguiendo el juego", chosen: "Elegida por ti", followOff: "Sin seguir el juego", suggest: "El juego sugiere {name}",
-    resume: "Seguir el juego", dismiss: "Desliza para descartar", sent: "Enviado", fuel: "Combustible", from: "Desde", to: "Hacia",
-    nominal: "Todo en orden", attention: "{n} requieren atención", unknownLamps: "Sin datos", decide: "Toca un modo para pedirlo",
-    "slide.spool": "Desliza para cargar", "slide.depart": "Desliza para partir", "slide.cancel": "Desliza para cancelar", "slide.exit": "Desliza para salir",
-    "slide.eject": "Desliza para eyectar", "slide.destruct": "Desliza para autodestruir", "slide.confirm": "Desliza para confirmar",
-    transit: "En cuántico", spoolNote: "Carga y calibración", trip: "Viaje", master: "Energía principal", assign: "Asignación",
-    more: "Más", less: "Menos", max: "Máx", raise: "Reforzar {face}", earlier: "Modos anteriores", later: "Modos siguientes", systems: "Sistemas",
-    receipt: "Reservas", crew: "Tripulación", stays: "Esperando al juego", inUse: "en uso", here: "Estás aquí",
-  },
-  fr: {
-    follow: "Suit le jeu", chosen: "Choisie par vous", followOff: "Ne suit pas le jeu", suggest: "Le jeu suggère {name}",
-    resume: "Suivre le jeu", dismiss: "Balayez pour ignorer", sent: "Envoyé", fuel: "Carburant", from: "De", to: "Vers",
-    nominal: "Tout est nominal", attention: "{n} à surveiller", unknownLamps: "Non communiqué", decide: "Touchez un mode pour le demander",
-    "slide.spool": "Glissez pour charger", "slide.depart": "Glissez pour partir", "slide.cancel": "Glissez pour annuler", "slide.exit": "Glissez pour sortir",
-    "slide.eject": "Glissez pour s’éjecter", "slide.destruct": "Glissez pour l’autodestruction", "slide.confirm": "Glissez pour confirmer",
-    transit: "En quantique", spoolNote: "Charge et calibrage", trip: "Trajet", master: "Alimentation", assign: "Répartition",
-    more: "Plus", less: "Moins", max: "Max", raise: "Renforcer {face}", earlier: "Modes précédents", later: "Modes suivants", systems: "Systèmes",
-    receipt: "Réserves", crew: "Équipage", stays: "En attente du jeu", inUse: "en cours", here: "Vous êtes ici",
-  },
-  de: {
-    follow: "Folgt dem Spiel", chosen: "Von dir gewählt", followOff: "Folgt dem Spiel nicht", suggest: "Das Spiel schlägt {name} vor",
-    resume: "Dem Spiel folgen", dismiss: "Zum Schließen wischen", sent: "Gesendet", fuel: "Treibstoff", from: "Von", to: "Nach",
-    nominal: "Alles im grünen Bereich", attention: "{n} brauchen Aufmerksamkeit", unknownLamps: "Keine Daten", decide: "Tippe einen Modus an, um ihn anzufordern",
-    "slide.spool": "Zum Hochfahren schieben", "slide.depart": "Zum Aufbruch schieben", "slide.cancel": "Zum Abbrechen schieben", "slide.exit": "Zum Aussteigen schieben",
-    "slide.eject": "Zum Schleudern schieben", "slide.destruct": "Zur Selbstzerstörung schieben", "slide.confirm": "Zum Bestätigen schieben",
-    transit: "Im Quantensprung", spoolNote: "Laden und Kalibrierung", trip: "Reise", master: "Hauptenergie", assign: "Zuteilung",
-    more: "Mehr", less: "Weniger", max: "Max", raise: "{face} verstärken", earlier: "Vorherige Modi", later: "Nächste Modi", systems: "Systeme",
-    receipt: "Reserven", crew: "Crew", stays: "Wartet auf das Spiel", inUse: "aktiv", here: "Du bist hier",
-  },
-};
-export function L(api, key, args) {
-  let s = (STR[api.lang()] || STR.en)[key] ?? STR.en[key] ?? key;
-  if (args) s = s.replace(/\{(\w+)\}/g, (_, k) => (args[k] != null ? args[k] : ""));
-  return s;
-}
+// The theme's own words live in theme.js (`strings`); the deck's shared ones come from api.t.
+export const L = (api, key, args) => api.tt(key, args);
 
-/** A widget sheet: <section> with a small-caps title and a body. */
+/**
+ * A widget sheet: <section> with a small-caps title and a body. While the readouts aren't live
+ * (telemetry off, or the deck lost the PC) the sheet is marked stale and draws them in the
+ * unknown style: last values grayed, rules dotted, nothing that looks measured.
+ */
 export function sheet(api, model, cls = "") {
   const { h } = api;
   const meta = h("span", { class: "sh-meta" });
@@ -59,6 +17,7 @@ export function sheet(api, model, cls = "") {
   const el = h("section", { class: `so-sheet k-${model.kind} ${cls}`, data: { kind: model.kind, size: model.size } },
     h("header", { class: "sh-head" }, h("h2", { text: model.title }), meta), body);
   if (model.spec.compact) el.classList.add("is-compact");
+  model.on((v) => api.setData(el, "stale", v.live ? null : "1"));
   return { el, body, meta };
 }
 
@@ -102,8 +61,8 @@ export function ackNote(api, el, id, note) {
 /**
  * A two-stop slider: toggles, master mode, the gear. Side 0 is left (or top), side 1 right
  * (or bottom). The thumb rests where the game says (set({pos})); null rests it in the middle.
- * Sliding it past half its travel commits once; a tap on the far stop commits too (unless
- * opts.slideOnly). commit(side) returns the press promise: if the press is refused, or the
+ * Sliding it about half its travel commits once (api.bind's slide; nothing else listens); a
+ * tap on the far stop commits too (unless opts.slideOnly). commit(side) returns the press promise: if the press is refused, or the
  * game doesn't follow within a moment, the thumb glides back.
  */
 export function slider(api, { axis = "x", labels = ["", ""], cls = "", commit, aria = "", slideOnly = false }) {
@@ -112,17 +71,18 @@ export function slider(api, { axis = "x", labels = ["", ""], cls = "", commit, a
   const car = h("span", { class: "sl-car" }, thumb);
   const rail = h("span", { class: "sl-rail" }, car);
   const track = h("span", { class: "sl-track", "aria-hidden": "true" },
-    h("span", { class: "sl-lab a", text: labels[0] }), h("span", { class: "sl-lab b", text: labels[1] }), rail);
+    h("span", { class: "sl-lab a" }, labels[0]), h("span", { class: "sl-lab b" }, labels[1]), rail);
   const grip = h("button", { class: "sl-grip", type: "button", "aria-label": aria });
   const ends = [0, 1].map((side) => h("button", { class: "sl-end " + (side ? "b" : "a"), type: "button", tabindex: "-1", "aria-hidden": "true" }));
   const el = h("div", { class: `so-sl ${cls}`, data: { axis, pos: "u" } }, track, grip, ends[0], ends[1]);
   if (slideOnly) setData(el, "slideonly", "1");
 
-  let st = { pos: null }, pending = null, giveUp = 0, travel = 1, from = 0.5, target = 1;
-  let pid = null, x0 = 0, y0 = 0, locked = false;
-  // bindPress's slide measures +x (right) or −y (up); a negative dist flips it, so the same
-  // gesture can run toward either stop.
-  const sense = (side) => (axis === "x" ? 1 : -1) * (side === 1 ? 1 : -1);
+  let st = { pos: null }, pending = null, giveUp = 0, from = 0.5, dragging = false;
+  // A known position only slides toward the other stop; an unknown one goes whichever way the
+  // finger first moves (the core locks it and reports the direction).
+  const known = () => (pending != null ? pending : st.pos);
+  const sideOf = (dir) => (dir === "right" || dir === "down" ? 1 : 0);
+  const reach = () => (known() != null ? 0.55 : 0.45);
   const place = (p, drag) => {
     setData(el, "drag", drag ? "1" : null);
     setStyle(car, "transform", axis === "x" ? `translateX(${(p * 100).toFixed(2)}%)` : `translateY(${(p * 100).toFixed(2)}%)`);
@@ -135,6 +95,8 @@ export function slider(api, { axis = "x", labels = ["", ""], cls = "", commit, a
     setData(el, "trans", st.trans ? "1" : null);
     const off = st.disabled ? "true" : null;
     setAttr(grip, "aria-disabled", off); setAttr(ends[0], "aria-disabled", off); setAttr(ends[1], "aria-disabled", off);
+    const k = known();
+    opts.dir = k == null ? (axis === "x" ? "both-x" : "both-y") : axis === "x" ? (k ? "left" : "right") : k ? "up" : "down";
     place(rest(), false);
   };
 
@@ -150,36 +112,21 @@ export function slider(api, { axis = "x", labels = ["", ""], cls = "", commit, a
   }
 
   const opts = {
-    mode: "slide", axis, dist: 40,
-    onProgress: (p) => {
-      if (pid == null) return;
-      const reach = Math.abs(opts.dist) / travel;
-      place(from + (target === 1 ? 1 : -1) * Math.min(1, p) * reach, p > 0);
+    mode: "slide", dir: axis === "x" ? "both-x" : "both-y", haptic: "tick",
+    // the distance is read on every move: a share of the rail, whatever size it is now
+    get dist() { const r = rail.getBoundingClientRect(); return Math.max(24, (axis === "x" ? r.width : r.height) * reach()); },
+    onProgress: (p, dir) => {
+      if (!dir) return;
+      if (!dragging) { dragging = true; from = rest(); }
+      place(from + (sideOf(dir) ? 1 : -1) * p * reach(), p > 0);
     },
-    onFire: () => { pid = null; api.haptic("tick"); fire(target); },
-    onCancel: () => { pid = null; render(); },
+    onFire: (e, { dir }) => fire(sideOf(dir)),
+    onCancel: () => render(),
+    onEnd: () => { dragging = false; render(); },
   };
-  // These only aim the gesture (which stop it runs toward); the press itself goes through api.bind.
-  grip.addEventListener("pointerdown", (e) => {
-    if (st.disabled) return;
-    pid = e.pointerId; x0 = e.clientX; y0 = e.clientY;
-    const r = rail.getBoundingClientRect();
-    travel = Math.max(1, axis === "x" ? r.width : r.height);
-    from = rest();
-    const known = pending != null ? pending : st.pos;
-    locked = known != null;
-    target = known != null ? 1 - known : 1;
-    opts.dist = sense(target) * travel * (known != null ? 0.55 : 0.45);
-  });
-  grip.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== pid || locked) return;
-    const d = axis === "x" ? e.clientX - x0 : e.clientY - y0;
-    if (Math.abs(d) < 5) return;
-    locked = true; target = d > 0 ? 1 : 0;
-    opts.dist = sense(target) * travel * 0.45;
-  });
   api.bind(grip, opts);
-  ends.forEach((end, side) => api.bind(end, { mode: "tap", onFire: () => fire(side) }));
+  ends.forEach((end, side) => api.bind(end, { mode: "tap", haptic: "tick", onFire: () => fire(side) }));
+  render();
 
   return {
     el,
@@ -187,7 +134,7 @@ export function slider(api, { axis = "x", labels = ["", ""], cls = "", commit, a
     set(next) {
       st = next || { pos: null };
       if (pending != null && st.pos === pending) { pending = null; clearTimeout(giveUp); }
-      if (pid == null) render();
+      if (!dragging) render();
     },
   };
 }
@@ -217,7 +164,11 @@ export function toggleRow(api, model, k, { label, words, cls = "" } = {}) {
   };
 }
 
-/** A slide-to-confirm pill for deliberate actions. set(label, disabled, tone). */
+/**
+ * A slide-to-confirm pill for deliberate actions. set(label, disabled, tone). onFire must make
+ * the press with model.commit / api.commit (a hold action like quantum engage is held for its
+ * catalog time). The pill plays its own sound, so the press's default tick is off.
+ */
 export function confirm(api, { label = "", tone = "", cls = "", onFire, icon = "right" }) {
   const { h, setText, setData, setStyle, setAttr } = api;
   const car = h("span", { class: "cf-car" }, h("span", { class: "cf-knob" }, api.icon(icon, "cf-ico"), api.icon("check", "cf-ok")));
@@ -225,10 +176,11 @@ export function confirm(api, { label = "", tone = "", cls = "", onFire, icon = "
   const text = h("span", { class: "cf-text", text: label });
   const wash = h("i", { class: "cf-wash" });
   const el = h("button", { class: `so-cf ${cls}`, type: "button", "aria-label": label, data: { tone } }, wash, text, rail);
-  let travel = 1, base = label, timer = 0;
+  let base = label, timer = 0;
   const reset = () => { setData(el, "done", null); setData(el, "drag", null); setStyle(car, "transform", "translateX(0%)"); setStyle(wash, "transform", "scaleX(0)"); setStyle(text, "opacity", ""); setText(text, base); };
   const opts = {
-    mode: "slide", axis: "x", dist: 200,
+    mode: "slide", dir: "right", sound: false, haptic: false,
+    get dist() { return Math.max(48, rail.getBoundingClientRect().width * 0.92); },
     onProgress: (p) => {
       setData(el, "drag", p > 0 ? "1" : null);
       setStyle(car, "transform", `translateX(${(p * 100).toFixed(2)}%)`);
@@ -248,7 +200,6 @@ export function confirm(api, { label = "", tone = "", cls = "", onFire, icon = "
     },
     onCancel: () => reset(),
   };
-  el.addEventListener("pointerdown", () => { travel = rail.getBoundingClientRect().width || 1; opts.dist = travel * 0.92; });
   api.bind(el, opts);
   return {
     el,
@@ -268,7 +219,7 @@ export function tile(api, model, k, { label, icon, cls = "", noIcon = false } = 
   const a = model.actions[k];
   if (!a) return null;
   if (a.guard) {
-    const c = confirm(api, { label: label || a.label, tone: "danger", cls: "cf-tile", onFire: () => model.press(k) });
+    const c = confirm(api, { label: label || a.label, tone: "danger", cls: "cf-tile", onFire: () => model.commit(k) });
     return { el: c.el, update() {} };
   }
   const note = h("span", { class: "tl-note" });

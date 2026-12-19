@@ -6,135 +6,151 @@ working on SpoolUp. Read this first, then
 
 ## What the project is
 
-SpoolUp turns a tablet or phone into a HUD-style control deck for Star
-Citizen. The deck runs in the tablet's browser; every button press travels over
-the home network to a small server on the gaming PC, which presses the real keys
-with Windows' `SendInput`. It's a fan project, not affiliated with Cloud
-Imperium Games.
+SpoolUp turns a tablet, phone or Stream Deck into a control deck for Star
+Citizen. One native program on the gaming PC, `SpoolUp.exe` (the core), reads
+the game's live state through Star Citizen's official Game Telemetry service
+and serves the deck to devices on the home network. A press goes to the game
+through `TriggerGameAction` where the game lists the action, otherwise as the
+player's own keybind with Windows' `SendInput`. It's a free fan project, not
+affiliated with Cloud Imperium Games.
 
 | path | what it is |
 |---|---|
-| `server.js` | the server: serves the deck, pairs tablets, sends keys, runs voice, the layout editor's API |
-| `gamelog.js` | follows the game's `Game.log` for the deck's battle alerts |
-| `discovery.js` | answers mDNS for `_spoolup._tcp` so the apps find the PC (name, port, version) |
-| `public/` | the deck, the layout editor (`editor.*`) and the showcase |
-| `layouts/` | built-in layouts; `hud.json` is the source, most others are generated |
-| `keybinds/` | the SpoolUp Keyboard profile (generated) |
-| `data/` | Star Citizen 4.10's actions, default keys and action-map contexts, for the profile check and the merged profile |
-| `native/` | C# sources: the app window, the key sender, the voice listener, the sound player |
-| `tools/`, `scripts/` | generators, the installer build, release notes |
+| `cmd/spoolup` | `SpoolUp.exe`: flags, tray shell, log file, `--diagnose` |
+| `internal/` | the core's packages (one line each in DEVELOPMENT.md): `app` wires them; `dispatch` is the one press path; `telemetry`, `scfiles`, `rules`, `auth`, `lights`, `tray`… |
+| `deck/` | the deck (zero-dependency ES modules, four themes) and the Bridge window page (`deck/bridge/`) |
+| `data/` | the hand-maintained source of truth: `actions.json`, `stations.json`, `alerts.json` (+ `alerts.tests.json`), `icons.json`, `i18n.json`, `triggerable.json`, and Star Citizen 4.10's defaults (`sc-actions-4.10.json`, `sc-contexts.json`) |
+| `cmd/spoolup-sd`, `internal/sdplugin`, `streamdeck/` | the Stream Deck plugin, its manifest and profiles, and its build tool `sdbuild` |
+| `android/` | the Android app (a native shell around the deck) |
+| `cmd/scmock`, `internal/mockgame` | a simulated game speaking the telemetry protocol |
+| `tools/catalog/` | `check.js` (the data gate), `triggerable.js`, the icon contact sheet |
+| `scripts/` | `build.ps1` (the release build), `release-notes.js`, `build-site.js` |
 | `site/` | the website on GitHub Pages |
-| `android/` | the Android app (Kotlin, Gradle): [docs/ANDROID.md](docs/ANDROID.md) |
-| `ios/` | the iPhone and iPad app (SwiftUI, XcodeGen on a Mac): [docs/IOS.md](docs/IOS.md) |
-| `docs/STREAMDECK-API.md` | the server's side of the Stream Deck plugin, a separate paid product built in a private repository |
+| `docs/` | `PROTOCOL.md` (the contract every client follows), `DEVELOPMENT.md`, `DESIGN.md`, `ANDROID.md`, `REAL-GAME-CHECKLIST.md` |
 
 ## Ground rules
 
-How the key path and the routes work. Don't change these without the owner's
-agreement:
+These keep SpoolUp safe next to an online game and within the Star Citizen
+Developer Terms. Don't change them without the owner's explicit agreement:
 
-- **One press per tap.** A button presses its key or key combo once, through
-  `tapButton()` in `server.js`. A control that is dragged or swiped sends one
-  tap per step through the same path, and a swipe that pages the deck sends no
-  key.
-- **The focus check.** `onlyWhenGameFocused` is on by default, and every way of
-  pressing keys goes through `gameFocused()` / `tapButton()` in `server.js`.
-- **Releases always go through.** A key that went down comes up, also after
-  focus is lost or a tablet disconnects.
-- **Pairing on routes.** The WebSocket and every data route check the pairing
-  code (`checkPairing()`), and the layout editor's routes also check
-  `fromThisPC`. New routes do the same.
+- **One press per tap.** One deliberate touch, key or dial step sends one
+  `act`, and the core presses once. No macros, sequences, repeats, or timers
+  that press. A swipe that pages the deck presses nothing. A `hold` is held
+  only while the player holds it.
+- **Display never triggers actions.** Telemetry and alerts update what's
+  shown, lights and sounds; they never cause a press, in the core, the deck,
+  the Stream Deck plugin or a theme.
+- **The game is never touched.** No reading or writing game memory, no
+  injection, no hooks, no traffic to game servers. The only live data source
+  is the official telemetry service on the PC. Game files read:
+  `actionmaps.xml`, `user.cfg`, the profile's `attributes.xml` (the telemetry
+  passphrase, never logged or shown), `build_manifest.id`, and the RSI
+  Launcher's log (to find installs). Written, only on the player's click:
+  SpoolUp's telemetry lines in `user.cfg` (with a backup; undo removes exactly
+  them) and `SpoolUp-Keyboard.xml` in `Controls\Mappings`. Nothing else.
+- **Presses reach only Star Citizen**: through `TriggerGameAction`, or through
+  `SendInput` only while Star Citizen is the foreground window. Every new way
+  of pressing goes through `internal/dispatch`.
+- **Releases always go through.** A key or hold that went down comes up: on
+  `up`, focus loss, disconnect, a silent client (5 s), after 2 minutes, and at
+  quit.
+- **Pairing is required.** The WebSocket and every `/api/*` route need a device
+  token (stored hashed, revocable); wrong tokens are rate limited. The Bridge
+  page and its routes answer only loopback, with no token, same-origin and
+  JSON-only. New routes follow the same rules; don't add unauthenticated ones
+  beyond the documented probes.
+- **No tracking.** No accounts, analytics or new network calls. The only
+  outgoing request is the update check to GitHub (off with a setting), which
+  never downloads anything. Lights talk only to devices the player adds.
+- **Follow the Star Citizen Developer Terms.** Everything stays free (no fees,
+  ads, paywalls, paid features); no automation; the player initiates every
+  command; telemetry stays on the player's PC and their own devices on the
+  local network, and is never sent elsewhere, pooled or kept beyond what a
+  feature needs. No game artwork or logos.
 
 ## Code conventions
 
-- **Match the surrounding code:** its naming, comment density and idiom.
-  Comments explain why, not what.
-- **No runtime dependencies.** The server uses Node's built-in modules.
-  `devDependencies` are for the installer build only. Running needs Node 18 or
-  newer; the build needs 20 or newer.
-- **C# must compile with the compiler that ships with Windows**
-  (`csc.exe` from .NET Framework 4, i.e. C# 5): no newer language features, no
-  NuGet packages.
-- **Windows is the target** for everything that runs on the PC. The deck itself
-  must keep working in Safari (iPad, iPhone) and Chrome (Android).
-- **Translations:** new text on the deck or in the app window gets Spanish,
-  French and German entries in `public/i18n.js` or `Lang` in
-  `native/launcher.cs` (see [Translations](docs/DEVELOPMENT.md#translations)).
-- **Design:** anything visual follows [docs/DESIGN.md](docs/DESIGN.md): theme
-  tokens, button colors, the HUD style and the house colors for the editor,
-  website and app window.
-- **American spelling only**, in every English string, comment, doc and identifier:
-  center, color, gray, favorite, behavior, organize, license (noun), canceled,
-  labeled, toward, traveling. Data keys renamed for spelling keep reading the
-  old one (`recentre`, `follows.centre`).
+- **Match the surrounding code:** naming, comment density and idiom. Comments
+  explain why, not what.
+- **Go: the standard library only.** No modules in `go.mod`, no cgo; Windows
+  APIs through `syscall`. Code must still build on other systems (stubs
+  behind build tags).
+- **The deck: zero-dependency ES modules, no build step**, working in Safari
+  (iPad, iPhone) and Chrome (Android) and the Android WebView. Themes use only
+  the theme API in [deck/README.md](deck/README.md) and keep its rules (unknown
+  is not off, flashing at most 2 Hz, nothing flashes with Calm alerts, color is
+  never the only signal).
+- **Translations:** every player-facing string in English, Spanish, French and
+  German (`deck/i18n/extras.json`, `data/i18n.json`, the catalog's `i18n`,
+  `deck/bridge/js/i18n.js`, the tray's labels, the Android `values-*`).
+- **Design:** follow [docs/DESIGN.md](docs/DESIGN.md).
+- **American spelling only**, in every English string, comment, doc and
+  identifier: center, color, gray, favorite, behavior, organize, license
+  (noun), canceled, labeled, toward, traveling.
 
-## Generated files
+## Source-of-truth data
 
-Never edit these by hand; change the source and rerun the tool:
+`data/*.json` is edited by hand (no generators) and embedded into
+`SpoolUp.exe`. Each has a gate:
 
-| generated | from | rerun |
-|---|---|---|
-| `layouts/hud-phone.json` (a hidden copy of the grid layout) | `layouts/hud.json`, `tools/make-phone-layout.js` | `node tools/make-phone-layout.js` |
-| starter and ship layouts and Dashboards (`combat*.json`, `mining-salvage*.json`, `hauling-exploration*.json`, `prospector*.json`, `vulture*.json`, `dashboards.json`) | `hud.json`, `tools/make-starter-layouts.js` | `node tools/make-starter-layouts.js` (after the phone layout) |
-| `keybinds/TabletDeck-StarCitizen.xml` | every button's `scAction` and keys | `node tools/make-profile.js` |
+| file | checked by |
+|---|---|
+| `actions.json`, `icons.json`, `triggerable.json`, `i18n.json` | `node tools/catalog/check.js` |
+| `stations.json`, the widget models | `node deck/js/core/check-models.mjs` |
+| `alerts.json` | `alerts.tests.json` via `go test ./internal/rules` and `node deck/js/core/rules.test.mjs` |
+| the telemetry field numbers | `go test ./internal/telemetry` (`SC_TELEMETRY_PROTO` points at CIG's `.proto` files; skipped without them) |
 
-A new `scAction` must be added to `ACTIONMAPS` in `tools/make-profile.js`, and
-exist in that map in `data/sc-actions-4.10.json`, or the profile build stops. `layouts/hud.json` is a grid layout (2.1) and the
-source of every button; `layouts/hud-classic.json` and
-`layouts/hud-classic-phone.json` keep the 2.0 HUD as it was and are edited by
-hand (see [Grid layouts](docs/DEVELOPMENT.md#grid-layouts)).
+An action id is the game's own action name. Don't rename action, station or
+widget ids without saying so: the Stream Deck profiles and players' saved
+settings use them.
 
 ## Checking your work
 
-There's no automated test suite, so check by hand before you call a change
-done:
+There's no single test runner, so check by hand before you call a change done:
 
-1. `node --check` every JavaScript file you changed.
-2. `node tools/make-profile.js --check` (the installer build runs it too).
-3. Rerun the generators if you touched a layout, make sure their output is
-   committed, and run `node tools/check-grid.js`.
-4. Run a dry-run server, which presses no keys:
-   `node server.js --dry-run --port 8790`. Open the deck (at a phone and a
-   tablet size; `&viewport=small|large` forces a grid layout's size class), or
-   the showcase at
-   `http://localhost:8790/showcase.html?t=<pairing code>`, which shows each
-   press, its keys and whether the focus check would have blocked it.
-5. For the website or the "Try it" page: `node scripts/build-site.js` and serve
-   `_site/`. The deck's demo mode is `public/index.html?demo`.
+1. `go vet ./...` and `go test ./...` (or `npm run check`, which also runs the
+   two below).
+2. `node tools/catalog/check.js` and the deck's node tests
+   (`deck/js/core/*.test.mjs`, `check-models.mjs`); `node --check` every
+   JavaScript file you changed.
+3. Run it with the simulated game: `go run ./cmd/spoolup --demo tour --dev .
+   --console` (presses no keys; `--dev .` serves `deck/` and `data/` from disk).
+   Open the deck at a phone and a tablet size; the deck alone runs with
+   `?demo` (`node deck/dev-server.mjs`).
+4. For visual changes, take screenshots in each theme you touched.
+5. `powershell -File scripts\build.ps1` for anything touching the build or the
+   Stream Deck plugin.
 
-Say what you couldn't check. Windows-only parts (the key sender, voice, the sound player, the app
-window, the installer) can't be run on other systems; never report them as
-tested if they weren't. The same goes for the apps: the Android app needs a
-phone or tablet for discovery, the camera and haptics, and the iOS app needs a
-Mac to build at all.
+Say what you couldn't check. The real game, real Stream Deck hardware, real
+lights and the Android app on a device can't be tested in CI or by an agent;
+never report them as tested if they weren't
+([docs/REAL-GAME-CHECKLIST.md](docs/REAL-GAME-CHECKLIST.md) is the list).
 
 ## Docs and releases
 
 - **Every user-facing change** gets a line in the top section of
-  `CHANGELOG.md`, and the README (and `site/index.html` if it lists the
-  feature) is updated in the same change.
-- **The version** lives in `package.json`. A release is a commit with the new
-  version and its `CHANGELOG.md` section, then a `v<version>` tag; the Release
-  workflow builds and publishes it. Don't tag or release without the owner.
-- **No Stream Deck downloads.** SpoolUp for Stream Deck is sold on the Elgato
-  Marketplace, whose price-match rule rules out free copies, so releases and
-  the website don't ship Stream Deck files. The plugin still talks to
-  `server.js`: keep [docs/STREAMDECK-API.md](docs/STREAMDECK-API.md) true, and
-  don't rename button or panel ids in `layouts/hud.json` without saying so.
+  `CHANGELOG.md`, and the README (and `site/` if it lists the feature) is
+  updated in the same change. Protocol changes update `docs/PROTOCOL.md`.
+- **The version** lives in `package.json` only; the build stamps it into the
+  exe, the Stream Deck manifest and the Android app. A release is a commit with
+  the new version and its `CHANGELOG.md` section, then a `v<version>` tag; the
+  Release workflow builds, signs and publishes it. Don't tag or release without
+  the owner.
 - **Pushing to `main` publishes the website** when it touches `site/`,
-  `public/`, `layouts/` or the images in `docs/`.
+  `deck/`, `data/` or `docs/img/`.
 
 ## Git
 
-- Short, imperative commit subjects ("Add a Mining panel"), with a body that
+- Short, imperative commit subjects ("Add a Mining station"), with a body that
   explains what changed and why when it isn't obvious.
 - Never force-push, rewrite history or delete branches or tags on GitHub
   without the owner's explicit OK.
 - Keep unrelated changes in separate commits.
 
-## Example values
+## Privacy
 
-Commits, docs, screenshots and the build use the README's examples, not values
-from a real machine: `http://192.168.1.20:8765`, pairing code `1a2b3c4d`, and
-made-up user names and paths. `config.json` (pairing code, ports, game paths)
-is in `.gitignore`.
+Nothing from a real machine goes into commits, docs, screenshots or the build:
+no real IP addresses, tokens, pairing codes, telemetry passphrases, user names
+or local paths. Use the examples `http://192.168.1.20:8765` and pairing code
+`1a2b3c4d`. Settings, devices and logs live in `%APPDATA%\SpoolUp`, never in
+the repository.

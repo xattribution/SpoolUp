@@ -239,6 +239,15 @@ func (d *Dispatcher) Bind(id string) (combo, source string) {
 	return b.combo.String(), b.source
 }
 
+// Listed reports whether a press of the action would go to the game now:
+// telemetry is live, trigger actions are on and the game listed it.
+func (d *Dispatcher) Listed(id string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	_, ok := d.triggerable[id]
+	return ok && d.live && d.actionsOn && d.o.Trigger != nil
+}
+
 // Press is one act. owner identifies who holds what (one connection), so its
 // holds can be let go when it goes away.
 func (d *Dispatcher) Press(ctx context.Context, owner, id string, ph Phase) Result {

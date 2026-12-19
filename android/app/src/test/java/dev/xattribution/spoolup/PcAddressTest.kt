@@ -17,59 +17,88 @@ class PcAddressTest {
         assertEquals(PcAddress("gaming-pc.local", 8765), ok("Gaming-PC.local."))
         assertEquals(PcAddress("gaming-pc", 8765), ok("gaming-pc"))
         assertEquals(PcAddress("10.0.0.5", 8765), ok("http://10.0.0.5/"))
+        assertEquals(PcAddress("10.0.2.2", 8830), ok("HTTP://10.0.2.2:8830"))
     }
 
     @Test
-    fun readsTheQrCodeLink() {
-        val a = ok("http://192.168.1.20:8765/?t=1A2B3C4D")
-        assertEquals(PcAddress("192.168.1.20", 8765, "1a2b3c4d"), a)
-        assertEquals("http://192.168.1.20:8765/?t=1a2b3c4d", a.deckUrl())
-        assertEquals("http://192.168.1.20:8765/", a.copy(code = null).deckUrl())
-        // A code server.js wouldn't accept is dropped; the deck then asks for it.
-        assertNull(ok("http://192.168.1.20:8765/?t=bad-code!").code)
-        assertNull(ok("http://192.168.1.20:8765/?x=1").code)
+    fun readsThePairingLink() {
+        assertEquals(PcAddress("192.168.1.20", 8765, "k7qdm2xp"), ok("http://192.168.1.20:8765/?pair=k7qdm2xp"))
+        assertEquals("K7QD-M2XP", ok("http://192.168.1.20:8765/?x=1&pair=K7QD-M2XP#top").pair)
+        // Not a code the core makes: dropped, and the deck asks the PC to approve instead.
+        assertNull(ok("http://192.168.1.20:8765/?pair=bad%20code").pair)
+        assertNull(ok("http://192.168.1.20:8765/?pair=").pair)
+        assertNull(ok("http://192.168.1.20:8765/?t=1a2b3c4d").pair) // SpoolUp 2's code
+        assertNull(ok("http://192.168.1.20:8765/?pair=" + "a".repeat(65)).pair)
     }
 
     @Test
-    fun refusesAnythingOffTheHomeNetwork() {
-        assertEquals(PcAddress.Problem.EMPTY, bad(""))
+    fun refusesWhatIsntAHomeNetworkPc() {
         assertEquals(PcAddress.Problem.EMPTY, bad(null))
+        assertEquals(PcAddress.Problem.EMPTY, bad("  "))
         assertEquals(PcAddress.Problem.NOT_HTTP, bad("https://192.168.1.20:8765/"))
         assertEquals(PcAddress.Problem.NOT_HTTP, bad("javascript://alert(1)"))
         assertEquals(PcAddress.Problem.NOT_LOCAL, bad("8.8.8.8"))
         assertEquals(PcAddress.Problem.NOT_LOCAL, bad("example.com"))
-        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("localhost:8765"))
+        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("http://spoolup.example.com/?pair=abc"))
+        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("http://user@192.168.1.20/"))
+        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("localhost"))
         assertEquals(PcAddress.Problem.NOT_LOCAL, bad("999.1.1.1"))
-        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("http://evil.com@192.168.1.20/"))
+        assertEquals(PcAddress.Problem.NOT_LOCAL, bad("172.32.0.1"))
         assertEquals(PcAddress.Problem.IPV6, bad("[fe80::1]:8765"))
         assertEquals(PcAddress.Problem.IPV6, bad("fe80::1"))
-        assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:80"))
-        assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:70000"))
         assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:"))
+        assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:0"))
+        assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:70000"))
+        assertEquals(PcAddress.Problem.BAD_PORT, bad("192.168.1.20:87a"))
     }
 
     @Test
-    fun localRanges() {
-        for (h in listOf("10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.0.1", "169.254.3.4", "pc.local", "pc")) assertTrue(h, PcAddress.isLocal(h))
-        for (h in listOf("172.15.0.1", "172.32.0.1", "192.169.0.1", "1.2.3", "a..local", ".local", "pc.lan", "", "localhost")) assertFalse(h, PcAddress.isLocal(h))
+    fun privateAddressesAreRfc1918LinkLocalAndLoopback() {
+        for (ip in listOf("10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.254", "192.168.0.1", "169.254.10.20", "127.0.0.1", "10.0.2.2")) {
+            assertTrue(ip, PcAddress.isPrivateIpv4(ip))
+        }
+        for (ip in listOf("172.15.0.1", "172.32.0.1", "192.169.0.1", "8.8.8.8", "100.64.0.1", "0.0.0.0", "255.255.255.255", "1.2.3", "gaming-pc.local", "")) {
+            assertFalse(ip, PcAddress.isPrivateIpv4(ip))
+        }
     }
 
     @Test
-    fun discoveredRecordsBecomePcs() {
-        val pc = Discovery.fromRecords("Gaming PC", "192.168.1.20", 8765, mapOf("v" to "2.1.0", "name" to "Gaming PC"))!!
-        assertEquals(Pc("Gaming PC", "192.168.1.20", 8765, "Gaming PC", "2.1.0"), pc)
-        assertEquals("Desk", Discovery.fromRecords("Desk", "10.0.0.2", 8765, emptyMap())!!.name)
-        assertNull(Discovery.fromRecords("PC", "8.8.8.8", 8765, emptyMap()))
-        assertNull(Discovery.fromRecords("PC", "pc.local", 8765, emptyMap())) // an IP address only
-        assertNull(Discovery.fromRecords("PC", "192.168.1.20", 80, emptyMap()))
-        assertNull(Discovery.fromRecords("", "192.168.1.20", 8765, emptyMap()))
+    fun namesAreAllowedOnlyWhenTheyCanBeLocal() {
+        assertTrue(PcAddress.isAllowedHost("gaming-pc"))
+        assertTrue(PcAddress.isAllowedHost("gaming-pc.local"))
+        assertFalse(PcAddress.isAllowedHost("gaming-pc.lan.example"))
+        assertFalse(PcAddress.isAllowedHost("-pc"))
+        assertFalse(PcAddress.isAllowedHost("pc..local"))
+        assertFalse(PcAddress.isAllowedHost("pc_1"))
+        assertFalse(PcAddress.isAllowedHost("localhost"))
     }
 
     @Test
-    fun samePcByAddressOrName() {
-        val a = Pc("PC", "192.168.1.20", 8765, "PC")
-        assertTrue(a.sameAs(Pc("Other", "192.168.1.20", 8765)))
-        assertTrue(a.sameAs(Pc("PC", "192.168.1.31", 8765, "PC")))
-        assertFalse(a.sameAs(Pc("PC", "192.168.1.31", 8765)))
+    fun sameOriginMatchesSchemeHostAndPortExactly() {
+        val o = "http://192.168.1.20:8765"
+        assertTrue(PcAddress.sameOrigin("http://192.168.1.20:8765/", o))
+        assertTrue(PcAddress.sameOrigin("http://192.168.1.20:8765/?pair=abc", o))
+        assertTrue(PcAddress.sameOrigin("http://192.168.1.20:8765", o))
+        assertFalse(PcAddress.sameOrigin("http://192.168.1.20:87650/", o))
+        assertFalse(PcAddress.sameOrigin("http://192.168.1.20:8765@evil.example/", o))
+        assertFalse(PcAddress.sameOrigin("http://192.168.1.2:8765/", o))
+        assertFalse(PcAddress.sameOrigin("https://192.168.1.20:8765/", o))
+        assertFalse(PcAddress.sameOrigin(null, o))
+    }
+
+    @Test
+    fun ids() {
+        assertTrue(PcAddress.validId("ee33a98f5aca1b93d583ccb3"))
+        assertFalse(PcAddress.validId(""))
+        assertFalse(PcAddress.validId(null))
+        assertFalse(PcAddress.validId("a/b"))
+        assertFalse(PcAddress.validId("x".repeat(65)))
+    }
+
+    @Test
+    fun pcNamesAreCleaned() {
+        assertEquals("GAMING-PC", Pc.cleanName("  GAMING-PC\n"))
+        assertEquals("x".repeat(Pc.MAX_NAME), Pc.cleanName("x".repeat(100)))
+        assertEquals("", Pc.cleanName(null))
     }
 }

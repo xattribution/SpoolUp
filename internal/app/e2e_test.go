@@ -37,7 +37,7 @@ func startCore(t *testing.T, scenario string) *core {
 	t.Helper()
 	lb := &logBuf{}
 	a, err := New(Options{Port: -1, Listen: "127.0.0.1", DataDir: t.TempDir(), Demo: scenario,
-		NoDiscovery: true, NoWindow: true, NoGameFiles: true, Log: lb})
+		NoDiscovery: true, NoWindow: true, NoGameFiles: true, NoUpdateCheck: true, Log: lb})
 	if err != nil {
 		t.Fatal(err)
 	}

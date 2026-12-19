@@ -17,7 +17,7 @@ export function countermeasures(model, api) {
     d.n.update(fmt.count(v.decoy), v.decoy === 0 ? "danger" : v.decoy != null && v.decoy < 5 ? "caution" : null);
     n.n.update(fmt.count(v.noise), v.noise === 0 ? "danger" : null);
     d.x && d.x.update(null, ""); n.x && n.x.update(null, ""); panic && panic.update(null, "");
-    setData(p.el, "missile", v.missile ? "1" : null);
+    setData(p.el, "missile", v.missile && v.live ? "1" : null);
   });
   return p.el;
 }
@@ -28,13 +28,15 @@ export function weapons(model, api) {
   const head = h("div", { class: "wp-head" }, h("b", { class: "wp-preset" }), h("span", { class: "wp-count" }));
   const list = h("ul", { class: "wp-list" });
   const note = h("p", { class: "wp-note" });
-  const keys = [["power", t("sys.weapons")], ["gimbals", null], ["stagger", null]].map(([k, label]) => [k, key(api, model, k, { cls: "k-tile", label: label || undefined })]).filter(([, x]) => x);
+  const keys = [["power", t("sys.weapons")], ["gimbals", null], ["stagger", null], ["pips", null], ["missile", null]]
+    .map(([k, label]) => [k, key(api, model, k, { cls: "k-tile wk-" + k, label: label || undefined })]).filter(([, x]) => x);
   p.body.append(head, list, note, h("div", { class: "wp-keys" }, keys.map(([, x]) => x.el)));
   let sig = "";
   model.on((v) => {
     setText(head.firstChild, v.presetName || (v.has || !v.live ? "—" : t("noShip")));
-    setText(head.lastChild, v.has ? `${v.ready}/${v.total}` : "");
-    setData(head.lastChild, "tone", v.has && v.ready === v.total && v.total ? "ok" : null);
+    setText(head.lastChild, v.has && v.live ? `${v.ready}/${v.total}` : "");
+    setData(head.lastChild, "tone", v.has && v.live && v.ready === v.total && v.total ? "ok" : null);
+    setData(list, "unknown", v.live ? null : "1");
     const s2 = JSON.stringify(v.rows);
     if (s2 !== sig) {
       sig = s2;
@@ -45,7 +47,9 @@ export function weapons(model, api) {
     for (const [k, x] of keys) {
       if (k === "power") x.update({ on: v.power, known: v.power != null }, v.power == null ? "" : v.power ? t("on") : t("off"));
       else if (k === "gimbals") x.update({ on: v.gimbalsLocked, known: v.gimbalsLocked != null }, v.gimbalsLocked == null ? "" : v.gimbalsLocked ? t("w.locked") : t("w.free"));
-      else x.update({ on: v.staggered, known: v.staggered != null }, v.staggered == null ? "" : v.staggered ? t("on") : t("off"));
+      else if (k === "stagger") x.update({ on: v.staggered, known: v.staggered != null }, v.staggered == null ? "" : v.staggered ? t("on") : t("off"));
+      else if (k === "pips") { const st = v.act.pips || {}; x.update(st, st.on == null ? "" : api.tt(st.on ? "lag" : "lead")); }
+      else x.update(null, "");
     }
   });
   return p.el;
@@ -74,19 +78,21 @@ export function vitals(model, api) {
       h("div", { class: "vt-s" }, h("span", { class: "vt-cap", text: t("v.temp") }), nT.el)),
     h("div", { class: "vt-env" }, h("div", { class: "vt-s" }, h("span", { class: "vt-cap", text: t("env.temp") }), nE.el), air, rad));
   model.on((v) => {
-    hp.g.set(v.hp); hp.n.update(fmt.percent(v.hp), levelTone(v.hp, 0.35, 0.6)); setData(hp.g.fill, "tone", levelTone(v.hp, 0.35, 0.6));
-    o2.g.set(v.o2); o2.n.update(fmt.percent(v.o2), levelTone(v.o2, 0.3, 0.5)); setData(o2.g.fill, "tone", levelTone(v.o2, 0.3, 0.5));
+    hp.g.set(v.live ? v.hp : null); hp.n.update(fmt.percent(v.hp), levelTone(v.hp, 0.35, 0.6)); setData(hp.g.fill, "tone", levelTone(v.hp, 0.35, 0.6));
+    o2.g.set(v.live ? v.o2 : null); o2.n.update(fmt.percent(v.o2), levelTone(v.o2, 0.3, 0.5)); setData(o2.g.fill, "tone", levelTone(v.o2, 0.3, 0.5));
     food.n.update(fmt.percent(v.food), levelTone(v.food, 0.15, 0.3)); food.b.update(v.food, levelTone(v.food, 0.15, 0.3));
     water.n.update(fmt.percent(v.water), levelTone(v.water, 0.15, 0.3)); water.b.update(v.water, levelTone(v.water, 0.15, 0.3));
     nB.update(fmt.bpm(v.bpm), v.bpm > 140 ? "caution" : null);
-    setStyle(heart, "animation-duration", v.bpm ? (60 / v.bpm).toFixed(2) + "s" : "0s");
+    // one beat per heartbeat, but never faster than 2 Hz; still while not live
+    setStyle(heart, "animation-duration", v.bpm && v.live ? Math.max(0.5, 60 / v.bpm).toFixed(2) + "s" : "0s");
+    setData(heart, "off", v.bpm && v.live ? null : "1");
     nT.update(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
     nE.update(fmt.temp(v.env.temp));
-    setText(air, v.env.air == null ? t("env.air") + " —" : v.env.air ? t("env.breathable") : t("env.unbreathable"));
-    setData(air, "tone", v.env.air === false ? "caution" : v.env.air ? "ok" : null);
+    setText(air, v.env.air == null || !v.live ? t("env.air") + " —" : v.env.air ? t("env.breathable") : t("env.unbreathable"));
+    setData(air, "tone", !v.live ? null : v.env.air === false ? "caution" : v.env.air ? "ok" : null);
     setText(rad, v.env.rad == null ? "" : `${t("env.rad")} ${v.env.rad.toFixed(2)}`);
     setData(rad, "tone", v.env.rad > 0.2 ? "danger" : v.env.rad > 0.05 ? "caution" : null);
-    setData(rad, "hide", v.env.rad ? null : "1");
+    setData(rad, "hide", v.env.rad && v.live ? null : "1");
   });
   return p.el;
 }
@@ -103,7 +109,7 @@ export function location(model, api) {
     const up = v.path.slice(0, -1);
     if (up.join("|") !== sig) { sig = up.join("|"); crumbs.textContent = ""; for (const x of up) crumbs.append(h("li", { text: x })); }
     setText(here, v.here || t("unknown"));
-    setData(here, "unknown", v.here ? null : "1");
+    setData(here, "unknown", v.here && v.live ? null : "1");
     setText(juris, v.juris ? `${t("loc.juris")} · ${v.juris}` : "");
     setText(arm, v.armistice == null ? "" : v.armistice ? t("loc.armistice") : "");
     setData(arm, "tone", v.armistice ? "ok" : null); setData(arm, "hide", v.armistice ? null : "1");
@@ -165,13 +171,15 @@ export function tool(model, api) {
   for (const k of model.value.primary) { const x = key(api, model, k, { cls: "k-big", label: label(k, model.value.primary.length > 4 ? 12 : 15) }); if (x) { prim.append(x.el); ks.push(x); } }
   for (const k of model.value.items) { const x = key(api, model, k, { label: label(k) }); if (x) { rest.append(x.el); ks.push(x); } }
   setData(prim, "n", String(model.value.primary.length));
+  api.setStyle(prim, "--rows", String(model.value.primary.length === 5 ? 2 : Math.ceil(model.value.primary.length / 2)));
   p.body.append(mode && mode.el, prim, rest);
   model.on((v) => {
     mode && mode.update({ on: v.active, known: v.op != null || v.live }, v.active ? t("on") : v.op ? t("op." + v.op) : "");
     for (const x of ks) x.update(null, "");
-    setText(p.meta, v.active ? t("on") : "");
-    setData(p.meta, "tone", v.active ? "ok" : null);
-    setData(p.el, "active", v.active ? "1" : null);
+    const on = v.active && v.live;
+    setText(p.meta, on ? t("on") : "");
+    setData(p.meta, "tone", on ? "ok" : null);
+    setData(p.el, "active", on ? "1" : null);
   });
   return p.el;
 }

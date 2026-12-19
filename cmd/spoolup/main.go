@@ -3,7 +3,13 @@
 //
 //	SpoolUp.exe [--port N] [--data-dir DIR] [--dev REPO] [--dry-run]
 //	            [--telemetry HOST:PORT] [--demo [SCENARIO]] [--no-discovery]
-//	            [--no-window] [--version]
+//	            [--no-window] [--background] [--no-tray] [--console]
+//	            [--diagnose] [--version]
+//
+// Build a release with scripts/build.ps1: it writes the icon and version
+// resource (rsrc_windows_amd64.syso, not committed since it carries the
+// version) and links a GUI program, so no console window opens. `go run` or a
+// plain `go build` gives a console build that logs to the terminal.
 package main
 
 import (
@@ -12,18 +18,22 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"spoolup/internal/app"
 	"spoolup/internal/config"
 	"spoolup/internal/mockgame"
+	"spoolup/internal/tray"
 )
 
 func main() {
@@ -41,12 +51,27 @@ func run(args []string) int {
 	fs.StringVar(&o.Demo, "demo", "", "run with a simulated game: "+strings.Join(mockgame.Scenarios(), ", ")+" (default tour); implies --dry-run")
 	fs.BoolVar(&o.NoDiscovery, "no-discovery", false, "don't announce this PC on the network (DNS-SD)")
 	fs.BoolVar(&o.NoWindow, "no-window", false, "don't open the Bridge at start")
+	background := fs.Bool("background", false, "start quietly, as Windows does at sign-in: no Bridge window")
+	noTray := fs.Bool("no-tray", false, "no tray icon and no single-instance lock (development, several cores side by side)")
+	console := fs.Bool("console", false, "show the log in a console window (or the terminal SpoolUp was started from)")
+	diagnose := fs.Bool("diagnose", false, "print a report for a bug report (no IP addresses, names or secrets) and quit")
 	version := fs.Bool("version", false, "print the version and quit")
-	if err := fs.Parse(demoArg(args)); err != nil {
+	parsed := demoArg(args)
+	for _, a := range parsed {
+		if a == "-h" || a == "--help" || a == "-help" {
+			useConsole(false)
+		}
+	}
+	if err := fs.Parse(parsed); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		useConsole(false)
+		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
 		return 2
+	}
+	if *version || *diagnose || *console {
+		useConsole(*console)
 	}
 	if *version {
 		fmt.Println("SpoolUp", app.Version)
@@ -56,23 +81,96 @@ func run(args []string) int {
 		fmt.Fprintf(os.Stderr, "SpoolUp: no demo scenario %q (have %s)\n", o.Demo, strings.Join(mockgame.Scenarios(), ", "))
 		return 2
 	}
+	if *diagnose {
+		return runDiagnose(o)
+	}
+	if *background {
+		o.NoWindow = true
+	}
 
-	// One SpoolUp per player: a second start opens the first one's Bridge.
-	if showRunning(o.DataDir) {
+	// One SpoolUp per player: a second start brings the first one's Bridge
+	// forward. The window message works once the first has its tray icon; a
+	// first SpoolUp still starting is asked over HTTP instead.
+	useTray := !*noTray && runtime.GOOS == "windows"
+	if useTray {
+		release, already := tray.AcquireSingleInstance()
+		if already {
+			if tray.SignalShow() == nil {
+				return 0
+			}
+			for i := 0; i < 40; i++ {
+				if showRunning(o.DataDir) {
+					return 0
+				}
+				time.Sleep(250 * time.Millisecond)
+			}
+			fmt.Fprintln(os.Stderr, "SpoolUp is already running.")
+			return 0
+		}
+		defer release()
+	} else if showRunning(o.DataDir) {
 		fmt.Fprintln(os.Stderr, "SpoolUp is already running; opened its Bridge.")
 		return 0
 	}
 
-	// SEAM: the tray. internal/tray will provide the Shell (tray icon, Bridge
-	// window, notifications); plug it in here, e.g.
-	//	o.Shell = tray.New(tray.Options{...})
-	// Until then app.Options.Shell is nil and the core opens the Bridge in the
-	// default browser.
+	dataDir := o.DataDir
+	if dataDir == "" {
+		d, err := config.DefaultDir()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+			return 1
+		}
+		dataDir = d
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+		return 1
+	}
+	// The log goes to a file always (a GUI build has nowhere else to put it)
+	// and to the console when there is one.
+	var out teeWriter
+	if lf, err := openLogFile(dataDir); err == nil {
+		defer lf.Close()
+		out = append(out, lf)
+	}
+	if *console || stderrUsable() {
+		out = append(out, os.Stderr)
+	}
+	o.Log = out
+
+	var core atomic.Pointer[app.App]
+	logf := func(format string, args ...any) {
+		if a := core.Load(); a != nil {
+			a.Logf(format, args...)
+			return
+		}
+		fmt.Fprintf(out, "%s info  %s\n", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
+	}
+	o.Lights = newLights(dataDir, logf)
+
+	var shell *trayShell
+	if useTray {
+		// The tray opens the Bridge itself once its window exists; the core
+		// asks it to for every later "show".
+		shell = &trayShell{background: o.NoWindow, logf: logf}
+		o.Shell = shell
+		o.NoWindow = true
+		o.Autostart = setAutostart
+	}
 
 	a, err := app.New(o)
 	if err != nil {
+		if o.Lights != nil {
+			o.Lights.Close()
+		}
 		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+		fmt.Fprintln(out, "SpoolUp can't start:", err)
 		return 1
+	}
+	core.Store(a)
+	if shell != nil {
+		shell.app.Store(a)
+		syncAutostart(a, logf)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -81,6 +179,52 @@ func run(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// runDiagnose prints the diagnostics report: the running SpoolUp's, or, when
+// none runs, one from a short look at this PC (a few seconds to find the
+// game and try its telemetry).
+func runDiagnose(o app.Options) int {
+	if txt, ok := diagnoseRunning(o.DataDir); ok {
+		fmt.Print(txt)
+		return 0
+	}
+	o.Port, o.Listen = -1, "127.0.0.1"
+	o.NoWindow, o.NoDiscovery, o.NoUpdateCheck = true, true, true
+	o.Log = io.Discard
+	a, err := app.New(o)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
+		return 1
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx) }()
+	time.Sleep(4 * time.Second)
+	txt := a.Diagnostics()
+	cancel()
+	<-done
+	fmt.Println("(SpoolUp wasn't running: this report comes from a four-second look.)")
+	fmt.Print(txt)
+	return 0
+}
+
+func diagnoseRunning(dataDir string) (string, bool) {
+	port, ok := runningPort(dataDir)
+	if !ok {
+		return "", false
+	}
+	c := &http.Client{Timeout: 5 * time.Second}
+	resp, err := c.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/api/bridge/diagnostics")
+	if err != nil {
+		return "", false
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return "", false
+	}
+	return string(b), true
 }
 
 // demoArg lets --demo stand alone ("--demo" is the tour) or take its scenario
@@ -112,26 +256,36 @@ func validScenario(s string) bool {
 	return false
 }
 
-// showRunning asks a SpoolUp already running for this data folder (its
-// local.json names the port) to show its Bridge. It reports whether one did.
-func showRunning(dataDir string) bool {
+// runningPort reads the port of a SpoolUp running for this data folder from
+// its local.json.
+func runningPort(dataDir string) (int, bool) {
 	if dataDir == "" {
 		d, err := config.DefaultDir()
 		if err != nil {
-			return false
+			return 0, false
 		}
 		dataDir = d
 	}
 	raw, err := os.ReadFile(filepath.Join(dataDir, config.LocalFileName))
 	if err != nil {
-		return false
+		return 0, false
 	}
 	var l config.Local
 	if json.Unmarshal(raw, &l) != nil || l.Port <= 0 {
+		return 0, false
+	}
+	return l.Port, true
+}
+
+// showRunning asks a SpoolUp already running for this data folder to show
+// its Bridge. It reports whether one did.
+func showRunning(dataDir string) bool {
+	port, ok := runningPort(dataDir)
+	if !ok {
 		return false
 	}
 	c := &http.Client{Timeout: 1500 * time.Millisecond}
-	resp, err := c.Post("http://127.0.0.1:"+strconv.Itoa(l.Port)+"/api/bridge/show", "application/json", nil)
+	resp, err := c.Post("http://127.0.0.1:"+strconv.Itoa(port)+"/api/bridge/show", "application/json", nil)
 	if err != nil {
 		return false // stale local.json: the last run didn't get to remove it
 	}

@@ -12,7 +12,7 @@ export const meta = {
 export const tokens = {
   bg: "#04070d", bg2: "#0b1424", panel: "rgba(17, 27, 45, .62)", "panel-solid": "#0c1422",
   line: "rgba(148, 186, 255, .13)", "line-2": "rgba(148, 186, 255, .24)",
-  text: "#ffffff", "text-2": "#aebcd3", dim: "#66768f", accent: "#38e1ff",
+  text: "#ffffff", "text-2": "#aebcd3", dim: "#8090a8", accent: "#38e1ff",
   ok: "#3ee08f", caution: "#ffb23e", danger: "#ff4757", info: "#8fb4ff",
   font: '"Saira SC", "Saira", system-ui, sans-serif', "font-num": '"Saira", system-ui, sans-serif', radius: "16px",
 };
@@ -34,6 +34,14 @@ export const sounds = {
   offline: [{ wave: "sine", f: [900, 440], len: 0.3, level: 0.16 }],
 };
 export const haptics = { tap: [6], critical: [260, 90, 260, 90, 260], warning: [90, 60, 90] };
+
+// Meridian's own words (api.tt)
+export const strings = {
+  en: { silence: "Silence", silenced: "Silenced", lead: "Lead", lag: "Lag" },
+  es: { silence: "Silenciar", silenced: "Silenciada", lead: "Avance", lag: "Retraso" },
+  fr: { silence: "Couper le son", silenced: "Son coupé", lead: "Avance", lag: "Retard" },
+  de: { silence: "Stumm", silenced: "Stummgeschaltet", lead: "Vorhalt", lag: "Nachlauf" },
+};
 
 export const views = {
   status: flight.status, annunciators: flight.annunciators, instruments: flight.instruments, gear: flight.gear,
@@ -174,7 +182,7 @@ export function mountShell(root, api) {
       const columns = partition(groups, n);
       for (const colGroups of columns) {
         const wide = colGroups.some((g) => g.wide);
-        const col = h("div", { class: "m-col", style: { flexGrow: wide && columns.length > 1 ? "1.45" : "1" } });
+        const col = h("div", { class: "m-col", style: { flexGrow: wide && columns.length > 1 ? (columns.length === 2 ? "1.2" : "1.45") : "1" } });
         for (const g of colGroups) for (const it of g.items) {
           it.el.style.flexGrow = String(WEIGHT[it.spec.size] || 2);
           col.append(it.el);
@@ -222,32 +230,47 @@ function demoControl(api) {
 }
 
 
+// Alerts: a slim stack under the status row. The button on a momentary alert dismisses it; on a
+// latched one (it stays while its condition holds) it silences it: the row then stays, steady and
+// quiet, with a muted mark instead of the button. Only loud (unsilenced) alerts flash or sound.
 export function presentAlerts(api, shell) {
-  const { h, t, setData, setText } = api;
+  const { h, t, setData, setText, setAttr } = api;
   const rows = new Map();
   let repeat = 0;
+  const loudCritical = () => api.alerts.list().some((x) => x.sev === "critical" && !x.silenced);
   function render(list) {
     const shown = list.slice(0, 3);
     const keep = new Set(shown.map((a) => a.id));
-    for (const [id, el] of rows) if (!keep.has(id)) { el.classList.add("out"); setTimeout(() => el.remove(), 220); rows.delete(id); }
+    for (const [id, r] of rows) if (!keep.has(id)) { r.el.classList.add("out"); setTimeout(() => r.el.remove(), 220); rows.delete(id); }
     shown.forEach((a, i) => {
-      let el = rows.get(a.id);
-      if (!el) {
-        const x = h("button", { class: "al-x", type: "button", "aria-label": t("ack") }, api.icon("close", "al-xi"));
-        x.addEventListener("click", () => api.alerts.ack(a.id));
-        el = h("div", { class: "m-al", role: "alert", data: { sev: a.sev } }, h("i", { class: "al-bar" }), h("span", { class: "al-sev", text: t("sev." + a.sev) }), h("b", { class: "al-txt" }), h("span", { class: "al-more" }), x);
-        rows.set(a.id, el);
+      let r = rows.get(a.id);
+      if (!r) {
+        const x = h("button", { class: "al-x", type: "button" });
+        x.addEventListener("click", () => { if (!x.hasAttribute("aria-disabled")) api.alerts.ack(a.id); });
+        const el = h("div", { class: "m-al", role: "alert", data: { sev: a.sev } }, h("i", { class: "al-bar" }), h("span", { class: "al-sev", text: t("sev." + a.sev) }), h("b", { class: "al-txt" }), h("span", { class: "al-more" }), x);
+        r = { el, x, icon: "" };
+        rows.set(a.id, r);
       }
+      const { el, x } = r;
+      setData(el, "sev", a.sev);
+      setData(el, "silenced", a.silenced ? "1" : null);
+      const icon = a.silenced ? "volume-mute" : a.latched ? "volume-mute" : "close";
+      if (r.icon !== icon) { r.icon = icon; x.textContent = ""; x.append(api.icon(icon, "al-xi")); }
+      setAttr(x, "aria-label", a.silenced ? api.tt("silenced") : a.latched ? api.tt("silence") : t("ack"));
+      setAttr(x, "aria-disabled", a.silenced ? "true" : null);
       setText(el.querySelector(".al-txt"), a.label || a.text);
       setText(el.querySelector(".al-more"), i === shown.length - 1 && list.length > 3 ? `+${list.length - 3}` : "");
       if (shell.alertHost.children[i] !== el) shell.alertHost.insertBefore(el, shell.alertHost.children[i] || null);
     });
-    const crit = list.some((a) => a.sev === "critical");
+    const crit = list.some((a) => a.sev === "critical" && !a.silenced);
     setData(shell.edge, "on", crit ? "1" : null);
     setData(shell.app, "alert", list.length ? list[0].sev : null);
+    // every alert showing is silenced: the rest of the deck holds steady too (missile pulse, lamps)
+    setData(shell.app, "hushed", list.length && !api.alerts.loud() ? "1" : null);
     if (!crit) { clearInterval(repeat); repeat = 0; }
   }
   api.alerts.on("change", render);
+  api.alerts.on("silence", () => render(api.alerts.list()));
   api.alerts.on("raise", (a) => {
     const pref = api.alerts.pref(a.sev);
     if (pref.sound) api.sound(a.sev);
@@ -255,8 +278,7 @@ export function presentAlerts(api, shell) {
     if (a.sev === "critical" && pref.sound && !repeat) {
       let n = 0;
       repeat = setInterval(() => {
-        const still = api.alerts.list().some((x) => x.sev === "critical");
-        if (!still || ++n > 3) { clearInterval(repeat); repeat = 0; return; }
+        if (!loudCritical() || ++n > 3) { clearInterval(repeat); repeat = 0; return; }
         api.sound("critical");
       }, 3200);
     }

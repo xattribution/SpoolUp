@@ -247,60 +247,160 @@ Open routes (no token), used by a deck before it is paired:
 The Bridge is the page the PC shows the player (`/bridge/`, served from
 `deck/bridge/`). The page and its routes answer only the PC itself: the TCP
 peer and the `Host` header must both be loopback (anything else gets `403`).
-They need no token. Every `POST` must be sent as `application/json` (an empty
-body is fine) and, if it has an `Origin`, from the same host, so a web page the
-player visits can't post to them.
+They need no token. A request with an `Origin` must come from the same host,
+and every `POST` must be sent as `application/json` (an empty body is fine), so
+a web page the player visits can't read or change anything. Bodies are capped
+at 16 KiB.
 
-- `GET /api/bridge/status` → the whole picture, also pushed as `data:` lines on
-  `GET /api/bridge/events` (server-sent events) whenever it changes:
+Every answer that isn't 2xx, here and anywhere under `/api/` (an unknown route
+too), is JSON `{"error": "<a plain sentence for the player>"}`, which the
+Bridge shows as it is. The one exception is `POST /api/pair`'s `403
+{"error": "code"}` (section 1), which decks read as a word.
+
+- `GET /api/bridge/status` → the whole picture. `GET /api/bridge/events` is a
+  server-sent event stream: one `data:` line with the whole status at once and
+  again after every change (at most every 200 ms), never a partial one.
 
 ```
 { "core": "3.0.0", "pc": {"id", "name"}, "port": 8765,
   "urls": ["http://192.168.1.20:8765"],          // best LAN address first
   "pair": {"url": "http://192.168.1.20:8765/?pair=CODE", "qr": "<svg…>"},
   "game": {"installs": [{"channel", "version", "running"}], "channel": "LIVE", "version": "4.10.3", "running": false},
-  "telemetry": {"state": "off|disabled|denied|connecting|live|stale", "enabledInFile": false,
-                "actionsInFile": false, "hasPassphrase": false, "triggerable": 193},
-  "keys": {"ok": true, "binds": 241, "custom": 12, "cleared": 0, "focus": false, "adminMismatch": false, "dryRun": false},
+  "telemetry": {"state": "off|disabled|denied|connecting|live|stale", "supported": true | false | null,
+                "enabledInFile": false, "actionsInFile": false, "hasPassphrase": false, "triggerable": 193},
+  "keys": {"ok": true, "binds": 241, "custom": 12, "cleared": 0, "focus": false, "adminMismatch": false,
+           "dryRun": false, "needProfile": 25, "profileInstalled": false},
   "devices": [{"id", "name", "kind", "local", "online", "lastSeen"}],
   "pending": [{"id", "name", "kind", "pin", "addr"}],
-  "network": {"public": false, "firewall": "ok|blocked|unknown"},
-  "lights": {"outputs": [{"id", "kind", "name", "ok"}]},
-  "settings": {"language", "discoverable", "autostart", "updateCheck", "gameDir"},
-  "update": {"available": false, "version": ""},
+  "network": {"public": false, "firewall": "ok|blocked|unknown", "name": "Home Wi-Fi"},
+  "lights": {"outputs": [{"id", "kind", "name", "ok", "error", "enabled"}], "mode": "calm"},
+  "settings": {"language", "discoverable", "autostart", "updateCheck", "gameDir", "pcName"},
+  "update": {"available": false, "version": "3.0.1", "url": "https://github.com/…", "notes": "…"},
   "log": [{"at", "level", "text"}] }               // the last 200 lines
 ```
 
-Notes on the fields: `devices[].lastSeen` is unix ms; `pending[].addr` is the
-asking device's IP address; `keys.binds` counts catalog actions SpoolUp can
-press by keys, `custom` those bound by the player, `cleared` those the player
-unbound; `keys.adminMismatch` is true when the game runs as administrator and
-SpoolUp does not (Windows then drops the keys); `network.firewall` is `ok` when
-on every connected network the firewall is off for that profile or an
-enabled inbound allow rule for SpoolUp covers it and no block rule does.
-`update` stays `{"available": false, "version": ""}` until the update check
-exists; `lights.outputs` is empty until the lighting outputs exist.
+Notes on the fields:
 
-Routes, each answering `{"ok": true}` unless noted (`404` for an unknown id):
+- `game.running` is also true in the core's demo (its simulated game).
+- `telemetry.supported`: whether the game has Game Telemetry: `true` when the
+  active install's version is 5.0 or newer, or the game answered the stream or
+  listed actions; `false` for an older version; `null` when it can't be told
+  (no install, no version).
+- `keys.binds` counts catalog actions SpoolUp can press by keys, `custom` those
+  bound by the player, `cleared` those the player unbound; `keys.adminMismatch`
+  is true when the game runs as administrator and SpoolUp does not (Windows
+  then drops the keys); `keys.dryRun` is true for `--dry-run` and `--demo`
+  (no key is pressed; the Bridge says so on every screen).
+- `keys.needProfile` counts the catalog actions with a `profileKey` that no
+  route reaches now: no key in the player's binds or the game's defaults, and
+  not reached through the game (listed while telemetry is live, or, while it
+  isn't, a `trigger` action with telemetry and its actions turned on for a game
+  that has them). `keys.profileInstalled` is true when the SpoolUp Keyboard
+  profile is in the active install's `Controls\Mappings` folder. The game
+  doesn't say whether a profile was loaded, so a `profileKey` counts only once
+  the player's `actionmaps.xml` has it, and `needProfile` stays above 0 until
+  the player loads the profile in game.
+- `devices[].lastSeen` is unix ms; `devices[].local` marks "This PC" (the
+  Stream Deck and plugins through `local.json`); `pending[].addr` is the asking
+  device's IP address.
+- `network.firewall` is `ok` when on every connected network the firewall is
+  off for that profile or an enabled inbound allow rule for SpoolUp covers it
+  and no block rule does; `network.name` is the connected network's name as
+  Windows shows it (a Public one first), `""` when unknown.
+- `lights.outputs[].error` is a plain sentence when `ok` is false; `mode` is
+  what the lights show now (`off` when they are left alone).
+- `update` is filled by the update check (below) while `settings.updateCheck`
+  is on; `notes` is the release's notes (Markdown, cut to about 2000
+  characters). SpoolUp never downloads or installs anything: the Bridge links
+  to the release page and the player decides.
 
-- `GET /api/bridge/qr.svg` → the pair QR code alone.
+Routes, each answering `{"ok": true}` unless noted (`404` with a sentence for an
+unknown id):
+
+- `GET /api/bridge/qr.svg` → the pair QR code alone. The QR code (here and in
+  `pair.qr`) has no quiet zone: the page draws it on a light tile of its own.
+- `GET /api/bridge/diagnostics` → `text/plain`: the report `SpoolUp.exe
+  --diagnose` prints (core version, installs by channel and version, telemetry
+  state and the last error from the game, whether a passphrase was found, the
+  action list's size, bind counts, focus and elevation, network and firewall,
+  the last 50 log lines), with home folders shortened to `~` and no IP
+  addresses, account, PC or network names, tokens, codes or passphrase.
 - `POST /api/bridge/pair/new` → mints a fresh code, answers `{"url", "qr"}`;
   `…/pair/approve {"id"}`, `…/pair/deny {"id"}`
 - `POST /api/bridge/devices/revoke {"id"}` (its open connections close with `4401`),
-  `…/devices/rename {"id", "name"}`
+  `…/devices/rename {"id", "name"}` (1 to 40 characters)
 - `POST /api/bridge/telemetry/enable {"channel"}` adds the documented telemetry lines to that
   channel's `user.cfg` (only on this click; a backup is kept) → `{"ok", "changed", "backup"}`;
-  `…/telemetry/disable {"channel"}`. An empty channel means the first install.
+  `…/telemetry/disable {"channel"}`. An empty channel means the active install (the running
+  one, else the first).
+- `POST /api/bridge/profile/install {"channel"}` writes the "SpoolUp Keyboard" control profile
+  to `<install>\USER\Client\0\Controls\Mappings\SpoolUp-Keyboard.xml`, the folder the game
+  imports profiles from, and nowhere else → `{"ok", "path", "added", "kept", "moved":
+  [{"action", "from", "to"}]}`. The profile is the player's current binds (every one: keyboard,
+  mouse, joystick, gamepad, device options and the binds they cleared) plus a keyboard bind,
+  the action's `profileKey`, for each catalog action the game has no default key for and the
+  player hasn't bound. Where the player's binds or the game's defaults they kept already use
+  that key in the same context, the bind gets a free combination instead (`moved`). Running it
+  again adds nothing new. The player then loads it in the game: Options → Keybindings →
+  Advanced Controls Customization → Control Profiles. `…/profile/remove {"channel"}` deletes
+  the file (binds already loaded in the game stay).
+- `POST /api/bridge/game/locate` opens Windows' folder picker on the PC → `{"ok", "gameDir"}`
+  when the folder holds Star Citizen (a channel folder, the StarCitizen folder or the folder
+  above it; the StarCitizen folder is remembered), `400` when it doesn't, `{"ok", "gameDir":
+  "", "canceled": true}` when the player closes the picker, `409` while one is open.
+- `POST /api/bridge/deck/open` opens the deck on this PC in the default browser, already
+  paired: `http://127.0.0.1:<port>/?pair=<a fresh one-time code>`.
 - `POST /api/bridge/settings {"language", "discoverable", "autostart", "updateCheck", "gameDir",
-  "pcName"}` (any subset) changes settings; `POST /api/bridge/network/fix` asks Windows
-  (with an elevation prompt) to allow SpoolUp on this network: it removes inbound rules for
-  SpoolUp's executable (a block rule wins over an allow) and adds an allow rule for the local
-  subnet on Private and Public networks
-- `POST /api/bridge/lights/discover`, `…/lights/save {…}`, `…/lights/test {"id", "scene"}`
+  "pcName"}` (any subset) changes settings. `language` is `""` (follow Windows), `en`, `es`,
+  `fr` or `de`; `pcName` 1 to 40 characters; a `gameDir` that doesn't hold Star Citizen is
+  refused (`""` goes back to finding it). `autostart` writes or removes SpoolUp in the
+  player's Run key (`"…\SpoolUp.exe" --background`); the tray's "Start with Windows" does
+  the same and the setting follows, and at start the Run key wins.
+- `POST /api/bridge/network/fix` asks Windows (with an elevation prompt) to allow SpoolUp on
+  this network: it removes inbound rules for SpoolUp's executable (a block rule wins over an
+  allow) and adds an allow rule for the local subnet on Private and Public networks
+- `POST /api/bridge/lights/discover` → `{"found": [{"kind", "name", "host", "port"}]}`;
+  `…/lights/save {"id", "kind", "name", "host", "port", "url", "token", "entities",
+  "enabled", "brightness"}` (no `id` adds one) → `{"ok", "id"}`; `…/lights/remove {"id"}`;
+  `…/lights/test {"id", "scene"}` with a scene of `identify`, `calm`, `caution`, `warning`,
+  `critical`. Kinds: `wled`, `hue`, `govee`, `chroma`, `openrgb`, `homeassistant`. A
+  `token` is never shown back. A light that can't be reached answers `502` with a sentence.
 - `POST /api/bridge/release` lets go of every held key and hold
 - `POST /api/bridge/show` shows the Bridge window (a second start of SpoolUp.exe asks the
-  running one this, using the port in `local.json`) → `{"ok", "core"}`
-- `POST /api/bridge/quit`
+  running one this through the tray's window message, or this route while the first is still
+  starting) → `{"ok", "core"}`
+- `POST /api/bridge/quit` lets go of every key, then stops SpoolUp.
+
+### Lighting outputs
+
+The core tells the lighting outputs about the game whenever it changes, as
+`{"severity", "context", "hit", "shields"}`: `severity` is the highest active
+alert (`""`, `info`, `caution`, `warning`, `critical`); `context` is one of
+
+| context | when |
+|---|---|
+| `offline` | the game isn't running |
+| `idle` | the front end or loading, or in game with nothing known about the character |
+| `dead` | the character is dead or downed |
+| `combat` | a `hit` or `missile` alert, a lit hit or missile annunciator, or any `warning` or `critical` alert |
+| `quantum` | quantum travel (`ship.q.state` is `travel`) |
+| `armistice` | in an armistice zone |
+| `flight` | in a vehicle seat |
+| `onfoot` | otherwise in game |
+
+(earlier rows win); `hit` is true while a `hit` alert is on; `shields` is the
+shield level 0..1, or -1 when unknown. In the core this is the `app.Lights`
+interface (`internal/app/lights.go`), implemented by `internal/lights`. Lights
+only show; they never press anything.
+
+### The update check
+
+Once at start and then once a day while `settings.updateCheck` is on, the core
+asks `https://api.github.com/repos/xattribution/SpoolUp/releases/latest` with
+the User-Agent `SpoolUp` and nothing else: no version, identifier or usage
+data. It waits at most 5 seconds; a failure is silent and tried again the next
+day. Drafts and pre-releases are ignored. This version never downloads or
+installs an update.
 
 A catalog action's `state` may also be `{"assumed": "<group>", "set": true|false}` for
 explicit on/off actions of an assumed toggle.

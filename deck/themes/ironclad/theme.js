@@ -7,6 +7,14 @@ import * as ship from "./views-ship.js";
 import * as misc from "./views-misc.js";
 import { tx } from "./parts.js";
 
+// Legends Ironclad adds to the deck's own strings, in the deck's four languages (api.tt).
+export const strings = {
+  en: { mc: "Master caution", mw: "Master warning", more: "More", lift: "Lift", engage: "Engage", spool: "Spool", cancel: "Cancel", slide: "Slide", transit: "Transit", nose: "Nose", left: "Left", right: "Right", drag: "Drag", noData: "No data", raise: "Raise", fire: "Fire", cycle: "Cycle", hit: "Hit", fault: "Fault", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Shield gen", master: "Master", levels: "Levels not reported", navFirst: "NAV first", ready: "Ready", travel: "In QT", cool: "Cool", stations: "Stations", lampTest: "Lamp test", refused: "Refused", dist: "Dist", eta: "ETA", qt: "QT fuel", safe: "Safe", cold: "Cold", air: "Air", noAir: "No air", rad: "Rad", aUEC: "aUEC", ack: "Press to silence", downed: "Downed", h2: "Hydrogen", qtFuel: "QT fuel", boost: "Boost", setShort: "Settings" },
+  es: { mc: "Precaución general", mw: "Alarma general", more: "Más", lift: "Alzar", engage: "Activar", spool: "Cargar", cancel: "Cancelar", slide: "Deslizar", transit: "Tránsito", nose: "Morro", left: "Izq.", right: "Der.", drag: "Arrastrar", noData: "Sin datos", raise: "Subir", fire: "Disparo", cycle: "Ciclar", hit: "Impacto", fault: "Fallo", missile: "Misil", flagOff: "Off", maxG: "Máx", gen: "Gen. escudo", master: "General", levels: "Niveles no informados", navFirst: "NAV antes", ready: "Listo", travel: "En QT", cool: "Enfriar", stations: "Estaciones", lampTest: "Prueba", refused: "Rechazado", dist: "Dist", eta: "Llegada", qt: "Comb. QT", safe: "Seguro", cold: "Frío", air: "Aire", noAir: "Sin aire", rad: "Rad", aUEC: "aUEC", ack: "Pulsa para silenciar", downed: "Abatido", h2: "Hidróg.", qtFuel: "Comb. QT", boost: "Impulso", setShort: "Ajustes" },
+  fr: { mc: "Alerte générale", mw: "Alarme générale", more: "Plus", lift: "Lever", engage: "Engager", spool: "Charger", cancel: "Annuler", slide: "Glisser", transit: "Transit", nose: "Nez", left: "Gauche", right: "Droite", drag: "Tirer", noData: "Sans données", raise: "Renforcer", fire: "Tir", cycle: "Cycler", hit: "Impact", fault: "Panne", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Gén. bouclier", master: "Général", levels: "Niveaux non transmis", navFirst: "NAV d'abord", ready: "Prêt", travel: "En QT", cool: "Refroid.", stations: "Postes", lampTest: "Test", refused: "Refusé", dist: "Dist", eta: "Arrivée", qt: "Carb. QT", safe: "Sûreté", cold: "Froid", air: "Air", noAir: "Sans air", rad: "Rad", aUEC: "aUEC", ack: "Appuyer pour couper", downed: "À terre", h2: "Hydrog.", qtFuel: "Carb. QT", boost: "Post-comb.", setShort: "Réglages" },
+  de: { mc: "Hauptvorsicht", mw: "Hauptwarnung", more: "Mehr", lift: "Heben", engage: "Starten", spool: "Laden", cancel: "Abbruch", slide: "Schieben", transit: "Fährt", nose: "Bug", left: "Links", right: "Rechts", drag: "Ziehen", noData: "Keine Daten", raise: "Stärken", fire: "Feuer", cycle: "Weiter", hit: "Treffer", fault: "Defekt", missile: "Rakete", flagOff: "Aus", maxG: "Max", gen: "Schildgen.", master: "Haupt", levels: "Stufen nicht gemeldet", navFirst: "Erst NAV", ready: "Bereit", travel: "Im QT", cool: "Kühlt", stations: "Stationen", lampTest: "Test", refused: "Abgelehnt", dist: "Dist", eta: "Ankunft", qt: "QT-Treibst.", safe: "Gesichert", cold: "Kalt", air: "Luft", noAir: "Keine Luft", rad: "Strahl.", aUEC: "aUEC", ack: "Drücken zum Quittieren", downed: "Kampfunfähig", h2: "Wasserst.", qtFuel: "QT-Treibst.", boost: "Boost", setShort: "Einstell." },
+};
+
 export const meta = {
   id: "ironclad", name: "Ironclad", version: 1, by: "SpoolUp",
   description: "A warship's engineering console: gunmetal plates, toggle switches under guard covers, rotary selectors, analog dials and lamps.",
@@ -133,7 +141,7 @@ export function mountShell(root, api) {
   };
   for (const st of api.stations.list) { const b = mkTab(st); tabs.set(st.id, b); tabRow.append(b); }
   const more = h("button", { class: "ic-tab ic-more", type: "button" }, h("i", { class: "tb-bar" }), api.icon("menu", "tb-ico"), h("b", { class: "tb-l", text: tx(api, "more") }));
-  const setBtn = h("button", { class: "ic-tab ic-set", type: "button", "aria-label": t("settings") }, h("i", { class: "tb-bar" }), api.icon("settings", "tb-ico"), h("b", { class: "tb-l", text: t("settings") }));
+  const setBtn = h("button", { class: "ic-tab ic-set", type: "button", "aria-label": t("settings") }, h("i", { class: "tb-bar" }), api.icon("settings", "tb-ico"), h("b", { class: "tb-l", text: tx(api, "setShort") }));
   setBtn.addEventListener("click", () => api.openSettings());
   const nav = h("nav", { class: "ic-nav" }, tabRow, more, setBtn);
 
@@ -141,7 +149,7 @@ export function mountShell(root, api) {
   const drawerGrid = h("div", { class: "dw-grid" });
   const drawerTabs = new Map();
   for (const st of api.stations.list) { const b = mkTab(st); drawerTabs.set(st.id, b); drawerGrid.append(b); }
-  const dSet = h("button", { class: "ic-tab", type: "button" }, h("i", { class: "tb-bar" }), api.icon("settings", "tb-ico"), h("b", { class: "tb-l", text: t("settings") }));
+  const dSet = h("button", { class: "ic-tab", type: "button", "aria-label": t("settings") }, h("i", { class: "tb-bar" }), api.icon("settings", "tb-ico"), h("b", { class: "tb-l", text: tx(api, "setShort") }));
   dSet.addEventListener("click", () => { closeDrawer(); api.openSettings(); });
   drawerGrid.append(dSet);
   const drawer = h("div", { class: "ic-drawer" }, h("div", { class: "dw-scrim" }), h("div", { class: "dw-panel" }, h("header", { class: "dw-h" }, h("b", { text: tx(api, "stations") })), drawerGrid, api.demo ? demoControl(api) : null));
@@ -201,7 +209,7 @@ export function mountShell(root, api) {
   updateStatus();
   updateTabs();
 
-  let current = null;
+  let current = null, layoutToken = 0;
   return {
     app, mc, mw, msg, alertTxt, alertN, alertLine, wash,
     showStation(station, items) {
@@ -220,13 +228,32 @@ export function mountShell(root, api) {
         const all = items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.spec.prio || 2) - (b.it.spec.prio || 2) || a.i - b.i).map((x) => x.it);
         groups = [{ id: 0, items: all, w: 1, wide: false }];
       }
-      for (const colGroups of partition(groups, n)) {
-        const wide = colGroups.some((g) => g.wide);
-        const load = colGroups.reduce((a, g) => a + g.w, 0) * (wide ? 1.3 : 1);
-        const col = h("div", { class: "ic-col", style: { flexGrow: n > 1 ? String(n === 2 ? Math.max(3.4, Math.min(5, load)) : Math.max(2.4, Math.min(6, load))) : "1" } });
-        for (const g of colGroups) for (const it of g.items) { it.el.style.flexGrow = String(WEIGHT[it.spec.size] || 2); col.append(it.el); }
-        cols.append(col);
-      }
+      const place = (parts) => {
+        cols.textContent = "";
+        for (const colGroups of parts) {
+          const wide = colGroups.some((g) => g.wide);
+          const load = colGroups.reduce((a, g) => a + g.w, 0) * (wide ? 1.3 : 1);
+          const col = h("div", { class: "ic-col", style: { flexGrow: n > 1 ? String(n === 2 ? Math.max(3.4, Math.min(5, load)) : Math.max(2.4, Math.min(6, load))) : "1" } });
+          for (const g of colGroups) for (const it of g.items) { it.el.style.flexGrow = String(WEIGHT[it.spec.size] || 2); col.append(it.el); }
+          cols.append(col);
+        }
+      };
+      const parts = partition(groups, n);
+      place(parts);
+      // The size weights are a guess. If a column overflows, split the groups again by the plates'
+      // measured heights (once per layout; column widths stay as the weights set them).
+      const token = ++layoutToken;
+      if (n > 1 && groups.length > n) requestAnimationFrame(() => {
+        if (token !== layoutToken) return;
+        const els = [...cols.children];
+        if (!els.some((c) => c.scrollHeight > c.clientHeight + 2)) return;
+        const gap = parseFloat(getComputedStyle(els[0]).rowGap) || 0;
+        const tall = (it) => { const g = it.el.style.flexGrow; it.el.style.flex = "none"; const v = it.el.offsetHeight; it.el.style.flex = ""; it.el.style.flexGrow = g; return v + gap; };
+        const hgt = new Map(groups.map((g) => [g.id, g.items.reduce((a, it) => a + tall(it), 0)]));
+        const worst = (p) => Math.max(...p.map((c) => c.reduce((a, g) => a + hgt.get(g.id), 0)));
+        const best = partition(groups.map((g) => ({ ...g, w: hgt.get(g.id) })), n).map((c) => c.map((m) => groups.find((g) => g.id === m.id)));
+        if (worst(best) < worst(parts) - 4) place(best);
+      });
       if (current !== station.id) { stage.classList.remove("in"); void stage.offsetWidth; stage.classList.add("in"); stage.scrollTop = 0; }
       current = station.id;
       updateTabs();
@@ -267,26 +294,33 @@ function demoControl(api) {
 }
 
 /**
- * The warning system: MASTER CAUTION (amber) and MASTER WARNING (red) lamps; pressing one
- * silences and dismisses the alerts it stands for. The message runs on the LCD bar. Critical
- * alerts sound a klaxon (a few times at most) and bathe the console in steady red light.
+ * The warning system: MASTER CAUTION (amber) and MASTER WARNING (red) lamps. Pressing a lit one
+ * silences the alerts it stands for: no more sound, vibration or flashing, but they stay listed
+ * on the LCD bar while their condition holds, and the lamp drops to a steady, dimmer glow with a
+ * notch in its frame until something new or worse comes in. Pressing it again while everything
+ * it stands for is already silenced dismisses the momentary ones. Critical alerts sound a klaxon
+ * (a few times at most) and bathe the console in steady red light until silenced. With Calm
+ * alerts nothing flashes: lamps are steady.
  */
 export function presentAlerts(api, shell) {
   const { setData, setText, setStyle } = api;
   const CAUTION = new Set(["info", "caution"]), WARN = new Set(["warning", "critical"]);
   let list = [], idx = 0, cycle = 0, klaxon = 0;
-  const ackGroup = (set) => {
-    const ids = list.filter((a) => set.has(a.sev)).map((a) => a.id);
-    if (!ids.length) return;
+  const press = (set) => {
+    const mine = list.filter((a) => set.has(a.sev));
+    if (!mine.length) return;
     api.sound("ack"); api.haptic("ack");
-    for (const id of ids) api.alerts.ack(id);
+    const loud = mine.filter((a) => !a.silenced);
+    if (loud.length) for (const a of loud) api.alerts.silence(a.id);
+    else for (const a of mine) if (!a.latched) api.alerts.ack(a.id);
   };
-  api.bind(shell.mc, { mode: "tap", onFire: () => ackGroup(CAUTION) });
-  api.bind(shell.mw, { mode: "tap", onFire: () => ackGroup(WARN) });
+  api.bind(shell.mc, { mode: "tap", onFire: () => press(CAUTION) });
+  api.bind(shell.mw, { mode: "tap", onFire: () => press(WARN) });
 
   function showLine() {
     const a = list[idx % Math.max(1, list.length)];
     setData(shell.msg, "alert", a ? a.sev : null);
+    setData(shell.msg, "quiet", a && a.silenced ? "1" : null);
     setText(shell.alertTxt, a ? (a.sev === "info" ? "" : "▲ ") + (a.label || a.text) : "");
     setText(shell.alertN, list.length > 1 ? `${(idx % list.length) + 1}/${list.length}` : "");
     // long messages scroll slowly across the bar (never under reduced motion)
@@ -300,17 +334,21 @@ export function presentAlerts(api, shell) {
   function render(l) {
     list = l;
     if (idx >= list.length) idx = 0;
-    const hasC = list.some((a) => a.sev === "caution"), hasW = list.some((a) => WARN.has(a.sev)), crit = list.some((a) => a.sev === "critical");
-    setData(shell.mc, "lit", hasC ? "1" : list.some((a) => a.sev === "info") ? "dim" : null);
-    setData(shell.mw, "lit", hasW ? (crit ? "crit" : "1") : null);
+    const loud = (set) => list.some((a) => set.has(a.sev) && !a.silenced), any = (set) => list.some((a) => set.has(a.sev));
+    const C = new Set(["caution"]);
+    const critLoud = list.some((a) => a.sev === "critical" && !a.silenced);
+    // lit: loud (glowing; the warning flashes) · quiet: silenced but still listed (steady, dimmer) · dim: info only
+    setData(shell.mc, "lit", loud(C) ? "1" : any(C) ? "quiet" : list.some((a) => a.sev === "info") ? "dim" : null);
+    setData(shell.mw, "lit", loud(WARN) ? (critLoud ? "crit" : "1") : any(WARN) ? "quiet" : null);
     setData(shell.app, "alert", list.length ? list[0].sev : null);
-    setData(shell.wash, "on", crit ? "1" : null);
+    setData(shell.wash, "on", critLoud ? "1" : null);
     showLine();
     clearInterval(cycle); cycle = 0;
     if (list.length > 1) cycle = setInterval(() => { idx = (idx + 1) % list.length; showLine(); }, 4200);
-    if (!crit) { clearInterval(klaxon); klaxon = 0; }
+    if (!critLoud) { clearInterval(klaxon); klaxon = 0; }
   }
   api.alerts.on("change", render);
+  api.alerts.on("silence", () => render(api.alerts.list()));
   api.alerts.on("raise", (a) => {
     const pref = api.alerts.pref(a.sev);
     idx = 0;
@@ -319,7 +357,7 @@ export function presentAlerts(api, shell) {
     if (a.sev === "critical" && pref.sound && !klaxon) {
       let n = 0;
       klaxon = setInterval(() => {
-        if (!api.alerts.list().some((x) => x.sev === "critical") || ++n > 3) { clearInterval(klaxon); klaxon = 0; return; }
+        if (api.alerts.loud() !== "critical" || ++n > 3) { clearInterval(klaxon); klaxon = 0; return; }
         api.sound("critical");
         if (pref.vibrate) api.haptic("critical");
       }, 3400);

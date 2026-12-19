@@ -2,7 +2,7 @@
 // is rebuilt when it opens and kept in step with the status while open.
 import { h, icon, mark, setText, setData, setAttr, show, syncList } from "./dom.js";
 import { t, LANGS } from "./i18n.js";
-import { button, act, toggle, setToggle, toast, setLabel, errText } from "./kit.js";
+import { button, act, toggle, setToggle, toast, setLabel, errText, copyDiagnostics } from "./kit.js";
 import { post } from "./api.js";
 
 const REPO = "https://github.com/xattribution/SpoolUp";
@@ -86,7 +86,6 @@ function settingsSheet(body, { onLanguage }) {
     e.preventDefault();
     const name = pcInput.value.trim();
     if (!name || name === pcName) return;
-    // pcName is a proposed settings field (see the Bridge notes in the report); the core may also accept {"name"}.
     if (await act(pcSave, "settings", { pcName: name }, { errEl: pcErr })) toast(t("set.saved"));
   });
 
@@ -133,7 +132,7 @@ function settingsSheet(body, { onLanguage }) {
   };
 }
 
-/** "Choose folder…": the core opens Windows' folder picker (proposed route); without it, type the path. */
+/** "Choose folder…": the core opens Windows' folder picker; a core without it (404) lets the player type the path. */
 export async function chooseFolder(btn, errEl, input) {
   try {
     btn.setAttribute("aria-busy", "true"); btn.disabled = true;
@@ -144,7 +143,7 @@ export async function chooseFolder(btn, errEl, input) {
   } finally { btn.removeAttribute("aria-busy"); btn.disabled = false; }
 }
 
-/** "Open deck on this PC": the core opens it already paired (proposed route deck/open). */
+/** "Open deck on this PC": the core opens it in the default browser, already paired. */
 export async function openDeck(btn) {
   const r = await act(btn, "deck/open", {}, { onError: (e, msg) => {
     if (e.code === "missing") window.open("/", "_blank", "noopener");
@@ -173,7 +172,9 @@ function aboutSheet(body) {
     h("div", { class: "ab-hero" }, mark("ab-mark"), h("div", {}, h("b", { class: "ab-name", text: "SpoolUp" }), ver)),
     para("about.what"), para("about.limits"), para("about.data"), para("about.free"),
     h("section", { class: "ab-sec" }, h("h3", { text: t("about.help.h") }), h("p", { text: t("about.help") }),
-      h("a", { class: "ab-link", href: REPO + "/issues", target: "_blank", rel: "noopener noreferrer" }, icon("github", "ab-link-ico"), h("span", { text: "github.com/xattribution/SpoolUp/issues" }), icon("external", "ab-link-ext"))));
+      h("a", { class: "ab-link", href: REPO + "/issues", target: "_blank", rel: "noopener noreferrer" }, icon("github", "ab-link-ico"), h("span", { text: "github.com/xattribution/SpoolUp/issues" }), icon("external", "ab-link-ext")),
+      h("p", { class: "ab-diag-d", text: t("diag.d") }),
+      button(t("diag.copy"), { kind: "secondary", size: "sm", ico: "copy", onClick: (b) => copyDiagnostics(b) })));
   return { update(st) { setText(ver, st.core ? `${st.core}` : ""); } };
 }
 
@@ -258,7 +259,8 @@ function lightsSheet(body) {
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const def = KINDS.find((k) => k.id === kind);
-      const out = { kind };
+      // A light added here is meant to work: saved switched on.
+      const out = { kind, enabled: true };
       for (const [k, input] of Object.entries(inputs)) {
         const fd = def.fields.find((x) => x.k === k);
         let v = input.value.trim();
@@ -304,4 +306,6 @@ function updateLight(li, o) {
   setData(li, "online", o.ok ? "1" : null);
   setText(li._.name, o.name);
   setText(li._.meta, `${kindName(o.kind)} · ${t(o.ok ? "lights.ok" : "lights.bad")}`);
+  // The core's own sentence for what's wrong with this light, when it has one.
+  setAttr(li._.meta, "title", !o.ok && o.error ? o.error : null);
 }

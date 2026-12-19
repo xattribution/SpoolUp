@@ -2,6 +2,7 @@
 // filterable by level and text, following new lines while scrolled to the end.
 import { h, icon, setText, setData, setAttr, show } from "./dom.js";
 import { t, clock } from "./i18n.js";
+import { button, setLabel, copyDiagnostics } from "./kit.js";
 
 export function mountLog(root) {
   const lastTime = h("span", { class: "lb-time" });
@@ -18,10 +19,12 @@ export function mountLog(root) {
   const search = h("input", { type: "search", class: "search", spellcheck: "false" });
   const title = h("h2", { class: "dr-title" });
   const close = h("button", { type: "button", class: "icon-btn" }, icon("chevronDown"));
+  const diag = button(t("diag.copy"), { kind: "ghost", size: "sm", ico: "copy", onClick: (b) => copyDiagnostics(b) });
+  diag.classList.add("dr-diag");
   const drawer = h("section", { class: "drawer", "aria-hidden": "true" },
     h("header", { class: "dr-head" }, title,
       h("div", { class: "chips", role: "group" }, chipAll, chipWarn),
-      h("label", { class: "search-box" }, icon("search", "search-ico"), search), close),
+      h("label", { class: "search-box" }, icon("search", "search-ico"), search), diag, close),
     h("div", { class: "dr-body" }, lines, empty));
   root.append(drawer, bar);
 
@@ -81,6 +84,7 @@ export function mountLog(root) {
       setText(chipAll, t("log.all")); setText(chipWarn, t("log.warn"));
       setAttr(search, "placeholder", t("log.filter")); setAttr(search, "aria-label", t("log.filter"));
       setAttr(close, "aria-label", t("log.close"));
+      setLabel(diag, t("diag.copy"));
       setAttr(bar, "title", t(open ? "log.close" : "log.open"));
       draw(false);
     },

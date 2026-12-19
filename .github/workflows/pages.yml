@@ -1,8 +1,8 @@
-# Publishes the website (site/, plus the deck as the "Try it" demo) to GitHub Pages:
+# Publishes the website (site/, plus the deck's demo as the "Try it" page) to GitHub Pages:
 # https://xattribution.github.io/SpoolUp/
 #
-# Runs on pushes to main that change the site, the deck, the layouts or the images,
-# and by hand from the Actions tab. scripts/build-site.js puts the site together.
+# Runs on pushes to main that change the site, the deck, its data or the screenshots in
+# docs/img/, and by hand from the Actions tab. scripts/build-site.js puts the site together.
 name: Website
 
 on:
@@ -10,10 +10,9 @@ on:
     branches: [main]
     paths:
       - "site/**"
-      - "public/**"
-      - "layouts/**"
-      - "docs/*.jpg"
-      - "docs/*.png"
+      - "deck/**"
+      - "data/**"
+      - "docs/img/**"
       - "scripts/build-site.js"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

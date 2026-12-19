@@ -2,338 +2,342 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <title>SpoolUp</title>
 <!--
-  The Android app's first screen: the SpoolUp PCs found on this network (live), the ones
-  opened before, the QR code scanner and an address field. Picking one opens that PC's deck;
-  the deck asks for the pairing code itself the first time (a QR code carries it).
-  House colors (docs/DESIGN.md, "The other surfaces"); system fonts only, nothing is loaded.
-  Talks to the app through window.SpoolUpLaunch; the app calls window.spoolUp.*.
+  The app's launch screen. MainActivity serves it from the APK at
+  https://appassets.androidplatform.net/launch/ in a WebView of its own, with
+  window.SpoolUpLaunch; it loads nothing from the network. The app pushes its state with
+  spoolUp.update(state) and the text comes from res/values-*/strings.xml (SpoolUpLaunch.strings()).
 -->
 <style>
-  :root {
-    --bg: #05090f;
-    --panel: #0b1726;
-    --raised: #12253b;
-    --line: #1f3a58;
-    --accent: #4fb3ff;
-    --on-accent: #05090f;
-    --text: #e8eef5;
-    --dim: #8aa0b8;
-    --bad: #ff5a5f;
-    --display: "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
-    --body: system-ui, Roboto, sans-serif;
-    --mono: "Roboto Mono", "Droid Sans Mono", monospace;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
-  body {
-    display: flex; flex-direction: column; min-height: 100vh;
-    font: 400 17px/1.45 var(--body);
-    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
-    -webkit-user-select: none; user-select: none; overscroll-behavior: none;
-  }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  [hidden] { display: none !important; }
+@font-face { font-family: "Saira"; src: url("/deck/fonts/saira.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Saira SC"; src: url("/deck/fonts/saira-sc-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Saira SC"; src: url("/deck/fonts/saira-sc-600.woff2") format("woff2"); font-weight: 600 700; }
 
-  .bar { display: flex; align-items: center; justify-content: space-between; flex: none; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-  .mark { font: 700 20px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; }
-  .ver { font: 400 14px/1 var(--mono); color: var(--dim); }
+:root {
+  --bg: #05080f; --bg2: #0a1322; --panel: rgba(18, 28, 46, .62); --panel-solid: #0e1626;
+  --line: rgba(150, 190, 255, .14); --line-2: rgba(150, 190, 255, .26);
+  --text: #f4f8ff; --text-2: #b4c2d8; --dim: #6f7f99; --accent: #38e1ff; --accent-2: #9af0ff;
+  --ok: #3ee08f; --caution: #ffb340; --danger: #ff4d5e;
+  --font: "Saira SC", "Saira", system-ui, sans-serif; --font-num: "Saira", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-user-select: none; user-select: none; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg { display: block; }
 
-  main { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding: clamp(16px, 5vh, 48px) 24px 32px; }
-  h1 { margin: 0 0 16px; font: 600 32px/1.1 var(--display); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
-  h2 { margin: 28px 0 8px; font: 600 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.app { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: none;
+  background: radial-gradient(90% 60% at 50% -10%, #10213a 0%, transparent 62%), radial-gradient(70% 50% at 100% 110%, #0a1628 0%, transparent 60%), var(--bg);
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+.col { width: min(560px, 100%); margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 18px; }
+.grow { flex: 1; }
 
-  .pcs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .pc { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; border-bottom: 1px solid var(--line); }
-  .pick { display: block; width: 100%; min-height: 76px; padding: 12px 16px; background: none; border: 0; text-align: left; }
-  .pick:active { background: var(--raised); box-shadow: inset 4px 0 0 var(--accent); }
-  .p-name { display: block; font: 600 24px/1.15 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .p-addr { display: block; margin-top: 2px; font: 400 15px/1.3 var(--mono); color: var(--dim); }
-  .p-side { padding-right: 8px; display: flex; align-items: center; gap: 8px; font: 600 14px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-  .forget { width: 48px; height: 48px; padding: 0; background: none; border: 0; border-radius: 4px; color: var(--dim); }
-  .forget:active { background: var(--raised); color: var(--text); }
-  .forget svg { width: 20px; height: 20px; }
+/* the mark: the SpoolUp drive ring, spooling while it looks */
+.brand { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 2vh; }
+.mark { position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+.mark svg.ring { width: 104px; height: 104px; position: relative; z-index: 1; filter: drop-shadow(0 0 18px rgba(56, 225, 255, .35)); }
+.mark .spin { transform-origin: 128px 128px; }
+.searching .mark .spin { animation: spool 2.6s cubic-bezier(.45, .05, .35, 1) infinite; }
+.busy .mark .spin { animation: spool 1.1s linear infinite; }
+@keyframes spool { to { transform: rotate(360deg); } }
+.mark .pulse { position: absolute; inset: 14px; border-radius: 50%; border: 1.5px solid rgba(56, 225, 255, .5); opacity: 0; }
+.searching .mark .pulse { animation: pulse 2.6s ease-out infinite; }
+.searching .mark .pulse:nth-child(2) { animation-delay: .87s; }
+.searching .mark .pulse:nth-child(3) { animation-delay: 1.73s; }
+@keyframes pulse { 0% { transform: scale(.7); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+.word { font: 600 30px/1 var(--font); letter-spacing: .02em; }
+.tagline { color: var(--dim); font: 500 13px/1.2 var(--font); letter-spacing: .16em; text-transform: uppercase; margin-top: -6px; }
 
-  .empty { padding: 20px 16px 4px; }
-  .empty p { margin: 0; max-width: 48ch; }
-  .e-title { font: 600 20px/1.2 var(--display); letter-spacing: .04em; text-transform: uppercase; }
-  .e-note { margin-top: 6px !important; color: var(--dim); }
-  .scan-bar { position: relative; height: 3px; margin-bottom: 16px; background: var(--line); overflow: hidden; }
-  .scan-bar i { position: absolute; inset: 0 auto 0 0; width: 28%; background: var(--accent); animation: sweep 1.6s ease-in-out infinite; }
-  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(360%); } }
+.status { text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.status h1 { margin: 0; font: 600 21px/1.25 var(--font); }
+.status p { margin: 0; color: var(--text-2); font: 400 15px/1.45 var(--font-num); }
 
-  .err { margin: 0 0 16px; padding: 12px 16px; background: var(--bad); color: #fff; }
-  .err b { font-weight: 700; }
-  .mono { font-family: var(--mono); }
+.eyebrow { color: var(--dim); font: 600 12px/1 var(--font); letter-spacing: .18em; text-transform: uppercase; padding: 0 4px 8px; display: flex; align-items: center; gap: 8px; }
+.eyebrow .live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }
 
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-  .primary, .secondary {
-    min-height: 56px; padding: 0 24px; border-radius: 4px;
-    font: 700 18px/1 var(--display); letter-spacing: .1em; text-transform: uppercase;
-  }
-  .primary { background: var(--accent); color: var(--on-accent); border: 0; }
-  .primary:active { background: #3a95d8; }
-  .secondary { background: none; border: 1px solid var(--line); }
-  .secondary:active { background: var(--raised); }
+.card { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); overflow: hidden; backdrop-filter: blur(8px); }
+.row { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 16px; text-align: left; min-height: 72px; }
+.row + .row { border-top: 1px solid var(--line); }
+div.row[role="button"] { cursor: pointer; outline: none; }
+.row:active:not(.old) { background: rgba(56, 225, 255, .06); }
+.row .ico { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; border: 1px solid var(--line-2); background: rgba(0, 0, 0, .25); color: var(--accent); }
+.row .ico svg { width: 22px; height: 22px; }
+.row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.row b { font: 600 17px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row small { color: var(--dim); font: 400 13px/1.3 var(--font-num); font-variant-numeric: tabular-nums; }
+.row .side { flex: none; display: flex; align-items: center; gap: 8px; color: var(--text-2); font: 500 13px/1 var(--font); }
+.row .chev { width: 18px; height: 18px; color: var(--dim); }
+.tag { padding: 5px 9px; border-radius: 999px; font: 600 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
+.tag.ok { color: var(--ok); background: rgba(62, 224, 143, .1); border: 1px solid rgba(62, 224, 143, .3); }
+.tag.new { color: var(--accent); background: rgba(56, 225, 255, .08); border: 1px solid rgba(56, 225, 255, .28); }
+.row.old { opacity: .78; cursor: default; }
+.row.old .ico { color: var(--caution); }
+.row.old small { color: var(--caution); }
+.row.away .ico { color: var(--dim); }
+.row .x { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--dim); }
+.row .x svg { width: 16px; height: 16px; }
+.row .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, #1b8fb8, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent); transition: width .26s linear; }
+.beat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); background: rgba(56, 225, 255, .05); color: var(--accent); font: 600 14px/1.2 var(--font); }
+.beat button { color: var(--text-2); font: 500 14px/1 var(--font); padding: 8px 4px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 
-  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; margin: -8px 0 8px -12px; padding: 0 12px; background: none; border: 0; border-radius: 4px; color: var(--dim); font: 600 17px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; }
-  .back:active { background: var(--raised); color: var(--text); }
-  .back svg { width: 18px; height: 18px; }
-  label { display: block; margin-bottom: 8px; font: 600 15px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
-  .field {
-    width: 100%; max-width: 560px; height: 64px; padding: 0 16px; border: 0; border-bottom: 3px solid var(--line); border-radius: 0;
-    background: var(--panel); color: var(--text); outline: 0; font: 500 26px/1 var(--mono); -webkit-user-select: text; user-select: text;
-  }
-  .field:focus { border-bottom-color: var(--accent); }
-  .field::placeholder { color: var(--dim); opacity: .6; }
-  .hint { min-height: 24px; margin: 8px 0 0; color: var(--dim); max-width: 560px; }
-  .hint.bad { color: var(--bad); }
-  .sub { margin: -8px 0 20px; font: 400 15px/1.3 var(--mono); color: var(--dim); }
-  #v-conn .scan-bar { max-width: 560px; margin: 8px 0 24px; }
-  #cancel.wait { visibility: hidden; }
+.notice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(255, 179, 64, .35); background: rgba(255, 179, 64, .08); color: #ffd79a; font: 400 15px/1.4 var(--font-num); }
+.notice svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--caution); }
 
-  @media (max-height: 540px) {
-    .bar { height: 44px; }
-    main { padding-top: 8px; }
-    h1 { font-size: 26px; margin-bottom: 10px; }
-    .field { height: 56px; }
-    .actions { margin-top: 16px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .scan-bar i { animation: none; width: 100%; opacity: .5; } }
+.help { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.help h2 { margin: 0; font: 600 17px/1.2 var(--font); }
+.tip { display: flex; gap: 12px; align-items: flex-start; color: var(--text-2); font: 400 15px/1.45 var(--font-num); }
+.tip svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--accent); }
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn { min-height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; font: 600 16px/1.1 var(--font); border: 1px solid var(--line-2); background: rgba(14, 22, 38, .8); }
+.btn svg { width: 20px; height: 20px; color: var(--accent); flex: none; }
+.btn:active { background: rgba(56, 225, 255, .1); }
+.btn.primary { background: var(--accent); color: #031018; border-color: transparent; box-shadow: 0 10px 30px rgba(56, 225, 255, .25); }
+.btn.primary svg { color: #031018; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--text-2); }
+.demo { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--line-2); text-align: left; width: 100%; }
+.demo:active { background: rgba(56, 225, 255, .06); }
+.demo .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(56, 225, 255, .08); color: var(--accent); flex: none; }
+.demo .ico svg { width: 18px; height: 18px; }
+.demo b { display: block; font: 600 16px/1.2 var(--font); }
+.demo small { color: var(--dim); font: 400 13px/1.3 var(--font-num); }
+.demo .chev { margin-left: auto; width: 18px; height: 18px; color: var(--dim); }
+
+.foot { text-align: center; color: var(--dim); font: 400 12px/1.5 var(--font-num); opacity: .8; padding-top: 4px; }
+
+/* connecting, waiting: one centered message */
+.focus { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; }
+.focus .mark { width: 168px; height: 168px; }
+.focus .mark svg.ring { width: 120px; height: 120px; }
+.focus .orbit { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--accent); border-right-color: rgba(56, 225, 255, .35); animation: spool 1.2s linear infinite; }
+.lost .mark svg.ring { filter: grayscale(.6) brightness(.7); }
+.lost .focus .orbit { border-top-color: var(--caution); border-right-color: rgba(255, 179, 64, .3); animation-duration: 2.4s; }
+.focus h1 { margin: 0; font: 600 24px/1.25 var(--font); max-width: 22em; }
+.focus p { margin: 0; color: var(--text-2); font: 400 15px/1.5 var(--font-num); max-width: 30em; }
+.focus .addr { color: var(--dim); font: 500 14px/1 var(--font-num); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.focus .btn { min-width: 220px; }
+
+/* sheets: the address, and "leave the deck?" over the deck */
+.scrim { position: fixed; inset: 0; background: rgba(2, 4, 8, .62); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+.sheet { position: fixed; left: 50%; bottom: 0; transform: translate(-50%, 104%); width: min(560px, 100%); z-index: 11; transition: transform .26s cubic-bezier(.2, .8, .2, 1);
+  padding: 22px 20px max(22px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; border: 1px solid var(--line-2); border-bottom: 0;
+  background: linear-gradient(180deg, #111d31, var(--panel-solid)); box-shadow: 0 -24px 60px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 14px; }
+.open .scrim { opacity: 1; pointer-events: auto; }
+.open .sheet.on { transform: translate(-50%, 0); }
+.sheet h2 { margin: 0; font: 600 20px/1.2 var(--font); }
+.sheet p { margin: 0; color: var(--text-2); font: 400 15px/1.45 var(--font-num); }
+.sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line-2); margin: -8px auto 2px; }
+.sheet label { color: var(--dim); font: 600 12px/1 var(--font); letter-spacing: .16em; text-transform: uppercase; }
+.sheet input { width: 100%; height: 58px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, .35); color: var(--text); padding: 0 16px; font: 500 20px/1 var(--font-num); letter-spacing: .02em; outline: none; -webkit-user-select: text; user-select: text; }
+.sheet input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 225, 255, .18); }
+.sheet .err { color: var(--danger); font: 400 14px/1.4 var(--font-num); min-height: 1.4em; margin-top: -6px; }
+.sheet .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sheet .stack { display: flex; flex-direction: column; gap: 10px; }
+html.leave, html.leave body, html.leave .app { background: transparent; }
+html.leave .app { visibility: hidden; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .brand { flex-direction: row; justify-content: center; padding-top: 0; gap: 18px; }
+  .mark { width: 92px; height: 92px; } .mark svg.ring { width: 72px; height: 72px; }
+  .brand .names { text-align: left; }
+  .tagline { margin-top: 6px; }
+  .focus .mark { width: 120px; height: 120px; } .focus .mark svg.ring { width: 88px; height: 88px; }
+  .focus { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+}
 </style>
 </head>
 <body>
-<header class="bar">
-  <span class="mark">SpoolUp</span>
-  <span class="ver" id="ver"></span>
-</header>
-
-<main>
-  <section class="view" id="v-list">
-    <h1 data-t>Choose a PC</h1>
-    <p class="err" id="err" role="alert" hidden></p>
-    <ul class="pcs" id="found"></ul>
-    <div class="empty" id="empty">
-      <div class="scan-bar"><i></i></div>
-      <p class="e-title" data-t>Searching this network</p>
-      <p class="e-note" data-t>Start SpoolUp on your PC. This device and the PC need to be on the same network.</p>
-    </div>
-    <h2 id="saved-title" data-t hidden>Opened before</h2>
-    <ul class="pcs" id="saved" hidden></ul>
-    <div class="actions">
-      <button class="primary" id="scan" type="button" data-t>Scan QR code</button>
-      <button class="secondary" id="manual" type="button" data-t>Enter address</button>
-    </div>
-  </section>
-
-  <section class="view" id="v-addr" hidden>
-    <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-t>PCs</span></button>
-    <h1 data-t>Enter address</h1>
-    <label for="addr" data-t>PC address</label>
-    <input class="field" id="addr" type="text" inputmode="url" placeholder="192.168.1.20:8765" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-    <p class="hint" id="addr-hint" role="alert" data-t>Shown in the SpoolUp window on your PC.</p>
-    <div class="actions">
-      <button class="primary" id="addr-go" type="button" data-t>Open</button>
-    </div>
-  </section>
-
-  <section class="view" id="v-conn" hidden>
-    <h1 id="conn-title"></h1>
-    <p class="sub" id="conn-addr"></p>
-    <div class="scan-bar"><i></i></div>
-    <button class="secondary wait" id="cancel" type="button" data-t>Cancel</button>
-  </section>
-</main>
-
+<div class="app" id="app"><div class="col" id="col"></div></div>
+<div class="scrim" id="scrim"></div>
+<form class="sheet" id="addrSheet" autocomplete="off" novalidate>
+  <div class="grab"></div>
+  <label for="addr" id="addrLabel"></label>
+  <input id="addr" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  <div class="err" id="addrErr" role="alert"></div>
+  <div class="two"><button type="button" class="btn quiet" id="addrCancel"></button><button type="submit" class="btn primary" id="addrGo"></button></div>
+</form>
+<div class="sheet" id="leaveSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="leaveTitle"></h2>
+  <p id="leaveSub"></p>
+  <div class="stack">
+    <button type="button" class="btn primary" data-leave="stay" id="leaveStay"></button>
+    <button type="button" class="btn" data-leave="switch" id="leaveSwitch"></button>
+    <button type="button" class="btn quiet" data-leave="close" id="leaveClose"></button>
+  </div>
+</div>
 <script>
-(() => {
-  'use strict';
-  // es / fr / de, by the device's language; English otherwise.
-  const T = {
-    "Choose a PC": ["Elige un PC", "Choisissez un PC", "PC auswählen"],
-    "Searching this network": ["Buscando en esta red", "Recherche sur ce réseau", "Suche in diesem Netzwerk"],
-    "Start SpoolUp on your PC. This device and the PC need to be on the same network.": ["Inicia SpoolUp en tu PC. Este dispositivo y el PC tienen que estar en la misma red.", "Lancez SpoolUp sur votre PC. Cet appareil et le PC doivent être sur le même réseau.", "Starte SpoolUp auf deinem PC. Dieses Gerät und der PC müssen im selben Netzwerk sein."],
-    "Opened before": ["Abiertos antes", "Déjà ouverts", "Schon geöffnet"],
-    "Scan QR code": ["Escanear código QR", "Scanner le code QR", "QR-Code scannen"],
-    "Enter address": ["Escribir dirección", "Saisir l'adresse", "Adresse eingeben"],
-    "PCs": ["PCs", "PC", "PCs"],
-    "PC address": ["Dirección del PC", "Adresse du PC", "Adresse des PCs"],
-    "Shown in the SpoolUp window on your PC.": ["Aparece en la ventana de SpoolUp en tu PC.", "Affichée dans la fenêtre SpoolUp sur votre PC.", "Steht im SpoolUp-Fenster auf deinem PC."],
-    "Open": ["Abrir", "Ouvrir", "Öffnen"],
-    "Cancel": ["Cancelar", "Annuler", "Abbrechen"],
-    "Last used": ["Último usado", "Dernier utilisé", "Zuletzt benutzt"],
-    "Not found": ["No encontrado", "Introuvable", "Nicht gefunden"],
-    "Forget {0}": ["Olvidar {0}", "Oublier {0}", "{0} vergessen"],
-    "Connecting to {0}…": ["Conectando con {0}…", "Connexion à {0}…", "Verbinde mit {0} …"],
-    "Couldn't reach {0}": ["No se pudo conectar con {0}", "Impossible de joindre {0}", "{0} nicht erreichbar"],
-    " at ": [" en ", " à ", " unter "],
-    ". Check that SpoolUp is running on the PC and that both are on the same network.": [". Comprueba que SpoolUp está abierto en el PC y que ambos están en la misma red.", ". Vérifiez que SpoolUp est lancé sur le PC et que les deux sont sur le même réseau.", ". Prüfe, ob SpoolUp auf dem PC läuft und beide im selben Netzwerk sind."],
-    "Type the address shown in the SpoolUp window, like 192.168.1.20:8765.": ["Escribe la dirección que muestra la ventana de SpoolUp, como 192.168.1.20:8765.", "Tapez l'adresse affichée dans la fenêtre SpoolUp, par exemple 192.168.1.20:8765.", "Gib die Adresse aus dem SpoolUp-Fenster ein, etwa 192.168.1.20:8765."],
-    "That's not an address on your home network. Use the one the SpoolUp window shows.": ["Esa no es una dirección de tu red doméstica. Usa la que muestra la ventana de SpoolUp.", "Ce n'est pas une adresse de votre réseau domestique. Utilisez celle de la fenêtre SpoolUp.", "Das ist keine Adresse in deinem Heimnetzwerk. Nimm die aus dem SpoolUp-Fenster."],
-    "The port is a number from 1024 to 65535.": ["El puerto es un número de 1024 a 65535.", "Le port est un nombre de 1024 à 65535.", "Der Port ist eine Zahl von 1024 bis 65535."],
-  };
-  const col = ["es", "fr", "de"].indexOf((navigator.language || "en").slice(0, 2).toLowerCase());
-  const tr = (s, ...a) => { const row = T[s]; let out = col >= 0 && row ? row[col] : s; a.forEach((v, i) => { out = out.replace("{" + i + "}", v); }); return out; };
-  for (const el of document.querySelectorAll("[data-t]")) el.textContent = tr(el.textContent.trim());
-  if (col >= 0) document.documentElement.lang = ["es", "fr", "de"][col];
+"use strict";
+const app = window.SpoolUpLaunch;
+const S = (() => { try { return JSON.parse(app.strings()); } catch (e) { return {}; } })();
+let state = (() => { try { return JSON.parse(app.state()); } catch (e) { return { phase: "search", found: [], saved: [] }; } })();
+document.documentElement.lang = (navigator.language || "en").slice(0, 2);
 
-  const N = window.SpoolUpLaunch || null;
-  const $ = (id) => document.getElementById(id);
-  const json = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
-  const call = (fn, ...a) => { try { return N && N[fn] ? N[fn](...a) : undefined; } catch (e) { return undefined; } };
-  const haptic = (k) => call("haptic", k);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (key, a, b) => esc(S[key] || "").replace("%1$s", "<b>" + esc(a) + "</b>").replace("%2$s", esc(b));
+const fmtPlain = (key, a, b) => esc((S[key] || "").replace("%1$s", a == null ? "" : a).replace("%2$s", b == null ? "" : b));
+const tap = (kind) => { try { app.haptic(kind || "tap"); } catch (e) { /* no haptics */ } };
 
-  let view = "list";
-  let state = json(call("state"), {});
-  let cancelTimer = 0;
-  $("ver").textContent = state.version ? "v" + state.version : "";
+const I = {
+  pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M14 21h.01M17 21h4v-4"/></svg>',
+  key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z"/></svg>',
+  power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.4" r="1" fill="currentColor"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.4v.01"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+};
+const MARK = '<svg class="ring" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1b8fb8"/><stop offset=".55" stop-color="#38e1ff"/><stop offset="1" stop-color="#9af0ff"/></linearGradient></defs>' +
+  '<g class="spin"><path d="M205.70 121.20 A78 78 0 1 1 134.80 50.30" fill="none" stroke="url(#rg)" stroke-width="30" stroke-linecap="round"/><circle cx="183.15" cy="72.85" r="14" fill="#fff"/></g>' +
+  '<circle cx="128" cy="128" r="27" fill="none" stroke="#fff" stroke-width="16"/></svg>';
+const mark = (orbit) => '<div class="mark">' + (orbit ? '<div class="orbit"></div>' : '<span class="pulse"></span><span class="pulse"></span><span class="pulse"></span>') + MARK + "</div>";
 
-  function show(v) {
-    view = v;
-    for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
-    if (v !== "conn") clearTimeout(cancelTimer);
-    window.scrollTo(0, 0);
+let acted = false;
+function act() { if (!acted) { acted = true; try { app.acted(); } catch (e) { /* old app */ } } }
+
+const noticeText = (n) => n ? fmt({ unreachable: "nUnreachable", notFound: "nNotFound", notCore: "nNotCore", lastAway: "nLastAway" }[n.kind] || "nUnreachable", n.name, n.addr) : "";
+
+function pcRow(p, opts) {
+  if (p.old) {
+    return '<div class="row old"><span class="ico">' + I.warn + '</span><span class="txt"><b>' + esc(p.name) + "</b><small>" + esc(S.older) + "</small></span></div>";
   }
+  const side = opts.away ? '<button class="x" data-forget="' + esc(p.key) + '" aria-label="' + esc(S.forget) + '">' + I.x + "</button>"
+    : (p.paired ? '<span class="tag ok">' + esc(S.paired) + "</span>" : '<span class="tag new">' + esc(S.newPc) + "</span>") + '<span class="chev">' + I.chev + "</span>";
+  const sub = opts.away ? esc(S.notSeen) + " · " + esc(p.addr) : esc(p.addr);
+  // a div, not a button: the forget button sits inside it
+  return '<div role="button" tabindex="0" class="row' + (opts.away ? " away" : "") + '" data-key="' + esc(p.key) + '"><span class="ico">' + I.pc + '</span><span class="txt"><b>' + esc(p.name) + "</b><small>" + sub + '</small></span><span class="side">' + side + "</span>" +
+    (opts.bar ? '<span class="bar" id="bar"></span>' : "") + "</div>";
+}
 
-  const addrOf = (p) => p.host + ":" + p.port;
-  const same = (a, b) => (a.host === b.host && a.port === b.port) || (!!a.service && a.service === b.service);
+let drawn = "";
+function render() {
+  const st = state;
+  document.documentElement.classList.toggle("leave", st.phase === "leave");
+  showSheet(st.phase === "leave" ? "leaveSheet" : sheetOpen === "addrSheet" ? "addrSheet" : null);
+  if (st.phase === "leave") return;
+  const sig = JSON.stringify([st.phase, st.found, st.saved, st.help, st.beatKey, st.target, st.notice]);
+  if (sig !== drawn) { drawn = sig; draw(st); }
+  const bar = $("bar");
+  if (bar && st.beat != null) bar.style.width = Math.round(100 * (1 - st.beat / 1400)) + "%";
+}
 
-  // ---------- the lists ----------
-  function row(p, opts) {
-    const li = document.createElement("li");
-    li.className = "pc";
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "pick";
-    const name = document.createElement("span");
-    name.className = "p-name";
-    name.textContent = p.name || p.host;
-    const addr = document.createElement("span");
-    addr.className = "p-addr";
-    addr.textContent = addrOf(p) + (p.version ? "  ·  v" + p.version : "");
-    b.append(name, addr);
-    b.addEventListener("click", () => { haptic("tap"); open(p, ""); });
-    const side = document.createElement("span");
-    side.className = "p-side";
-    if (opts.tag) side.append(opts.tag);
-    if (opts.forget) {
-      const x = document.createElement("button");
-      x.type = "button";
-      x.className = "forget";
-      x.setAttribute("aria-label", tr("Forget {0}", p.name || p.host));
-      x.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      x.addEventListener("click", () => { haptic("tap"); call("forget", p.host, Number(p.port)); });
-      side.append(x);
+function draw(st) {
+  const col = $("col");
+  const app$ = $("app");
+  app$.className = "app " + (st.phase === "connecting" || st.phase === "finding" ? "busy" : st.phase === "lost" ? "lost" : "searching");
+  if (st.phase === "connecting" || st.phase === "finding" || st.phase === "lost") {
+    const t = st.target || { name: "", addr: "" };
+    const lost = st.phase === "lost";
+    col.innerHTML = '<div class="focus">' + mark(true) +
+      "<div><h1>" + fmtPlain(lost ? "lostTitle" : st.phase === "finding" ? "finding" : "connecting", t.name) + "</h1></div>" +
+      '<div class="addr">' + esc(t.addr) + "</div>" +
+      (lost ? "<p>" + esc(S.lostSub) + "</p>" : "") +
+      '<button class="btn" id="cancelBtn">' + esc(lost ? S.lostOther : S.cancel) + "</button></div>" +
+      '<div class="foot">' + fmtPlain("version", st.version) + "</div>";
+    $("cancelBtn").onclick = () => { tap("nav"); act(); app.cancel(); };
+    return;
+  }
+  const found = st.found || [], saved = st.saved || [];
+  const usable = found.filter((p) => !p.old);
+  let h = '<div class="brand">' + mark(false) + '<div class="names" style="text-align:center"><div class="word">SpoolUp</div><div class="tagline" style="margin-top:8px">' + esc(S.tagline) + "</div></div></div>";
+  h += '<div class="status"><h1>' + esc(S.searching) + "</h1>" + (usable.length ? "" : "<p>" + esc(S.searchingSub) + "</p>") + "</div>";
+  if (st.notice) h += '<div class="notice">' + I.warn + "<span>" + noticeText(st.notice) + "</span></div>";
+  if (found.length) {
+    h += '<div><div class="eyebrow"><span class="live"></span>' + esc(S.foundTitle) + '</div><div class="card">' +
+      found.map((p) => pcRow(p, { bar: st.beatKey && p.key === st.beatKey })).join("");
+    if (st.beatKey) {
+      const p = usable.find((x) => x.key === st.beatKey);
+      h += '<div class="beat"><span>' + fmtPlain("opening", p ? p.name : "") + '</span><button id="beatStop">' + esc(S.openingNot) + "</button></div>";
     }
-    li.append(b, side);
-    return li;
+    h += "</div></div>";
   }
-
-  function render() {
-    const found = Array.isArray(state.found) ? state.found : [];
-    const saved = Array.isArray(state.saved) ? state.saved : [];
-    const last = saved[0];
-    $("found").replaceChildren(...found.map((p) => row(p, { tag: last && same(p, last) ? tr("Last used") : "" })));
-    $("found").hidden = found.length === 0;
-    $("empty").hidden = found.length > 0;
-    const others = saved.filter((s) => !found.some((f) => same(f, s)));
-    $("saved").replaceChildren(...others.map((p) => row(p, { tag: tr("Not found"), forget: true })));
-    $("saved").hidden = $("saved-title").hidden = others.length === 0;
+  if (st.help) {
+    h += '<div class="card help"><h2>' + esc(S.helpTitle) + "</h2>" +
+      '<div class="tip">' + I.power + "<span>" + esc(S.helpRunning) + "</span></div>" +
+      '<div class="tip">' + I.wifi + "<span>" + esc(S.helpWifi) + "</span></div>" +
+      '<div class="tip">' + I.qr + "<span>" + esc(S.helpQr) + "</span></div></div>";
   }
-
-  function setError(name, addr) {
-    const e = $("err");
-    if (!name) { e.hidden = true; e.replaceChildren(); return; }
-    const b = document.createElement("b");
-    b.textContent = tr("Couldn't reach {0}", name);
-    const a = document.createElement("span");
-    a.className = "mono";
-    a.textContent = addr || "";
-    e.replaceChildren(b, addr ? tr(" at ") : "", a, tr(". Check that SpoolUp is running on the PC and that both are on the same network."));
-    e.hidden = false;
+  if (saved.length) {
+    h += '<div><div class="eyebrow">' + esc(S.savedTitle) + '</div><div class="card">' + saved.map((p) => pcRow(p, { away: true })).join("") + "</div></div>";
   }
+  h += '<div class="actions"><button class="btn' + (st.help ? " primary" : "") + '" id="scanBtn">' + I.qr + "<span>" + esc(S.scan) + '</span></button><button class="btn" id="addrBtn">' + I.key + "<span>" + esc(S.enter) + "</span></button></div>";
+  h += '<button class="demo" id="demoBtn"><span class="ico">' + I.play + "</span><span><b>" + esc(S.demo) + "</b><small>" + esc(S.demoSub) + '</small></span><span class="chev">' + I.chev + "</span></button>";
+  h += '<div class="grow"></div><div class="foot">' + fmtPlain("version", st.version) + "<br>" + esc(S.fan) + "</div>";
+  col.innerHTML = h;
 
-  // ---------- opening a PC ----------
-  function showConnecting(name, addr) {
-    $("conn-title").textContent = tr("Connecting to {0}…", name);
-    $("conn-addr").textContent = addr || "";
-    $("cancel").classList.add("wait");
-    show("conn");
-    if (document.activeElement) document.activeElement.blur();
-    clearTimeout(cancelTimer);
-    cancelTimer = setTimeout(() => $("cancel").classList.remove("wait"), 3000);
+  col.querySelectorAll("[data-key]").forEach((el) => el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-forget]")) return;
+    tap("tap"); act(); app.open(el.dataset.key);
+  }));
+  col.querySelectorAll("[data-forget]").forEach((el) => el.addEventListener("click", (e) => {
+    e.stopPropagation(); tap("nav"); act(); app.forget(el.dataset.forget);
+  }));
+  $("scanBtn").onclick = () => { tap("tap"); act(); app.scan(); };
+  $("addrBtn").onclick = () => { tap("tap"); act(); openAddr(); };
+  $("demoBtn").onclick = () => { tap("tap"); act(); app.demo(); };
+  const stop = $("beatStop");
+  if (stop) stop.onclick = () => { tap("nav"); act(); };
+}
+
+// sheets
+let sheetOpen = null;
+function showSheet(id) {
+  for (const s of ["addrSheet", "leaveSheet"]) $(s).classList.toggle("on", s === id);
+  document.body.classList.toggle("open", !!id);
+}
+function openAddr() {
+  sheetOpen = "addrSheet";
+  $("addrErr").textContent = "";
+  showSheet("addrSheet");
+  setTimeout(() => $("addr").focus(), 120);
+}
+function closeAddr() {
+  sheetOpen = null;
+  $("addr").blur();
+  showSheet(state.phase === "leave" ? "leaveSheet" : null);
+}
+$("addrLabel").textContent = S.addrLabel || "";
+$("addr").placeholder = S.addrHint || "";
+$("addrCancel").textContent = S.cancel || "";
+$("addrGo").textContent = S.addrOpen || "";
+$("addrCancel").onclick = () => { tap("nav"); closeAddr(); };
+$("scrim").onclick = () => { if (state.phase === "leave") { tap("nav"); app.leave("stay"); } else closeAddr(); };
+$("addrSheet").onsubmit = (e) => {
+  e.preventDefault();
+  const problem = app.openAddress($("addr").value);
+  if (problem) {
+    tap("refused");
+    $("addrErr").textContent = S["p" + problem.charAt(0).toUpperCase() + problem.slice(1)] || "";
+  } else {
+    tap("ok");
+    closeAddr();
   }
+};
+$("leaveTitle").textContent = S.leaveTitle || "";
+$("leaveSub").textContent = S.leaveSub || "";
+$("leaveStay").textContent = S.leaveStay || "";
+$("leaveSwitch").textContent = S.leaveSwitch || "";
+$("leaveClose").textContent = S.leaveClose || "";
+document.querySelectorAll("[data-leave]").forEach((b) => b.addEventListener("click", () => { tap("tap"); app.leave(b.dataset.leave); }));
 
-  function open(p, code) {
-    setError(null);
-    showConnecting(p.name || p.host, addrOf(p));
-    call("open", String(p.host), Number(p.port), code || "", p.name || "", p.service || "");
-  }
-
-  // A typed address or a scanned link, read by the app (PcAddress.parse).
-  const PROBLEMS = {
-    empty: "Type the address shown in the SpoolUp window, like 192.168.1.20:8765.",
-    notHttp: "That's not an address on your home network. Use the one the SpoolUp window shows.",
-    notLocal: "That's not an address on your home network. Use the one the SpoolUp window shows.",
-    ipv6: "Type the address shown in the SpoolUp window, like 192.168.1.20:8765.",
-    badPort: "The port is a number from 1024 to 65535.",
-  };
-  function openParsed(r) {
-    if (!r || r.problem) return r ? r.problem : "empty";
-    const known = (state.saved || []).concat(state.found || []).find((s) => s.host === r.host && s.port === r.port);
-    open(known || { host: r.host, port: r.port, name: r.host }, r.code || "");
-    return null;
-  }
-
-  function submitAddr() {
-    const problem = openParsed(json(call("parse", $("addr").value), null));
-    if (!problem) return;
-    haptic("error");
-    $("addr-hint").textContent = tr(PROBLEMS[problem] || PROBLEMS.empty);
-    $("addr-hint").classList.add("bad");
-  }
-  $("manual").addEventListener("click", () => {
-    haptic("tap");
-    setError(null);
-    $("addr-hint").textContent = tr("Shown in the SpoolUp window on your PC.");
-    $("addr-hint").classList.remove("bad");
-    show("addr");
-    $("addr").focus();
-  });
-  $("addr-go").addEventListener("click", () => { haptic("press"); submitAddr(); });
-  $("addr").addEventListener("keydown", (e) => { if (e.key === "Enter") submitAddr(); });
-  $("scan").addEventListener("click", () => { haptic("tap"); setError(null); call("scan"); });
-  $("cancel").addEventListener("click", () => { haptic("tap"); call("cancel"); show("list"); });
-  for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => { haptic("tap"); show("list"); });
-
-  // ---------- from the app ----------
-  window.spoolUp = {
-    update(s) { state = typeof s === "string" ? json(s, state) : s || state; render(); },
-    failed(r) {
-      haptic("error");
-      state = json(call("state"), state);
-      render();
-      setError((r && r.name) || "PC", r && r.addr);
-      show("list");
-    },
-    scanned(r) { if (openParsed(r)) { haptic("error"); setError(null); } },
-    // Back: a step back inside this page first.
-    back() {
-      if (view === "addr") { show("list"); return true; }
-      if (view === "conn") { call("cancel"); show("list"); return true; }
-      return false;
-    },
-  };
-
-  render();
-  const p = new URLSearchParams(location.hash.slice(1));
-  if (p.has("connecting")) showConnecting(p.get("connecting"), p.get("addr"));
-  else if (p.has("error")) setError(p.get("error"), p.get("addr"));
-})();
+window.spoolUp = {
+  update(s) { state = s; render(); },
+  /** Back: closes the address sheet first. */
+  back() { if (sheetOpen) { closeAddr(); return true; } return false; },
+};
+render();
 </script>
 </body>
 </html>

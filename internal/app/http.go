@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -13,6 +12,10 @@ import (
 	"spoolup/internal/web"
 )
 
+// maxBody caps every JSON body the core reads: the biggest real one (a
+// lights entry) is well under a kilobyte.
+const maxBody = 16 << 10
+
 // routes is every HTTP route of the core.
 func (a *App) routes() http.Handler {
 	m := web.NewMux()
@@ -22,7 +25,7 @@ func (a *App) routes() http.Handler {
 	m.Handle("", "/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The Bridge lives in deck/bridge but is the PC's own page.
 		if strings.HasPrefix(r.URL.Path, "/bridge") && !web.IsLoopback(r) {
-			web.Error(w, http.StatusForbidden, "the Bridge only opens on the PC itself")
+			web.Error(w, http.StatusForbidden, "The Bridge only opens on the PC SpoolUp runs on.")
 			return
 		}
 		deck.ServeHTTP(w, r)
@@ -32,11 +35,16 @@ func (a *App) routes() http.Handler {
 
 	m.Get("/api/pair", a.pairGet)
 	m.Post("/api/pair", a.pairPost)
+	// Anything else under /api answers JSON too, never the deck's 404 page.
+	m.Handle("", "/api/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		web.Error(w, http.StatusNotFound, "SpoolUp doesn't know that request. The page may be newer or older than SpoolUp itself.")
+	}))
 
 	b := func(method, p string, h http.HandlerFunc) { m.Handle(method, "/api/bridge/"+p, a.bridgeOnly(h)) }
 	b(http.MethodGet, "status", a.bridgeStatus)
 	b(http.MethodGet, "events", a.bridgeEvents)
 	b(http.MethodGet, "qr.svg", a.bridgeQR)
+	b(http.MethodGet, "diagnostics", a.bridgeDiagnostics)
 	b(http.MethodPost, "pair/new", a.bridgePairNew)
 	b(http.MethodPost, "pair/approve", a.bridgeApprove)
 	b(http.MethodPost, "pair/deny", a.bridgeDeny)
@@ -44,15 +52,43 @@ func (a *App) routes() http.Handler {
 	b(http.MethodPost, "devices/rename", a.bridgeRename)
 	b(http.MethodPost, "telemetry/enable", a.bridgeTelemetry(true))
 	b(http.MethodPost, "telemetry/disable", a.bridgeTelemetry(false))
+	b(http.MethodPost, "profile/install", a.bridgeProfileInstall)
+	b(http.MethodPost, "profile/remove", a.bridgeProfileRemove)
+	b(http.MethodPost, "game/locate", a.bridgeGameLocate)
+	b(http.MethodPost, "deck/open", a.bridgeDeckOpen)
 	b(http.MethodPost, "settings", a.bridgeSettings)
 	b(http.MethodPost, "network/fix", a.bridgeNetworkFix)
 	b(http.MethodPost, "lights/discover", a.bridgeLightsDiscover)
 	b(http.MethodPost, "lights/save", a.bridgeLightsSave)
+	b(http.MethodPost, "lights/remove", a.bridgeLightsRemove)
 	b(http.MethodPost, "lights/test", a.bridgeLightsTest)
 	b(http.MethodPost, "release", a.bridgeRelease)
 	b(http.MethodPost, "show", a.bridgeShow)
 	b(http.MethodPost, "quit", a.bridgeQuit)
-	return m
+	return a.guard(m)
+}
+
+// guard is around every request: a panic in one handler lets go of every key
+// and answers 500 instead of taking the core down, and no request body is
+// read past maxBody (the WebSocket upgrade has no body; the hub limits its
+// frames itself).
+func (a *App) guard(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				a.releaseAll("crash")
+				a.log.errorf("a request to %s failed: %v", r.URL.Path, v)
+				web.Error(w, http.StatusInternalServerError, "Something went wrong inside SpoolUp. Every key was released.")
+			}
+		}()
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // bridgeOnly lets only the PC itself in (TCP peer and Host both loopback),
@@ -61,19 +97,19 @@ func (a *App) routes() http.Handler {
 func (a *App) bridgeOnly(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !web.IsLoopback(r) {
-			web.Error(w, http.StatusForbidden, "this only answers the PC itself")
+			web.Error(w, http.StatusForbidden, "This only answers on the PC SpoolUp runs on.")
 			return
 		}
-		if r.Method == http.MethodPost {
-			if o := r.Header.Get("Origin"); o != "" {
-				u, err := url.Parse(o)
-				if err != nil || !strings.EqualFold(u.Host, r.Host) {
-					web.Error(w, http.StatusForbidden, "origin not allowed")
-					return
-				}
+		if o := r.Header.Get("Origin"); o != "" {
+			u, err := url.Parse(o)
+			if err != nil || !strings.EqualFold(u.Host, r.Host) {
+				web.Error(w, http.StatusForbidden, "That request came from another web page, so SpoolUp refused it.")
+				return
 			}
+		}
+		if r.Method == http.MethodPost {
 			if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
-				web.Error(w, http.StatusUnsupportedMediaType, "expected application/json")
+				web.Error(w, http.StatusUnsupportedMediaType, "SpoolUp only takes JSON here.")
 				return
 			}
 		}
@@ -81,17 +117,28 @@ func (a *App) bridgeOnly(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// readBody decodes an optional JSON body: an empty one leaves v as it is.
-func readBody(r *http.Request, v any) error {
+// readBody decodes an optional JSON body (an empty one leaves v as it is). On
+// a bad body it answers the request itself and returns false.
+func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	if r.ContentLength == 0 {
-		return nil
+		return true
 	}
-	err := web.ReadJSON(r, v, 64<<10)
+	err := web.ReadJSON(r, v, maxBody)
 	var re *web.RequestError
-	if errors.As(err, &re) && strings.Contains(re.Msg, io.EOF.Error()) {
-		return nil
+	if err == nil || errors.As(err, &re) && strings.Contains(re.Msg, "EOF") && r.ContentLength < 0 {
+		return true
 	}
-	return err
+	status, msg := http.StatusBadRequest, "SpoolUp couldn't read that request."
+	if errors.As(err, &re) {
+		switch re.Status {
+		case http.StatusRequestEntityTooLarge:
+			status, msg = re.Status, "That request is too large."
+		case http.StatusUnsupportedMediaType:
+			status, msg = re.Status, "SpoolUp only takes JSON here."
+		}
+	}
+	web.Error(w, status, msg)
+	return false
 }
 
 type pcInfo struct {
@@ -115,9 +162,9 @@ func (a *App) pairGet(w http.ResponseWriter, r *http.Request) {
 		_, err := a.devices.CheckFrom(r.RemoteAddr, auth.Token(r))
 		switch {
 		case errors.Is(err, auth.ErrRateLimited):
-			web.Error(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
+			web.Error(w, http.StatusTooManyRequests, "Too many tries. Wait a minute and try again.")
 		case err != nil:
-			web.Error(w, http.StatusUnauthorized, "unknown token")
+			web.Error(w, http.StatusUnauthorized, "This device isn't paired with this PC.")
 		default:
 			web.JSON(w, http.StatusOK, map[string]bool{"ok": true})
 		}
@@ -130,7 +177,7 @@ func (a *App) pairGet(w http.ResponseWriter, r *http.Request) {
 		}
 		web.JSON(w, http.StatusOK, map[string]string{"state": st})
 	default:
-		web.Error(w, http.StatusBadRequest, "expected ?request=probe, ?check=1 or ?request=<id>")
+		web.Error(w, http.StatusBadRequest, "Ask with ?request=probe, ?check=1 or ?request=<id>.")
 	}
 }
 
@@ -148,17 +195,19 @@ func (a *App) pairPost(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Code != "" {
 		if !a.devices.Allow(r.RemoteAddr) {
-			web.Error(w, http.StatusTooManyRequests, "too many attempts, try again in a minute")
+			web.Error(w, http.StatusTooManyRequests, "Too many tries. Wait a minute and try again.")
 			return
 		}
 		token, dev, err := a.devices.RedeemCode(req.Code, req.Name, req.Kind)
 		if err != nil {
 			if errors.Is(err, auth.ErrBadCode) {
 				a.devices.Fail(r.RemoteAddr)
+				// PROTOCOL §1: decks read this word, not a sentence.
 				web.Error(w, http.StatusForbidden, "code")
 				return
 			}
-			web.Error(w, http.StatusInternalServerError, err.Error())
+			a.log.warnf("pairing: %v", err)
+			web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't save the new device.")
 			return
 		}
 		a.log.infof("%s paired with a code", dev.Name)
@@ -174,11 +223,11 @@ func (a *App) pairPost(w http.ResponseWriter, r *http.Request) {
 	}
 	id, pin, err := a.devices.Request(req.Name, req.Kind, r.RemoteAddr)
 	if errors.Is(err, auth.ErrTooMany) {
-		web.Error(w, http.StatusTooManyRequests, "too many devices are waiting")
+		web.Error(w, http.StatusTooManyRequests, "Too many devices are waiting. Allow or deny them on the PC first.")
 		return
 	}
 	if err != nil {
-		web.Error(w, http.StatusInternalServerError, err.Error())
+		web.Error(w, http.StatusInternalServerError, "SpoolUp couldn't take the request.")
 		return
 	}
 	web.JSON(w, http.StatusOK, map[string]string{"request": id, "pin": pin})

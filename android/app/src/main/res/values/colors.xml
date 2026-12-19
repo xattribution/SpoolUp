@@ -1,6 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The house colors (docs/DESIGN.md, "The other surfaces"). -->
-    <color name="ground">#FF05090F</color>
-    <color name="icon_line">#FF4FB3FF</color>
+    <!-- The deck's ground and accent (deck/css/base.css, the bg and accent tokens): the window behind
+         every screen is the deck's own color, so nothing flashes white between them. -->
+    <color name="ground">#FF05080F</color>
+    <color name="accent">#FF38E1FF</color>
 </resources>

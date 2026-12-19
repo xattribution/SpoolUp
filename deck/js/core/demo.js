@@ -57,7 +57,7 @@ function baseWorld(now) {
     },
     ship: cutlass(),
     weapons: weaponsFor("cutlass"),
-    assumed: { portlocks: false },
+    assumed: {},
   };
 }
 
@@ -72,7 +72,8 @@ function flatten(o, pre = "", out = {}) {
 }
 function getP(o, p) { for (const k of p.split(".")) { if (o == null || typeof o !== "object") return undefined; o = o[k]; } return o; }
 
-export function createDemoCore({ rules = [] } = {}) {
+export function createDemoCore({ rules = [], catalog = [] } = {}) {
+  const byId = new Map((Array.isArray(catalog) ? catalog : catalog.actions || []).map((a) => [a.id, a]));
   const ev = emitter();
   const params = new URLSearchParams(location.search);
   const evalr = createEvaluator(rules);
@@ -137,14 +138,13 @@ export function createDemoCore({ rules = [] } = {}) {
       case "v_power_toggle_weapons": s.power.weapons = !s.power.weapons; break;
       case "v_power_toggle_thrusters": s.power.engines = !s.power.engines; break;
       case "v_power_toggle_shields": s.power.shgen = s.power.shemit = !s.power.shgen; break;
-      case "v_flightready": { const on = !s.power.engines; s.power.engines = s.power.shgen = s.power.shemit = on; w.assumed["flight-ready"] = on; break; }
+      case "v_flightready": { const on = !s.power.engines; s.power.engines = s.power.shgen = s.power.shemit = on; w.assumed["flight-ready"] = on; return null; }
       case "v_toggle_all_doors": if (s.doors) s.doors.open = !s.doors.open; break;
       case "v_open_all_doors": if (s.doors) s.doors.open = true; break;
       case "v_close_all_doors": if (s.doors) s.doors.open = false; break;
       case "v_toggle_all_doorlocks": if (s.doors) s.doors.locked = !s.doors.locked; break;
       case "v_lock_all_doors": if (s.doors) { s.doors.open = false; s.doors.locked = true; } break;
       case "v_unlock_all_doors": if (s.doors) s.doors.locked = false; break;
-      case "v_toggle_all_portlocks": w.assumed.portlocks = !w.assumed.portlocks; break;
       case "v_light_amplification_toggle": s.ifcs.lamp = !s.ifcs.lamp; break;
       case "v_master_mode_set_nav": setMM("nav"); break;
       case "v_master_mode_set_scm": setMM("scm"); break;
@@ -164,7 +164,14 @@ export function createDemoCore({ rules = [] } = {}) {
       case "v_self_destruct": case "v_eject": return "filtered"; // the demo keeps its ship
       default: break;
     }
+    assume(id);
     return null;
+  }
+  // Toggles the game doesn't report: flipped (or set) on a press, as the core does (PROTOCOL §4).
+  function assume(id) {
+    const st = byId.get(id)?.state;
+    if (!st || !st.assumed) return;
+    w.assumed[st.assumed] = "set" in st ? !!st.set : !w.assumed[st.assumed];
   }
   function quantum() {
     const s = w.ship, q = s && s.q;
@@ -348,7 +355,7 @@ export function createDemoCore({ rules = [] } = {}) {
     if (id === "offline") {
       w = { link: { game: "offline", telemetry: "off", actions: false, keys: true, focus: false, channel: null, version: null }, game: null, me: null, ship: null, weapons: null, assumed: {} };
     } else if (id === "keys") {
-      w = { link: { game: "ingame", telemetry: "disabled", actions: false, keys: true, focus: true, channel: "LIVE", version: "4.10.3" }, game: null, me: null, ship: null, weapons: null, assumed: { portlocks: false } };
+      w = { link: { game: "ingame", telemetry: "disabled", actions: false, keys: true, focus: true, channel: "LIVE", version: "4.10.3" }, game: null, me: null, ship: null, weapons: null, assumed: {} };
     } else {
       w = baseWorld(now);
       const s = w.ship;
@@ -384,7 +391,8 @@ export function createDemoCore({ rules = [] } = {}) {
     const sc = SCENES.find((s) => s.id === want);
     if (sc && sc.fixed) fixed(sc.id); else restart(sc ? sc.t : 0);
     clearInterval(timer);
-    timer = setInterval(() => tick(DT), DT * 1000);
+    // a theme card's mini deck is a still picture of the scene: no ticking in the background
+    if (!params.has("preview")) timer = setInterval(() => tick(DT), DT * 1000);
   }
   start();
 

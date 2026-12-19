@@ -1,6 +1,6 @@
 // Ironclad views: countermeasures, weapons, vitals, location, contract, wallet, and the
 // pushbutton banks (actions, emotes, comms, targeting, mining, salvage, scanning).
-import { panel, box, seg, lamp, lcd, ladder, toggle, push, guard, levelTone, tx } from "./parts.js";
+import { panel, box, seg, lamp, lcd, ladder, toggle, push, guard, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function countermeasures(model, api) {
   const { h, t, fmt, setData } = api;
@@ -15,7 +15,8 @@ export function countermeasures(model, api) {
   const misl = lamp(api);
   p.body.append(h("div", { class: "cm-cols" }, d.el, n.el),
     h("div", { class: "cm-foot" }, h("span", { class: "cm-ml" }, misl.el, h("b", { text: tx(api, "missile") })), panic && guard(api, panic.el, { cls: "gd-wide", label: t("cm.panic") })));
-  model.on((v) => {
+  model.on((v0) => {
+    const v = isLive(v0) ? v0 : { ...v0, decoy: null, noise: null, missile: false, has: false };
     d.n.update(fmt.count(v.decoy), v.decoy === 0 ? "danger" : v.decoy != null && v.decoy < 5 ? "caution" : null);
     n.n.update(fmt.count(v.noise), v.noise === 0 ? "danger" : null);
     d.b && d.b.update({ stateless: true }, ""); n.b && n.b.update({ stateless: true }, ""); panic && panic.update({ stateless: true }, "");
@@ -42,7 +43,8 @@ export function weapons(model, api) {
     h("div", { class: "wp-sw" }, pwr && pwr.el, gim && gim.el, stg && stg.el,
       h("div", { class: "wp-side" }, h("span", { class: "wp-l" }, safe.el, h("b", { text: tx(api, "safe") })), h("span", { class: "wp-l" }, cold.el, h("b", { text: tx(api, "cold") })), pips && pips.el, missile && missile.el)));
   let sig = "";
-  model.on((v) => {
+  model.on((v0) => {
+    const v = isLive(v0) ? v0 : { ...v0, has: false, presetName: null, rows: [], armistice: null, mm: null, power: null, gimbalsLocked: null, staggered: null };
     preset.set(v.presetName || (v.has || !v.live ? "—" : t("noShip")), v.presetName ? null : "dim");
     cnt.update(v.has ? { v: `${v.ready}`, u: "/" + v.total } : fmt.count(null), v.has && v.ready === v.total && v.total ? "ok" : null);
     const s2 = JSON.stringify(v.rows);
@@ -59,7 +61,8 @@ export function weapons(model, api) {
     pwr && pwr.update({ on: v.power, known: v.power != null });
     gim && gim.update({ on: v.gimbalsLocked, known: v.gimbalsLocked != null });
     stg && stg.update({ on: v.staggered, known: v.staggered != null });
-    pips && pips.update(v.act.pips, v.act.pips && v.act.pips.on != null ? undefined : "");
+    const ps = shown(v, v.act.pips);
+    pips && pips.update(ps, ps && ps.on != null ? undefined : "");
     missile && missile.update({ stateless: true }, "");
     setData(p.el, "unknown", v.has ? null : "1");
   });
@@ -80,7 +83,8 @@ export function vitals(model, api) {
   const radN = h("b", { class: "vt-radn" });
   p.body.append(h("div", { class: "vt-top" }, hp.el, o2.el), h("div", { class: "vt-grid" }, food.el, water.el, bpm.el, temp.el),
     h("div", { class: "vt-env" }, out.el, h("span", { class: "vt-l" }, air.el, h("b", { text: tx(api, "air") })), h("span", { class: "vt-l" }, rad.el, h("b", { text: tx(api, "rad") }), radN)));
-  model.on((v) => {
+  model.on((v0) => {
+    const v = isLive(v0) ? v0 : { ...v0, has: false, hp: null, o2: null, food: null, water: null, temp: null, bpm: null, dead: false, downed: false, env: {} };
     const set = (x, r, lo, mid) => { const tone = levelTone(r, lo, mid); x.n.update(fmt.percent(r), tone); x.l && x.l.set(r, tone); };
     set(hp, v.hp, 0.35, 0.6); set(o2, v.o2, 0.3, 0.5);
     food.n.update(fmt.percent(v.food), levelTone(v.food, 0.15, 0.3)); water.n.update(fmt.percent(v.water), levelTone(v.water, 0.15, 0.3));
@@ -89,7 +93,7 @@ export function vitals(model, api) {
     heart.set(v.bpm ? (v.bpm > 140 ? "caution" : "danger") : "unknown");
     setStyle(heart.el, "animation-duration", v.bpm ? Math.max(0.5, 60 / v.bpm).toFixed(2) + "s" : "0s");
     temp.n.update(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
-    out.n.update(fmt.temp(v.env.temp));
+    out.n.update(fmt.temp(v.env && v.env.temp));
     air.set(v.env.air == null ? "unknown" : v.env.air ? "on" : "danger", v.env.air === false);
     rad.set(v.env.rad == null ? "unknown" : v.env.rad > 0.2 ? "danger" : v.env.rad > 0.05 ? "caution" : "off");
     api.setText(radN, v.env.rad ? v.env.rad.toFixed(2) : "");
@@ -110,8 +114,9 @@ export function location(model, api) {
   p.body.append(h("div", { class: "lc-scr" }, lines, here.el), juris.el,
     h("div", { class: "lc-foot" }, h("span", { class: "lc-l" }, arm.el, h("b", { text: t("loc.armistice") })), h("span", { class: "lc-l" }, crime.el, h("b", { text: "CrimeStat" }), cs.el)));
   let sig = "";
-  model.on((v) => {
-    const up = v.path.slice(0, -1);
+  model.on((v0) => {
+    const v = isLive(v0) ? v0 : { ...v0, path: [], here: null, juris: null, armistice: null, crime: null };
+    const up = (v.path || []).slice(0, -1);
     if (up.join("|") !== sig) { sig = up.join("|"); lines.textContent = ""; up.forEach((x, i) => lines.append(h("span", { style: { "--d": i }, text: x }))); }
     here.set(v.here || t("unknown"), v.here ? null : "dim");
     juris.set(v.juris ? `${t("loc.juris")}: ${v.juris}` : "", "dim");
@@ -150,7 +155,7 @@ export function wallet(model, api) {
   const p = panel(api, model);
   const n = seg(api, 9, "wl-n");
   p.body.append(n.el);
-  model.on((v) => n.update(fmt.credits(v.uec)));
+  model.on((v) => n.update(fmt.credits(isLive(v) ? v.uec : null)));
   return p.el;
 }
 
@@ -175,7 +180,7 @@ export function bank(model, api) {
     api.setStyle(grid, "maxHeight", `calc(${rows} * 7.5rem + ${rows - 1} * .55rem)`);
   });
   ro.observe(grid);
-  model.on((v) => { for (const [k, x] of ks) { const st = v.act[k]; x.update(st, st && st.known ? undefined : model.actions[k].mode === "hold" ? api.t("hold") : ""); } });
+  model.on((v) => { for (const [k, x] of ks) { const st = shown(v, v.act[k]); x.update(st, st && st.known ? undefined : model.actions[k].mode === "hold" ? api.t("hold") : ""); } });
   return p.el;
 }
 

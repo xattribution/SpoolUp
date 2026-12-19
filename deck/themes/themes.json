@@ -1,9 +1,13 @@
 {
-  "about": "Installed deck themes. Each id is a folder here with theme.js and theme.css. preview colors draw the card in Settings without loading the theme.",
+  "about": "Installed deck themes. Each id is a folder here with theme.js and theme.css. preview colors draw the card in Settings (and behind its live mini deck while that loads) without loading the theme; blurb is the card's one line, in the deck's four languages.",
   "themes": [
-    { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" } },
-    { "id": "solstice", "name": "Solstice", "by": "SpoolUp", "preview": { "bg": "#f3eee4", "panel": "#fbf8f2", "accent": "#a88a5c", "text": "#1f1b16", "ok": "#7f9a7e", "line": "rgba(43,33,20,.16)" } },
-    { "id": "chrysalis", "name": "Chrysalis", "by": "SpoolUp", "preview": { "bg": "#07041a", "panel": "#140c33", "accent": "#3ff5d8", "text": "#f1ecff", "ok": "#3ff5d8", "line": "rgba(170,140,255,.28)" } },
-    { "id": "ironclad", "name": "Ironclad", "by": "SpoolUp", "preview": { "bg": "#0e0f0d", "panel": "#2c2f29", "accent": "#ffa51f", "text": "#ece6d2", "ok": "#74f582", "line": "rgba(236,230,208,.2)" } }
+    { "id": "meridian", "name": "Meridian", "by": "SpoolUp", "preview": { "bg": "#060a12", "panel": "#0f1828", "accent": "#38e1ff", "text": "#ffffff", "ok": "#3ee08f", "line": "rgba(150,190,255,.18)" },
+      "blurb": { "en": "Glass instruments", "es": "Instrumentos de cristal", "fr": "Instruments sous verre", "de": "Glas-Instrumente" } },
+    { "id": "solstice", "name": "Solstice", "by": "SpoolUp", "preview": { "bg": "#f3eee4", "panel": "#fbf8f2", "accent": "#a88a5c", "text": "#1f1b16", "ok": "#7f9a7e", "line": "rgba(43,33,20,.16)" },
+      "blurb": { "en": "Light, calm, paper-bright", "es": "Claro, sereno y luminoso", "fr": "Clair, calme et lumineux", "de": "Hell, ruhig und klar" } },
+    { "id": "chrysalis", "name": "Chrysalis", "by": "SpoolUp", "preview": { "bg": "#07041a", "panel": "#140c33", "accent": "#3ff5d8", "text": "#f1ecff", "ok": "#3ff5d8", "line": "rgba(170,140,255,.28)" },
+      "blurb": { "en": "Alien cells that bloom", "es": "Celdas alienígenas que florecen", "fr": "Alvéoles extraterrestres", "de": "Fremde Zellen, die erblühen" } },
+    { "id": "ironclad", "name": "Ironclad", "by": "SpoolUp", "preview": { "bg": "#0e0f0d", "panel": "#2c2f29", "accent": "#ffa51f", "text": "#ece6d2", "ok": "#74f582", "line": "rgba(236,230,208,.2)" },
+      "blurb": { "en": "Switches, lamps and dials", "es": "Interruptores, pilotos y diales", "fr": "Interrupteurs, voyants, cadrans", "de": "Schalter, Lampen und Skalen" } }
   ]
 }

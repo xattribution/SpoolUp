@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +32,7 @@ import (
 	"spoolup/internal/rules"
 	"spoolup/internal/scfiles"
 	"spoolup/internal/state"
+	"spoolup/internal/update"
 )
 
 // Version is the core's version, sent in `hello`. Release builds set it with
@@ -45,9 +45,9 @@ const ProtocolVersion = 3
 // ---------- seams for the desktop side ----------
 
 // Shell is the desktop side of SpoolUp: the tray icon and the Bridge window.
-// SEAM: internal/tray implements it (tray.Run) and cmd/spoolup plugs it in
-// through Options.Shell; until then the default does nothing and the Bridge
-// opens in the default browser.
+// cmd/spoolup wraps internal/tray in one and plugs it in through
+// Options.Shell; without one (tests, --no-tray) nothing shows on the desktop
+// and the Bridge opens in the default browser.
 type Shell interface {
 	// Run runs the shell until ctx ends (the tray's message loop). It may call
 	// App.Quit to stop SpoolUp.
@@ -66,28 +66,6 @@ type noShell struct{}
 
 func (noShell) Run(ctx context.Context) { <-ctx.Done() }
 func (noShell) Notify(string, string)   {}
-
-// Lights is the lighting outputs (keyboard, mouse, smart bulbs) that follow
-// the highest alert severity.
-// SEAM: a later lights package implements it; until then the Bridge shows no
-// outputs and the lights routes answer with nothing to do.
-type Lights interface {
-	// Status is the Bridge's "lights" object: {"outputs": [{id, kind, name, ok}]}.
-	Status() any
-	Discover(ctx context.Context) error
-	Save(raw json.RawMessage) error
-	Test(id, scene string) error
-	// Severity is told the highest active alert severity ("" when none).
-	Severity(sev string)
-}
-
-type noLights struct{}
-
-func (noLights) Status() any                    { return map[string]any{"outputs": []any{}} }
-func (noLights) Discover(context.Context) error { return nil }
-func (noLights) Save(json.RawMessage) error     { return nil }
-func (noLights) Test(string, string) error      { return errors.New("no lighting outputs yet") }
-func (noLights) Severity(string)                {}
 
 // ---------- options ----------
 
@@ -114,9 +92,16 @@ type Options struct {
 	// NoDiscovery keeps the PC off DNS-SD; NoWindow doesn't open the Bridge at start.
 	NoDiscovery bool
 	NoWindow    bool
-	// Shell and Lights plug in the tray and the lighting outputs (see the seams).
+	// Shell and Lights plug in the tray and the lighting outputs.
 	Shell  Shell
 	Lights Lights
+	// Autostart turns "Start with Windows" on or off in the registry when the
+	// setting changes in the Bridge; nil uses a built-in Run-key writer.
+	Autostart func(on bool) error
+	// NoUpdateCheck never asks GitHub for a new version (tests); UpdateURL
+	// replaces GitHub's address.
+	NoUpdateCheck bool
+	UpdateURL     string
 	// Log receives the log lines too (stderr when nil).
 	Log io.Writer
 
@@ -170,10 +155,18 @@ type App struct {
 	disc   *discovery.Responder
 	discMu sync.Mutex
 
+	lights  lightsFeed
+	started time.Time
+	upd     *update.Checker
+	picking sync.Mutex // one folder picker at a time
+
 	releaseOnce sync.Once
 	wake        chan struct{} // nudges the game watcher (a setting changed)
 	alertWake   chan struct{}
 }
+
+// errCanceled: the player closed a dialog without choosing.
+var errCanceled = errors.New("canceled")
 
 // New opens the settings and devices, loads the catalog and rules, and
 // starts listening, so Port is known when it returns. Run serves.
@@ -190,7 +183,7 @@ func New(o Options) (*App, error) {
 	if o.Demo != "" {
 		o.DryRun = true
 	}
-	a := &App{o: o, log: newLogRing(o.Log), sessions: map[string]*session{},
+	a := &App{o: o, log: newLogRing(o.Log), sessions: map[string]*session{}, started: time.Now(),
 		wake: make(chan struct{}, 1), alertWake: make(chan struct{}, 1)}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	a.log.onChange = a.bridgeChanged
@@ -202,6 +195,7 @@ func New(o Options) (*App, error) {
 	} else {
 		a.deckFS, a.dataFS = spoolup.Deck(), spoolup.Data()
 	}
+	a.deckFS = devOnlyFS{a.deckFS}
 
 	var err error
 	if a.cfg, err = config.Open(o.DataDir); err != nil {
@@ -251,7 +245,17 @@ func New(o Options) (*App, error) {
 	}
 	a.port = a.ln.Addr().(*net.TCPAddr).Port
 	a.srv = &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute,
-		ErrorLog: nil}
+		MaxHeaderBytes: 64 << 10, ErrorLog: nil}
+	if !o.NoUpdateCheck {
+		a.upd = update.New(update.Options{Current: Version, URL: o.UpdateURL,
+			Enabled: func() bool { return a.cfg.Get().UpdateCheck },
+			OnChange: func(i update.Info) {
+				if i.Available {
+					a.log.infof("SpoolUp %s is available", i.Version)
+				}
+				a.bridgeChanged()
+			}})
+	}
 	return a, nil
 }
 
@@ -397,6 +401,9 @@ func (a *App) Run(ctx context.Context) error {
 	a.goSafe(a.watchFocus)
 	a.goSafe(a.alertClock)
 	a.goSafe(a.watchdog)
+	if a.upd != nil {
+		go a.upd.Run(a.ctx)
+	}
 	shellDone := make(chan struct{})
 	go func() { defer close(shellDone); a.o.Shell.Run(a.ctx) }()
 	if !a.o.NoWindow {
@@ -425,6 +432,7 @@ func (a *App) shutdown() {
 	defer cancel()
 	_ = a.srv.Shutdown(ctx)
 	a.stopTelemetry()
+	a.o.Lights.Close()
 	if a.mock != nil {
 		a.mock.Close()
 	}

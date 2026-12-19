@@ -15,6 +15,8 @@
 //   model.on(fn)         fn(value, prev) now and on every change; returns unsubscribe
 //   model.press(key, ph) one press of that action (key or raw action id)
 //   model.hold(key)      `down` now; returns release()
+//   model.commit(key)    one press for a confirm-style gesture (actions.commit: a hold action
+//                        is held for its ms)
 //   model.destroy()
 import { tr, t } from "../core/i18n.js";
 
@@ -48,6 +50,7 @@ export function createModel(kind, spec, ctx) {
     on(fn) { listeners.add(fn); try { fn(model.value, null); } catch (e) { console.error(e); } return () => listeners.delete(fn); },
     press(key, ph = "tap") { const id = handles[key]?.id || key; return actions.press(id, ph); },
     hold(key) { return actions.hold(handles[key]?.id || key); },
+    commit(key) { return actions.commit(handles[key]?.id || key); },
     describe() { return def.describe ? def.describe(model.value, model) : { buttons: Object.keys(handles) }; },
     destroy() { for (const u of unsubs) u(); listeners.clear(); },
   };
@@ -55,7 +58,8 @@ export function createModel(kind, spec, ctx) {
   let lastJson = "";
   function recompute() {
     const v = def.derive ? def.derive(get, spec, model) : {};
-    v.live = get("link.telemetry") === "live";
+    // live: the game's telemetry flows AND this deck hears the core (a dropped link is stale)
+    v.live = get("link.telemetry") === "live" && (get("deck.link") ?? "open") === "open";
     v.act = {};
     for (const key in handles) v.act[key] = actions.state(handles[key].id);
     const json = JSON.stringify(v);
@@ -67,7 +71,7 @@ export function createModel(kind, spec, ctx) {
   }
   // Re-derive when anything it reads changes; action states may read other paths, so the
   // model also listens to `assumed` and the roots its actions' states live under.
-  const paths = new Set([...(def.paths || []), "link.telemetry", "assumed"]);
+  const paths = new Set([...(def.paths || []), "link.telemetry", "deck.link", "assumed"]);
   for (const key in handles) {
     const st = actions.get(handles[key].id).state;
     if (st && st.path) paths.add(st.path);

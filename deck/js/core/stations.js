@@ -30,10 +30,10 @@ export function createStations({ store, settings, send }) {
     }, SETTLE_MS);
   }
 
-  function select(id, manual = true) {
+  function select(id, manual = true, { save = true } = {}) {
     if (!list.find((s) => s.id === id) || id === current) { if (manual) ev.emit("manual", id); return; }
     current = id;
-    kv.set("station", id);
+    if (save) kv.set("station", id);
     send({ t: "view", station: id });
     ev.emit("change", { id, manual });
   }

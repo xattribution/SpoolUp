@@ -1,17 +1,13 @@
 {
   "name": "spoolup",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "private": true,
-  "description": "Turn any tablet into a touch control panel for Star Citizen. Fan project, not affiliated with Cloud Imperium Games.",
+  "description": "Star Citizen control deck for tablets, phones and Stream Deck, with the game's live state. Unofficial fan project, not affiliated with Cloud Imperium Games.",
   "license": "MIT",
   "repository": "github:xattribution/SpoolUp",
   "scripts": {
-    "start": "node server.js",
-    "check-profile": "node tools/make-profile.js --check",
-    "build": "node scripts/build.js"
-  },
-  "devDependencies": {
-    "postject": "1.0.0-alpha.6",
-    "rcedit": "5.0.2"
+    "check": "go vet ./... && go test ./... && node tools/catalog/check.js && node --no-warnings deck/js/core/rules.test.mjs && node --no-warnings deck/js/core/actions.test.mjs && node --no-warnings deck/js/core/alerts.test.mjs && node --no-warnings deck/js/core/check-models.mjs",
+    "build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "demo": "go run ./cmd/spoolup --demo tour --dev . --console --no-tray"
   }
 }

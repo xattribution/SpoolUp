@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks data/actions.json, data/icons.json, data/triggerable.json and data/i18n.json against
-// docs/PROTOCOL.md (sections 4 and 5). Exits 1 on any error; warnings (actions nothing can press)
-// are listed but do not fail. Run: node tools/catalog/check.js
+// docs/PROTOCOL.md (sections 4 and 5). Those files are edited by hand; this is their gate.
+// Exits 1 on any error; warnings (actions nothing can press) are listed but do not fail.
+// Run: node tools/catalog/check.js
 
 const fs = require('fs');
 const path = require('path');

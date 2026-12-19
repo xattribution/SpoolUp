@@ -1,28 +1,48 @@
 // The action catalog (PROTOCOL §5) and the one way the deck presses anything.
 //
 //   actions.get(id)          the catalog entry (a stand-in with a readable label if unknown)
-//   actions.state(id)        live state of a toggle: {on: true|false|null, trans, assumed}
+//   actions.state(id)        live state of a toggle: {on: true|false|null, trans, assumed, known}
 //   actions.press(id, ph)    sends ONE `act` and resolves with the ack: {ok, via, err}
 //   actions.hold(id)         `down` now; returns release() which sends `up` exactly once
+//   actions.commit(id)       one deliberate press for a confirm-style gesture (slide to
+//                            confirm, hold to fill): see below
 //
 // One call is one message: nothing here repeats, chains or times a press. Holds are let go
 // when the pointer is canceled, the page is hidden or loses focus, or the socket drops.
+//
+// How a gesture maps to phases. The core (PROTOCOL §5) sends a `hold` action to the game path
+// as ONE trigger at `up`, held for as long as `down`..`up` lasted; on the keys path `down` and
+// `up` are the key going down and up. A plain `tap` of a hold action is a press with no
+// duration, which for some actions (quantum engage: Star Citizen wants the key HELD) does
+// little. So:
+//   - a control the player holds (mode "hold")   → hold(): `down` at the touch, `up` at release
+//   - a confirm-style gesture (slide, hold-to-fill) on a `hold` action → commit(): `down` when
+//     the gesture commits and `up` after the catalog's `ms` (800 ms if it has none). That timer
+//     only ends the one press the player just made; it never starts one. Losing the page,
+//     focus or the connection sends the `up` at once.
+//   - a confirm-style gesture on a `timed` or `tap` action → commit() is a plain `tap` (the
+//     core gives a `timed` action its duration itself).
 import { emitter } from "./util.js";
 import { getPath } from "./rules.js";
 import { tr } from "./i18n.js";
 
 const TRANSITIONS = new Set(["lowering", "raising", "deploying", "retracting"]);
+export const COMMIT_MS = 800;
 
 function humanize(id) {
   return id.replace(/^(v_|pc_|ui_)/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export function createActions({ send, store, feedback }) {
+// (timers: a fake clock for tests; the default wraps the globals, which browsers won't let
+// run as another object's methods)
+export function createActions({ send, store, feedback, timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) } }) {
   const ev = emitter();
   const catalog = new Map();
   const pending = new Map(); // n → {id, ph, resolve, timer}
   const holds = new Map();   // id → count of holders
-  let n = 0;
+  const commits = new Map(); // id → {timer, release}
+  const gens = new Map();    // id → which holding of it is current
+  let n = 0, gen = 0;
 
   function load(list) {
     const arr = Array.isArray(list) ? list : list?.actions || [];
@@ -41,10 +61,13 @@ export function createActions({ send, store, feedback }) {
     if (!spec) return { on: null, trans: false, assumed: false, known: false, stateless: true };
     if (spec.assumed) {
       const v = getPath(store.state, "assumed." + spec.assumed);
-      return { on: v == null ? null : !!v, trans: false, assumed: true, known: v != null };
+      // an explicit action ("lock all ports", set: true) is "on" when the group is where it sets it
+      const on = v == null ? null : "set" in spec ? !!v === !!spec.set : !!v;
+      return { on, trans: false, assumed: true, known: v != null };
     }
     const v = getPath(store.state, spec.path);
     if (v == null) return { on: null, trans: false, assumed: false, known: false };
+    if (Array.isArray(spec.na) && spec.na.includes(v)) return { on: null, trans: false, assumed: false, known: true, na: true, value: v };
     const on = Array.isArray(spec.on) ? spec.on.includes(v) : spec.on !== undefined ? v === spec.on : v === true || v === 1;
     return { on, trans: TRANSITIONS.has(v), assumed: false, known: true, value: v };
   }
@@ -60,7 +83,7 @@ export function createActions({ send, store, feedback }) {
       return Promise.resolve(r);
     }
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { pending.delete(k); const r = { id, ph, ok: false, err: "timeout" }; ev.emit("ack", r); resolve(r); }, 4000);
+      const timer = timers.set(() => { pending.delete(k); const r = { id, ph, ok: false, err: "timeout" }; ev.emit("ack", r); resolve(r); }, 4000);
       pending.set(k, { id, ph, resolve, timer });
     });
   }
@@ -69,43 +92,82 @@ export function createActions({ send, store, feedback }) {
     const p = pending.get(msg.n);
     if (!p) return;
     pending.delete(msg.n);
-    clearTimeout(p.timer);
+    timers.clear(p.timer);
     const r = { id: p.id, ph: p.ph, ok: !!msg.ok, via: msg.via || null, err: msg.err || null };
     if (!r.ok && p.ph !== "up") feedback?.("refused", p.id, r);
     ev.emit("ack", r);
     p.resolve(r);
   }
 
-  function hold(id) {
+  /** `down` now (unless this action is already held); release() sends `up` exactly once. */
+  function hold(id, opts = {}) {
     holds.set(id, (holds.get(id) || 0) + 1);
-    if (holds.get(id) === 1) press(id, "down");
+    const first = holds.get(id) === 1;
+    if (first) gens.set(id, ++gen);
+    const mine = gens.get(id);
+    const result = first ? press(id, "down", opts) : Promise.resolve({ id, ph: "down", ok: true, dup: true });
     let done = false;
-    return () => {
+    const release = () => {
       if (done) return;
       done = true;
+      // already let go (releaseAll, or the core released it), maybe held again since
+      if (!holds.has(id) || gens.get(id) !== mine) return;
       const c = (holds.get(id) || 1) - 1;
       if (c <= 0) { holds.delete(id); press(id, "up", { quiet: true }); }
       else holds.set(id, c);
     };
+    release.result = result;
+    return release;
   }
+
+  /**
+   * One press for a confirm-style gesture. A `hold` action gets `down` now and `up` after its
+   * `ms` (COMMIT_MS without one); anything else is one `tap`. A second commit of the same
+   * action while the first is still down is ignored (no duplicate). Resolves with the ack of
+   * the press (the `down`, or the `tap`).
+   */
+  function commit(id) {
+    const a = get(id);
+    if (a.mode !== "hold") return press(id, "tap");
+    if (commits.has(id) || holds.has(id)) return Promise.resolve({ id, ph: "down", ok: false, err: "busy", dup: true });
+    const release = hold(id);
+    // This timer only lets go of the press made just above: one press with a duration.
+    const timer = timers.set(() => finish(id), a.ms > 0 ? a.ms : COMMIT_MS);
+    commits.set(id, { timer, release });
+    return release.result;
+  }
+  function finish(id) {
+    const c = commits.get(id);
+    if (!c) return;
+    commits.delete(id);
+    timers.clear(c.timer);
+    c.release();
+  }
+
   function releaseAll() {
+    for (const id of [...commits.keys()]) finish(id);
     for (const id of holds.keys()) press(id, "up", { quiet: true });
-    holds.clear();
+    holds.clear(); gens.clear();
     ev.emit("released-all");
   }
   // Releases always go through: losing the page, focus or the connection lets go of holds.
-  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
-  window.addEventListener("blur", releaseAll);
-  window.addEventListener("pagehide", releaseAll);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+  if (typeof window !== "undefined") { window.addEventListener("blur", releaseAll); window.addEventListener("pagehide", releaseAll); }
 
   return {
-    load, get, state, press, hold, releaseAll, onAck,
+    load, get, state, press, hold, commit, releaseAll, onAck,
     has: (id) => catalog.has(id),
     label: (id) => tr(get(id), "label"),
     short: (id) => { const a = get(id); return tr(a, "short") || tr(a, "label"); },
     on: ev.on,
+    /** Is this action held down right now (a hold or a commit)? */
+    isDown: (id) => holds.has(id),
     /** The core let go of a hold (focus lost, timeout): forget it so the next touch starts fresh. */
-    released(id) { holds.delete(id); ev.emit("released", id); },
+    released(id) {
+      const c = commits.get(id);
+      if (c) { commits.delete(id); timers.clear(c.timer); }
+      holds.delete(id); gens.delete(id); ev.emit("released", id);
+    },
     get size() { return catalog.size; },
   };
 }

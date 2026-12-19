@@ -1,6 +1,6 @@
 // Ironclad views: quantum (spool gauge, drum counter, T-handle), power (rockers, assignment),
 // shields (LED ladders round a ship plate), doors, opmode (rotary), emergency (guards), perf.
-import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, guard, rotary, levelTone, tx } from "./parts.js";
+import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, guard, rotary, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function quantum(model, api) {
   const { h, t, fmt, setData, setStyle, setText, setAttr } = api;
@@ -21,13 +21,14 @@ export function quantum(model, api) {
     box(api, tx(api, "dist"), "q-b", h("span", { class: "q-dr" }, dist.el, distU)),
     box(api, tx(api, "qt"), "q-b q-fb", fuel.el, fuelN.el));
 
-  // the T-handle: slide it along its track to spool, engage or cancel (one press at the end)
+  // the T-handle: slide it along its track to spool, engage or cancel. That is a confirm-style
+  // gesture, so the press is a commit: quantum engage is a held action (down, up after its time).
   const grip = h("span", { class: "th-grip" }, h("i", { class: "th-bar" }), h("b", { class: "th-lg" }));
   const th = h("div", { class: "ic-thandle", role: "button" }, h("span", { class: "th-slot" }), h("span", { class: "th-arw", text: "▸▸▸" }), h("span", { class: "th-stop" }), grip);
   const gest = {
-    mode: "slide", axis: "x", dist: 160,
+    mode: "slide", dir: "right", dist: 160, sound: false, haptic: false,
     onProgress: (x) => { th.classList.add("is-drag"); setStyle(th, "--p", x.toFixed(3)); },
-    onFire: () => { api.haptic("armed"); api.sound(phase === "ready" ? "qjump" : "lever"); model.press("engage"); },
+    onFire: () => { api.haptic("armed"); api.sound(phase === "ready" ? "qjump" : "lever"); model.commit("engage"); },
     onDone: () => { th.classList.remove("is-drag"); setTimeout(() => setStyle(th, "--p", "0"), 380); },
     onCancel: () => { th.classList.remove("is-drag"); setStyle(th, "--p", "0"); },
   };
@@ -44,10 +45,12 @@ export function quantum(model, api) {
     h("div", { class: "q-acts" }, mode && mode.el, map && map.el, nav && nav.el));
 
   let phase = "none";
-  model.on((v) => {
+  model.on((v0) => {
+    // stale: the drive's readouts are unknown (the handle still works by keys)
+    const v = isLive(v0) ? v0 : { ...v0, phase: "none", spool: null, cal: null, ready: null, dest: null, eta: null, dist: null, fuel: null, inQnav: null };
     phase = v.phase;
     setData(p.el, "phase", v.phase);
-    dest.set(v.dest || (v.phase === "none" ? t("q.none") : v.phase === "idle" ? t("q.noDest") : t("q." + v.phase)), v.dest ? null : "dim");
+    dest.set(!isLive(v0) ? tx(api, "noData") : v.dest || (v.phase === "none" ? t("q.none") : v.phase === "idle" ? t("q.noDest") : t("q." + v.phase)), v.dest ? null : "dim");
     const lit = { spooling: "spool", ready: "ready", travel: "travel", cool: "cool" }[v.phase];
     for (const x of phL) x.l.set(v.phase === "none" ? "unknown" : lit === x.k ? x.tone : "off", lit === x.k && x.k === "spool");
     const sp = v.phase === "travel" ? 1 : v.spool, cal = v.phase === "travel" ? 1 : v.cal;
@@ -103,10 +106,11 @@ export function power(model, api) {
   const oth = model.value.others.map((o) => { const l = lamp(api); others.append(h("span", { class: "pw-o" }, l.el, h("b", { text: o.label }))); return l; });
   p.body.append(sysRow, ready && ready.el, assign, others);
   model.on((v) => {
-    for (const [k, r] of sys) { const st = v.systems.find((y) => y.key === k); r.update({ ...v.act[k], on: st.on, known: st.on != null, trans: false }); }
-    master && master.update({ on: v.plants, known: v.plants != null });
-    ready && ready.update(v.act.ready, v.act.ready && v.act.ready.on != null ? undefined : "");
-    v.others.forEach((o, i) => oth[i].set(o.on == null ? "unknown" : o.on ? "on" : "off"));
+    for (const [k, r] of sys) { const st = v.systems.find((y) => y.key === k); r.update(shown(v, { ...v.act[k], on: st.on, known: st.on != null, trans: false })); }
+    master && master.update(shown(v, { on: v.plants, known: v.plants != null }));
+    const rs = shown(v, v.act.ready);
+    ready && ready.update(rs, rs && rs.on != null ? undefined : "");
+    v.others.forEach((o, i) => oth[i].set(o.on == null || !isLive(v) ? "unknown" : o.on ? "on" : "off"));
     p.tag(v.has || !v.live ? "" : t("noShip"));
   });
   return p.el;
@@ -138,7 +142,9 @@ export function shields(model, api) {
   if (pow) { pow.el.classList.add("sh-c3"); grid.append(pow.el); }
   if (reset) { reset.el.classList.add("sh-c4"); grid.append(reset.el); }
   p.body.append(grid);
-  model.on((v) => {
+  model.on((v0) => {
+    const live = isLive(v0);
+    const v = live ? v0 : { ...v0, level: null, faces: (v0.faces || []).map(() => null), hit: false, fault: false, on: null, drop: [] };
     const n = v.count;
     setData(p.el, "faces", String(n));
     total.update(fmt.percent(v.level), levelTone(v.level, 0.25, 0.45));
@@ -151,8 +157,8 @@ export function shields(model, api) {
       if (f.b) { setData(f.b.el, "hide", n === 1 ? "1" : null); f.b.update({ stateless: true }, ""); }
       if (v.drop[i]) f.lad.flash();
     });
-    hitL.set(v.has ? (v.hit ? "danger" : "off") : "unknown", v.hit);
-    faultL.set(v.has ? (v.fault ? "danger" : "off") : "unknown");
+    hitL.set(v.has && live ? (v.hit ? "danger" : "off") : "unknown", v.hit);
+    faultL.set(v.has && live ? (v.fault ? "danger" : "off") : "unknown");
     pow && pow.update({ on: v.on, known: v.on != null });
     reset && reset.update({ stateless: true }, "");
     p.tag(v.on === false ? t("off") : v.has || !v.live ? "" : t("noShip"), v.on === false ? "caution" : null);
@@ -176,7 +182,7 @@ export function doors(model, api) {
   for (const k of ["open", "close", "lock", "unlock"]) { const x = push(api, model, k, { cls: "pb-mini" }); if (x) { x.update({ stateless: true }, ""); all.append(x.el); } }
   p.body.append(row, box(api, "", "dr-box", all));
   model.on((v) => {
-    const st = (on, extra) => ({ on, known: on != null, trans: false, ...extra });
+    const st = (on, extra) => shown(v, { on, known: on != null, trans: false, ...extra });
     sw.doors && sw.doors.update(st(v.open));
     sw.locks && sw.locks.update(st(v.locked));
     sw.ports && sw.ports.update(st(v.ports, { assumed: true }));
@@ -196,8 +202,8 @@ export function opmode(model, api) {
   const angles = modes.map((_, i) => (n === 1 ? 0 : -135 + (270 * i) / (n - 1)));
   let cur = null, pend = null, timer = 0;
   const rot = rotary(api, modes.map((m) => ({ key: m.key, label: m.label })), angles, (k) => {
-    if (k === cur) { api.sound("detent"); return; }
-    pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; rot.set(cur, null); }, 2400);
+    // a set action: the position it already shows still presses (the deck may be behind the game)
+    if (k !== cur) { pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; rot.set(cur, null); }, 2400); }
     api.sound("detent"); api.haptic("toggle"); model.press(k); rot.set(cur, pend);
   }, "ro-n");
   setData(rot.el, "n", String(n));
@@ -206,7 +212,7 @@ export function opmode(model, api) {
   next && next.update({ stateless: true }, "");
   p.body.append(h("div", { class: "op-wrap" }, rot.el), next && h("div", { class: "op-foot" }, next.el));
   model.on((v) => {
-    cur = v.op;
+    cur = isLive(v) ? v.op : null;
     if (pend && cur === pend) { pend = null; clearTimeout(timer); }
     rot.set(cur, pend);
     p.tag(v.seat || (v.op ? "" : t("unknown")));
@@ -238,7 +244,8 @@ export function perf(model, api) {
   const shard = lcd(api, "pf-shard");
   p.body.append(h("div", { class: "pf-grid" }, cells.map((c) => c.el)), shard.el);
   model.on((v) => {
-    for (const c of cells) c.n.update(c.f(v[c.k]), c.k === "ping" && v.ping > 250 ? "caution" : c.k === "fps" && v.fps < 25 ? "caution" : null);
+    const L = isLive(v);
+    for (const c of cells) c.n.update(c.f(L || c.k === "latency" ? v[c.k] : null), c.k === "ping" && v.ping > 250 ? "caution" : c.k === "fps" && v.fps < 25 ? "caution" : null);
     shard.set([v.shard, v.channel, v.version].filter(Boolean).join("  ·  ") || "—", v.shard ? null : "dim");
   });
   return p.el;

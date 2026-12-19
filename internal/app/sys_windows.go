@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -45,36 +46,41 @@ func setAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
-	return hidden(exec.Command("reg.exe", "add", runKey, "/v", "SpoolUp", "/t", "REG_SZ", "/d", `"`+exe+`" --no-window`, "/f")).Run()
+	return hidden(exec.Command("reg.exe", "add", runKey, "/v", "SpoolUp", "/t", "REG_SZ", "/d", `"`+exe+`" --background`, "/f")).Run()
 }
 
 // networkScript lists the categories of the connected networks, the firewall
 // profiles that are on, and the inbound rules for SpoolUp's executable.
 const networkScript = `& {
   param($exe)
-  $cats = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.NetworkCategory)" })
+  $profiles = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue)
+  $cats = @($profiles | ForEach-Object { "$($_.NetworkCategory)" })
+  $names = @($profiles | ForEach-Object { "$($_.Name)" })
   $on = @(Get-NetFirewallProfile -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq $true } | ForEach-Object { "$($_.Name)" })
   $rules = @(Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue | Get-NetFirewallRule -ErrorAction SilentlyContinue |
     Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' } |
     ForEach-Object { @{ action = "$($_.Action)"; profile = "$($_.Profile)" } })
-  @{ categories = $cats; enabled = $on; rules = $rules } | ConvertTo-Json -Compress -Depth 3
+  @{ categories = $cats; names = $names; enabled = $on; rules = $rules } | ConvertTo-Json -Compress -Depth 3
 }`
 
-// networkStatus reports whether a connected network is Public, and whether
-// the firewall lets decks reach SpoolUp: "ok", "blocked" or "unknown".
-func networkStatus() (public bool, firewall string) {
+// networkStatus reports whether a connected network is Public, whether the
+// firewall lets decks reach SpoolUp ("ok", "blocked" or "unknown"), and the
+// network's name as Windows shows it.
+func networkStatus() netStatus {
+	unknown := netStatus{Firewall: "unknown"}
 	exe, err := os.Executable()
 	if err != nil {
-		return false, "unknown"
+		return unknown
 	}
 	quoted := "'" + strings.ReplaceAll(exe, "'", "''") + "'"
 	out, err := hidden(exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
 		"-Command", networkScript+" "+quoted)).Output()
 	if err != nil {
-		return false, "unknown"
+		return unknown
 	}
 	var r struct {
 		Categories []string `json:"categories"`
+		Names      []string `json:"names"`
 		Enabled    []string `json:"enabled"`
 		Rules      []struct {
 			Action  string `json:"action"`
@@ -82,9 +88,10 @@ func networkStatus() (public bool, firewall string) {
 		} `json:"rules"`
 	}
 	if json.Unmarshal(out, &r) != nil {
-		return false, "unknown"
+		return unknown
 	}
-	return judgeNetwork(r.Categories, r.Enabled, ruleList(r.Rules))
+	public, fw := judgeNetwork(r.Categories, r.Enabled, ruleList(r.Rules))
+	return netStatus{Public: public, Firewall: fw, Name: networkName(r.Categories, r.Names)}
 }
 
 func ruleList(in []struct {
@@ -133,4 +140,77 @@ func shellExecute(verb, file, args string) error {
 		return errors.New("Windows couldn't run the firewall command")
 	}
 	return nil
+}
+
+// ---------- the folder picker ----------
+
+var (
+	ole32                   = syscall.NewLazyDLL("ole32.dll")
+	user32                  = syscall.NewLazyDLL("user32.dll")
+	procCoInitializeEx      = ole32.NewProc("CoInitializeEx")
+	procCoUninitialize      = ole32.NewProc("CoUninitialize")
+	procCoTaskMemFree       = ole32.NewProc("CoTaskMemFree")
+	procSHBrowseForFolderW  = shell32.NewProc("SHBrowseForFolderW")
+	procSHGetPathFromIDList = shell32.NewProc("SHGetPathFromIDListW")
+	procGetForegroundWindow = user32.NewProc("GetForegroundWindow")
+)
+
+// browseInfo is BROWSEINFOW.
+type browseInfo struct {
+	Owner       uintptr
+	Root        uintptr
+	DisplayName *uint16
+	Title       *uint16
+	Flags       uint32
+	Callback    uintptr
+	LParam      uintptr
+	Image       int32
+}
+
+const (
+	bifReturnOnlyFSDirs  = 0x0001
+	bifNewDialogStyle    = 0x0040
+	bifNoNewFolderButton = 0x0200
+	coinitApartment      = 0x2
+)
+
+// pickFolder shows Windows' folder picker on top of the window in front (the
+// Bridge, whose button the player just clicked) and returns the folder
+// chosen, or errCanceled. The shell's dialog wants its own COM apartment, so
+// it runs on a thread of its own.
+func pickFolder(title, _ string) (string, error) {
+	type result struct {
+		dir string
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if r, _, _ := procCoInitializeEx.Call(0, coinitApartment); int32(r) < 0 {
+			done <- result{err: errors.New("COM didn't start")}
+			return
+		}
+		defer procCoUninitialize.Call()
+		name := make([]uint16, 260)
+		t, _ := syscall.UTF16PtrFromString(title)
+		owner, _, _ := procGetForegroundWindow.Call()
+		bi := browseInfo{Owner: owner, DisplayName: &name[0], Title: t,
+			Flags: bifReturnOnlyFSDirs | bifNewDialogStyle | bifNoNewFolderButton}
+		pidl, _, _ := procSHBrowseForFolderW.Call(uintptr(unsafe.Pointer(&bi)))
+		if pidl == 0 {
+			done <- result{err: errCanceled}
+			return
+		}
+		defer procCoTaskMemFree.Call(pidl)
+		buf := make([]uint16, 32768)
+		if r, _, _ := procSHGetPathFromIDList.Call(pidl, uintptr(unsafe.Pointer(&buf[0]))); r == 0 {
+			// Not a folder on disk (a library, "This PC").
+			done <- result{err: errCanceled}
+			return
+		}
+		done <- result{dir: syscall.UTF16ToString(buf)}
+	}()
+	r := <-done
+	return r.dir, r.err
 }

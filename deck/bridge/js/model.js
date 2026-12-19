@@ -12,6 +12,13 @@ export function telemetrySupported(st) {
 
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u || ""; } };
 
+/**
+ * The devices the player paired. "This PC" (the Stream Deck and local plugins, paired by
+ * SpoolUp itself) only counts while something on it is connected, so a fresh install still
+ * reads as "no devices yet".
+ */
+export const paired = (st) => (st.devices || []).filter((d) => !d.local || d.online);
+
 export function netProblem(st) {
   const n = st.network || {};
   if (!st.urls || !st.urls.length) return "none";
@@ -63,11 +70,20 @@ export function steps(st) {
   // 3. Keys.
   const k = st.keys || {};
   let kk;
-  if (k.dryRun) kk = { state: "info", title: ["st.keys.dry"], text: ["st.keys.dry.d"] };
-  else if (k.adminMismatch) kk = { state: "warn", title: ["st.keys.admin"], text: ["st.keys.admin.d"] };
+  if (k.dryRun && !found) kk = { state: "info", title: ["st.keys.dry"], text: ["st.keys.dry.d"] };
+  else if (k.adminMismatch && !k.dryRun) kk = { state: "warn", title: ["st.keys.admin"], text: ["st.keys.admin.d"] };
   else if (!k.ok || !found) kk = { state: found ? "warn" : "off", title: ["st.keys.none"], text: ["st.keys.none.d"] };
-  else kk = { state: "done", title: ["st.keys"], text: ["st.keys.d", { binds: k.binds || 0, custom: k.custom || 0 }],
-    note: g.running && !k.focus ? ["st.keys.focus"] : null };
+  else if (k.needProfile > 0 && k.profileInstalled) {
+    // Written to the game's folder, not loaded yet: the game doesn't say, so the steps stay
+    // until its binds show up in the player's keybinds.
+    kk = { state: "info", title: ["st.keys"], text: ["st.prof.load", { n: k.needProfile }],
+      list: [["st.prof.s1"], ["st.prof.s2"], ["st.prof.s3"]],
+      undo: { key: "st.prof.remove", route: "profile/remove", body: { channel } } };
+  } else if (k.needProfile > 0) {
+    kk = { state: "info", title: ["st.keys"], text: ["st.prof.need", { n: k.needProfile }],
+      action: { key: "st.prof.install", route: "profile/install", body: { channel } } };
+  } else kk = { state: "done", title: ["st.keys"], text: ["st.keys.d", { binds: k.binds || 0, custom: k.custom || 0 }],
+    note: k.dryRun ? ["st.keys.dry.d"] : g.running && !k.focus ? ["st.keys.focus"] : null };
   out.push({ id: "keys", icon: "keyboard", ...kk });
 
   // 4. The network.
@@ -88,7 +104,7 @@ export function steps(st) {
 
 /** The hero: node captions and the two links' states. */
 export function hero(st, linkUp) {
-  const devices = st.devices || [];
+  const devices = paired(st);
   const online = devices.filter((d) => d.online);
   const pending = st.pending || [];
   const np = netProblem(st);
@@ -138,7 +154,7 @@ export function headline(st, linkUp, celebrate) {
   if (np) return { tone: "attn", h: ["hl.blocked"], s: [np === "public" ? "hl.blocked.public" : "hl.blocked.fw"] };
   const g = st.game || {};
   if (!(g.installs || []).length) return { tone: "attn", h: ["hl.nogame"], s: ["hl.nogame.s"] };
-  const devices = st.devices || [];
+  const devices = paired(st);
   const n = devices.filter((d) => d.online).length;
   if (!devices.length) return { tone: "ready", h: ["hl.ready"], s: ["hl.ready.s"] };
   if (!n) return { tone: "idle", h: ["hl.wait"], s: ["hl.wait.s"] };

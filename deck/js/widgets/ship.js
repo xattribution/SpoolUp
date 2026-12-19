@@ -94,13 +94,13 @@ defineWidget({
 
 defineWidget({
   kind: "doors", title: "w.doors",
-  paths: ["ship.doors", "ship.lights", "ship.ifcs.lamp", "assumed.portlocks"],
+  paths: ["ship.doors", "ship.lights", "ship.ifcs.lamp", "assumed.port-locks"],
   actions: () => ({ doors: "v_toggle_all_doors", locks: "v_toggle_all_doorlocks", ports: "v_toggle_all_portlocks", lights: "v_lights", lamp: "v_light_amplification_toggle", open: "v_open_all_doors", close: "v_close_all_doors", lock: "v_lock_all_doors", unlock: "v_unlock_all_doors" }),
   derive(get) {
     const d = get("ship.doors");
     return {
       has: get("ship") != null, hasDoors: d != null, open: d ? bool(d.open) : null, locked: d ? bool(d.locked) : null,
-      lights: bool(get("ship.lights")), lamp: bool(get("ship.ifcs.lamp")), ports: bool(get("assumed.portlocks")),
+      lights: bool(get("ship.lights")), lamp: bool(get("ship.ifcs.lamp")), ports: bool(get("assumed.port-locks")),
     };
   },
   describe: () => ({ toggles: ["doors", "locks", "lights", "ports", "lamp"] }),

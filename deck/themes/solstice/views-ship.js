@@ -26,7 +26,7 @@ export function quantum(model, api) {
   const etaCell = cell(t("q.eta"), nEta);
   const fuelBar = hbar(api, "bp-bar");
   const fuelCell = cell(t("qt"), nFuel); fuelCell.append(fuelBar.el);
-  const go = model.actions.engage ? confirm(api, { label: L(api, "slide.spool"), tone: "brass", cls: "cf-journey", icon: "right", onFire: () => model.press("engage") }) : null;
+  const go = model.actions.engage ? confirm(api, { label: L(api, "slide.spool"), tone: "brass", cls: "cf-journey", icon: "right", onFire: () => model.commit("engage") }) : null;
   const qmode = tile(api, model, "mode", { label: t("op.qnav") }), map = tile(api, model, "map"), nav = tile(api, model, "nav", { label: "NAV", noIcon: true });
   p.body.append(
     h("div", { class: "jr-hero" },
@@ -89,10 +89,12 @@ export function power(model, api) {
   const sys = model.value.systems.map((x) => {
     const row = toggleRow(api, model, x.key, { label: x.label, cls: "tg-sys" });
     const k = pre[x.key];
+    const min = tile(api, model, k + "Min", { label: L(api, "min"), noIcon: true, cls: "tl-text pw-mm" });
+    const max = tile(api, model, k + "Max", { label: L(api, "max"), noIcon: true, cls: "tl-text pw-mm" });
     const steps = h("div", { class: "pw-steps", role: "group", "aria-label": `${L(api, "assign")} · ${x.label}` },
-      stepper(api, model, k + "Down", "minus", `${L(api, "less")} · ${x.label}`), stepper(api, model, k + "Up", "plus", `${L(api, "more")} · ${x.label}`));
-    const max = model.actions[k + "Max"] ? tile(api, model, k + "Max", { label: L(api, "max"), noIcon: true, cls: "tl-text pw-max" }) : null;
-    if (max) steps.append(max.el);
+      min && min.el, stepper(api, model, k + "Down", "minus", `${L(api, "less")} · ${x.label}`), stepper(api, model, k + "Up", "plus", `${L(api, "more")} · ${x.label}`), max && max.el);
+    if (min) min.update(null);
+    if (max) max.update(null);
     return { key: x.key, row, el: h("div", { class: "pw-sys" }, row && row.el, steps) };
   });
   const reset = tile(api, model, "reset", { label: t("pw.reset"), icon: "reset", cls: "tl-text" });
@@ -119,14 +121,21 @@ export function power(model, api) {
 const FACES = [["front", 0], ["right", 90], ["back", 180], ["left", 270]];
 const IDX = { front: 0, back: 1, left: 2, right: 3 }; // order of value.faces
 export function shields(model, api) {
-  const { h, s, t, fmt, setText, setData, setAttr } = api;
+  const { h, s, t, fmt, setText, setData, setAttr, setStyle } = api;
   const p = sheet(api, model);
-  // each face is a soft petal: a rounded arc that fills outward from its middle
+  // each face is a soft petal: a rounded arc that fills outward from its middle. The fill is the
+  // whole arc drawn as one dash (pathLength 1) centered by its offset: easing it repaints, it
+  // never re-lays out the SVG the way rewriting the path would.
   const C = 100, R = 70, W = 36;
   const petals = FACES.map(([k, mid]) => {
-    const track = s("path", { d: api.arcPath(C, C, R, mid - W, mid + W), class: "pt-track" });
-    const fill = s("path", { class: "pt-fill" });
-    const sm = api.smooth(0, (v) => setAttr(fill, "d", v < 0.01 ? "" : api.arcPath(C, C, R, mid - W * v, mid + W * v)), { tau: 0.3 });
+    const d = api.arcPath(C, C, R, mid - W, mid + W);
+    const track = s("path", { d, class: "pt-track" });
+    const fill = s("path", { d, class: "pt-fill", pathLength: 1 });
+    const sm = api.smooth(0, (v) => {
+      setStyle(fill, "visibility", v < 0.01 ? "hidden" : null);
+      setStyle(fill, "stroke-dasharray", `${v.toFixed(4)} 2`);
+      setStyle(fill, "stroke-dashoffset", (-(1 - v) / 2).toFixed(4));
+    }, { tau: 0.3 });
     return { k, mid, track, fill, sm };
   });
   const bubble = s("circle", { cx: C, cy: C, r: R, class: "pt-bubble" });
@@ -216,7 +225,9 @@ export function opmode(model, api) {
   const win = h("div", { class: "op-win" }, strip, h("i", { class: "op-caret" }));
   const hint = h("p", { class: "op-hint", text: L(api, "decide") });
   const now = h("b", { class: "op-now" });
-  p.body.append(now, win, h("div", { class: "op-foot" }, prev, hint, next));
+  const cycle = tile(api, model, "next", { label: L(api, "cycle"), icon: "cycle", cls: "tl-text op-next" });
+  if (cycle) cycle.update(null);
+  p.body.append(now, win, h("div", { class: "op-foot" }, prev, hint, next), cycle && cycle.el);
   let cur = -1, browse = null, timer = 0;
   // browsing only moves the view; it never presses, and it drifts back to the game's mode
   const look = (d) => {
@@ -257,7 +268,7 @@ export function emergency(model, api) {
   const list = h("div", { class: "em-list" });
   for (const [k, key, tone] of [["exit", "slide.exit", "ink"], ["eject", "slide.eject", "danger"], ["destruct", "slide.destruct", "danger"]]) {
     if (!model.actions[k]) continue;
-    const c = confirm(api, { label: L(api, key), tone, onFire: () => model.press(k) });
+    const c = confirm(api, { label: L(api, key), tone, onFire: () => model.commit(k) });
     list.append(c.el);
   }
   p.body.append(list);

@@ -1,9 +1,13 @@
 "use strict";
-// Regenerates golden.json from the 2.x discovery.js: node internal/discovery/testdata/gen.js
+// Regenerates golden.json from SpoolUp 2's discovery.js, which 3.0 no longer ships. Take it
+// from the last 2.x release first:
+//   git show v2.2.1:discovery.js > discovery-v2.js
+//   node internal/discovery/testdata/gen.js discovery-v2.js
 // The packet layout (header, records, legacy answers, TTL rules) is discovery.js's own;
 // the record data below is plain DNS encoding of the 3.x records (TXT gains id=).
 const fs = require("fs"), path = require("path");
-const { packet, parseQuery } = require(path.join(__dirname, "../../../discovery.js"));
+if (!process.argv[2]) { console.error("Usage: node internal/discovery/testdata/gen.js <SpoolUp 2's discovery.js>"); process.exit(1); }
+const { packet, parseQuery } = require(path.resolve(process.argv[2]));
 
 const name = (labels) => Buffer.concat([...labels.flatMap((l) => { const b = Buffer.from(l, "utf8"); return [Buffer.from([b.length]), b]; }), Buffer.from([0])]);
 const txt = (pairs) => Buffer.concat(pairs.flatMap((p) => { const b = Buffer.from(p, "utf8"); return [Buffer.from([b.length]), b]; }));

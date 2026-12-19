@@ -10,21 +10,24 @@ import android.os.Looper
 import java.net.Inet4Address
 import java.net.InetAddress
 
+/** A SpoolUp PC answering on the network. [old] is a PC running SpoolUp 2 (TXT `v` below 3). */
+data class Seen(val service: String, val pc: Pc, val old: Boolean)
+
 /**
- * Finds SpoolUp PCs on the home network with Android's DNS-SD browser (NsdManager): the PC's
- * server answers for `_spoolup._tcp` (discovery.js) with its name, port, version and address,
- * never the pairing code. Only browses while the list of PCs is on screen.
+ * Finds SpoolUp PCs on the home network with Android's DNS-SD browser (NsdManager). The core
+ * answers for `_spoolup._tcp` with TXT `v=3`, `id=<pc id>` and `name=<pc name>` (PROTOCOL.md
+ * §1), never a pairing code. Browses only while the app is looking for a PC.
  *
- * Found PCs resolve one at a time, since Android before 14 refuses a second resolve while one
- * is running. Only home network IPv4 addresses are kept ([PcAddress.isLocal]).
+ * Found services resolve one at a time, since Android before 14 refuses a second resolve while
+ * one is running. Only home network IPv4 addresses are kept ([PcAddress.isPrivateIpv4]).
  */
-class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
+class Discovery(context: Context, private val onChange: (List<Seen>) -> Unit) {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
     private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private val main = Handler(Looper.getMainLooper())
 
-    /** Found and resolved, by service name. Written on the main thread; read from any. */
-    private val found = LinkedHashMap<String, Pc>()
+    /** Found and resolved, by service name. Main thread only. */
+    private val found = LinkedHashMap<String, Seen>()
     private val toResolve = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
     private var listener: NsdManager.DiscoveryListener? = null
@@ -38,7 +41,7 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
         if (listener != null || nsd == null) return
         val gen = ++generation
         // A fresh browse reports every PC still there; one that left meanwhile drops off.
-        synchronized(found) { found.clear() }
+        found.clear()
         lock = try {
             wifi?.createMulticastLock("spoolup-discovery")?.apply { setReferenceCounted(false); acquire() }
         } catch (e: RuntimeException) {
@@ -63,7 +66,7 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
                 main.post {
                     if (gen != generation) return@post
                     toResolve.removeAll { it.serviceName == info.serviceName }
-                    if (synchronized(found) { found.remove(info.serviceName) } != null) publish()
+                    if (found.remove(info.serviceName) != null) publish()
                 }
             }
         }
@@ -86,11 +89,8 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
         lock = null
     }
 
-    /** PCs found so far, by name. Any thread. */
-    fun snapshot(): List<Pc> = synchronized(found) { found.values.sortedBy { it.name.lowercase() } }
-
-    /** Any thread. */
-    fun find(service: String): Pc? = synchronized(found) { found[service] }
+    /** What's been found so far, sorted by name. Main thread. */
+    fun snapshot(): List<Seen> = found.values.sortedBy { it.pc.name.lowercase() }
 
     private fun queue(info: NsdServiceInfo) {
         if (toResolve.none { it.serviceName == info.serviceName }) toResolve.addLast(info)
@@ -103,11 +103,11 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
         val info = toResolve.removeFirstOrNull() ?: return
         resolving = true
         val gen = generation
-        val done = { pc: Pc? ->
+        val done = { seen: Seen? ->
             main.post {
                 if (gen != generation) return@post
                 resolving = false
-                if (pc != null && synchronized(found) { found.put(pc.service, pc) } != pc) publish()
+                if (seen != null && found.put(seen.service, seen) != seen) publish()
                 next()
             }
             Unit
@@ -119,7 +119,7 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
                     if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) main.postDelayed({ if (gen == generation) queue(info) }, 400)
                     done(null)
                 }
-                override fun onServiceResolved(serviceInfo: NsdServiceInfo) = done(toPc(serviceInfo))
+                override fun onServiceResolved(serviceInfo: NsdServiceInfo) = done(toSeen(serviceInfo))
             })
         } catch (e: RuntimeException) {
             done(null)
@@ -132,18 +132,26 @@ class Discovery(context: Context, private val onChange: (List<Pc>) -> Unit) {
         const val SERVICE_TYPE = "_spoolup._tcp"
         private const val RETRY_MS = 3000L
 
-        /** A resolved service as a PC, or null when it isn't a usable home network address. */
-        fun toPc(info: NsdServiceInfo): Pc? {
-            val ip = addressesOf(info).firstOrNull { it is Inet4Address }?.hostAddress ?: return null
+        private fun toSeen(info: NsdServiceInfo): Seen? {
+            val ip = addressesOf(info).firstOrNull { it is Inet4Address && PcAddress.isPrivateIpv4(it.hostAddress.orEmpty()) }?.hostAddress
+                ?: return null
             return fromRecords(info.serviceName.orEmpty(), ip, info.port, attributesOf(info))
         }
 
-        /** The records' parts as a PC: the TXT `name` (else the service name) and `v`. */
-        fun fromRecords(service: String, ip: String, port: Int, txt: Map<String, String>): Pc? {
-            if (!PcAddress.isLocal(ip) || PcAddress.ipv4Octets(ip) == null || port !in PcAddress.PORTS) return null
-            if (service.isEmpty() || service.length > Pc.MAX_SERVICE) return null
-            val name = txt["name"]?.trim()?.take(Pc.MAX_NAME)?.ifEmpty { null } ?: service
-            return Pc(name = name, host = ip, port = port, service = service, version = txt["v"]?.trim()?.take(24).orEmpty())
+        /**
+         * A resolved service's records as a PC. TXT `v` is the protocol (SpoolUp 3 says `3`;
+         * SpoolUp 2 said its version, `2.2.1`): below 3, or missing, it's an [Seen.old] PC.
+         * The name is TXT `name`, else the service name. Null for anything not usable.
+         */
+        fun fromRecords(service: String, ip: String, port: Int, txt: Map<String, String>): Seen? {
+            if (!PcAddress.isPrivateIpv4(ip) || port !in PcAddress.PORTS) return null
+            if (service.isEmpty() || service.length > 63) return null
+            val v = txt["v"]?.trim().orEmpty()
+            val major = v.substringBefore('.').toIntOrNull() ?: 0
+            val id = txt["id"]?.trim().orEmpty()
+            val name = Pc.cleanName(txt["name"]).ifEmpty { Pc.cleanName(service) }
+            val pc = Pc(id = if (PcAddress.validId(id)) id else "", name = name, host = ip, port = port, version = v.take(24))
+            return Seen(service, pc, old = major < 3)
         }
 
         @Suppress("DEPRECATION")

@@ -11,10 +11,18 @@ export const meta = {
   description: "Grown, not built: a bioluminescent honeycomb on a violet void. Cells fill with light, menus bloom under your finger, warnings ripple across the comb.",
 };
 
+// the theme's own words (api.tt); everything else comes from the deck's api.t
+export const strings = {
+  en: { cancel: "Cancel", slide: "Slide to a petal · release to choose", more: "Hold for more", touch: "Touch to dismiss", touchQuiet: "Touch to silence", silenced: "Silenced", nominal: "Nominal", fault: "Fault", faults: "Faults", cycle: "Cycle targets", g1: "Greet & signal", g2: "Celebrate", g3: "Moods", stations: "Stations", tapTo: "Tap: {x}", menu: "Menu", choose: "Tap or hold to choose", fill: "Hold until full", readout: "Reading only", travel: "Traveling" },
+  es: { cancel: "Cancelar", slide: "Desliza a un pétalo · suelta para elegir", more: "Mantén para más", touch: "Toca para descartar", touchQuiet: "Toca para silenciar", silenced: "Silenciada", nominal: "Nominal", fault: "Fallo", faults: "Fallos", cycle: "Cambiar objetivo", g1: "Saludos y señales", g2: "Celebrar", g3: "Ánimos", stations: "Estaciones", tapTo: "Toca: {x}", menu: "Menú", choose: "Toca o mantén para elegir", fill: "Mantén hasta llenar", readout: "Solo lectura", travel: "En viaje" },
+  fr: { cancel: "Annuler", slide: "Glissez vers un pétale · relâchez pour choisir", more: "Maintenir pour plus", touch: "Touchez pour ignorer", touchQuiet: "Touchez pour couper le son", silenced: "Silencieuse", nominal: "Nominal", fault: "Défaut", faults: "Défauts", cycle: "Changer de cible", g1: "Saluts et signaux", g2: "Célébrer", g3: "Humeurs", stations: "Postes", tapTo: "Touchez : {x}", menu: "Menu", choose: "Touchez ou maintenez pour choisir", fill: "Maintenir jusqu'au plein", readout: "Lecture seule", travel: "En voyage" },
+  de: { cancel: "Abbrechen", slide: "Zu einem Blatt ziehen · loslassen zum Wählen", more: "Halten für mehr", touch: "Tippen zum Schließen", touchQuiet: "Tippen zum Stummschalten", silenced: "Stumm", nominal: "Normal", fault: "Störung", faults: "Störungen", cycle: "Ziele wechseln", g1: "Grüße & Zeichen", g2: "Feiern", g3: "Stimmungen", stations: "Stationen", tapTo: "Tippen: {x}", menu: "Menü", choose: "Tippen oder halten zum Wählen", fill: "Halten bis voll", readout: "Nur Anzeige", travel: "Unterwegs" },
+};
+
 export const tokens = {
   bg: "#06031a", bg2: "#0d0828", panel: "rgba(30, 18, 74, .5)", "panel-solid": "#120a2f",
   line: "rgba(170, 140, 255, .2)", "line-2": "rgba(170, 140, 255, .36)",
-  text: "#f2edff", "text-2": "#bdb2e6", dim: "#8176ad", accent: "#3ff5d8",
+  text: "#f2edff", "text-2": "#bdb2e6", dim: "#988dc6", accent: "#3ff5d8",
   ok: "#3ff5d8", caution: "#d9ee4f", danger: "#ff2e7e", info: "#9d8cff",
   font: '"Oxanium", system-ui, sans-serif', "font-num": '"Oxanium", system-ui, sans-serif', radius: "22px",
 };
@@ -56,6 +64,7 @@ export const views = {
 // how much room each kind takes in a column (by its size), with a few kinds tuned
 const WEIGHT = { s: 1, m: 2, l: 3, xl: 4 };
 const KW = { mastermode: 1, ifcs: 1.25, annunciators: 1.9, targeting: 1.1, wallet: 0.9, perf: 1.2, emergency: 1.2, opmode: 1.4 };
+const PKW = { shields: 0.6, quantum: 0.75, location: 0.7, contract: 0.8 };
 // kinds that read well half-width in the phone's staggered two-column comb
 const HALF = new Set(["status", "mastermode", "opmode", "wallet", "perf", "emergency", "location"]);
 
@@ -205,7 +214,10 @@ export function mountShell(root, api) {
 
   let current = null;
   function cl(it) {
-    const w = (WEIGHT[it.spec.size] || 2) * (KW[it.spec.kind] || 1) * (it.spec.compact ? 0.9 : 1);
+    // in a portrait column the round widgets (shields, the quantum iris) can't use extra height:
+    // they take less of it, so the combs beside them in the column get it
+    const tall = api.size.orient === "portrait" ? PKW[it.spec.kind] || 1 : 1;
+    const w = (WEIGHT[it.spec.size] || 2) * (KW[it.spec.kind] || 1) * (it.spec.compact ? 0.9 : 1) * tall;
     it.el.style.flexGrow = w.toFixed(2);
     return it.el;
   }
@@ -248,7 +260,8 @@ export function mountShell(root, api) {
         const columns = partition(groups, n);
         columns.forEach((colGroups, ci) => {
           const wide = colGroups.some((g) => g.wide);
-          const col = h("div", { class: "cy-col", data: { i: String(ci) }, style: { flexGrow: wide && columns.length > 1 ? "1.5" : "1" } });
+          // a wide widget's column gets more room, but not so much that the comb columns beside it starve
+          const col = h("div", { class: "cy-col", data: { i: String(ci) }, style: { flexGrow: wide && columns.length > 1 ? (sz.w < 1180 ? "1.15" : "1.35") : "1" } });
           for (const g of colGroups) for (const it of g.items) col.append(cl(it));
           cols.append(col);
         });
@@ -314,8 +327,11 @@ export function presentAlerts(api, shell) {
   const tendril = h("i", { class: "al-tendril", "aria-hidden": "true" });
   shell.alertHost.append(tendril, banner);
   let top = null, repeat = 0;
-  // touching the banner acknowledges what it shows (a deck action, never a game press)
-  api.bind(banner, { mode: "tap", onFire: () => { if (top) { api.haptic("tap"); api.alerts.ack(top.id); } } });
+  // touching the banner dismisses what it shows (a deck action, never a game press): a momentary
+  // alert goes, a latched one (its condition still holds) is silenced and stays, steady and quiet
+  api.bind(banner, { mode: "tap", sound: false, onFire: () => { if (top && !(top.latched && top.silenced)) { api.haptic("tap"); api.alerts.ack(top.id); } } });
+  const stopRepeat = () => { clearInterval(repeat); repeat = 0; };
+  const calm = () => api.calm() || api.reducedMotion();
 
   const flares = new Map(); // cluster → timer
   function related(a) {
@@ -327,22 +343,29 @@ export function presentAlerts(api, shell) {
     setData(shell.alertHost, "on", top ? top.sev : null);
     if (top) {
       setData(banner, "sev", top.sev);
+      setData(banner, "quiet", top.silenced ? "1" : null);
       setText(sev, t("sev." + top.sev));
       setText(txt, top.label || top.text);
       setText(more, list.length > 1 ? `+${list.length - 1}` : "");
+      // what a touch does now: dismiss it, silence it (latched), or nothing more (already quiet)
+      setText(tip, top.latched ? (top.silenced ? tx(api, "silenced") : tx(api, "touchQuiet")) : tx(api, "touch"));
+      api.setAttr(banner, "aria-label", top.latched ? (top.silenced ? tx(api, "silenced") : tx(api, "touchQuiet")) : t("ack"));
     }
     const worst = list.reduce((m, a) => Math.max(m, RANK[a.sev] ?? 0), -1);
     const name = worst >= 0 ? Object.keys(RANK)[worst] : null;
     setData(shell.app, "alert", name);
-    // the widgets an active warning is about keep a slow glow while it lasts
+    // what still calls for attention (not silenced): only that may pulse
+    setData(shell.app, "loud", api.alerts.loud());
+    // the widgets an active warning is about keep a glow while it lasts (steady once silenced)
     const hot = new Set();
-    for (const a of list) if ((RANK[a.sev] ?? 0) >= 1) { const el = related(a); if (el && !hot.has(el)) { hot.add(el); setData(el, "alarm", a.sev); } }
-    for (const el of shell.app.querySelectorAll(".cy-cl[data-alarm]")) if (!hot.has(el)) setData(el, "alarm", null);
-    if (worst < 3) { clearInterval(repeat); repeat = 0; }
+    for (const a of list) if ((RANK[a.sev] ?? 0) >= 1) { const el = related(a); if (el && !hot.has(el)) { hot.add(el); setData(el, "alarm", a.sev); setData(el, "quiet", a.silenced ? "1" : null); } }
+    for (const el of shell.app.querySelectorAll(".cy-cl[data-alarm]")) if (!hot.has(el)) { setData(el, "alarm", null); setData(el, "quiet", null); }
+    if (!list.some((a) => a.sev === "critical" && !a.silenced)) stopRepeat();
   }
   function ripple(a) {
     const n = a.sev === "caution" ? 1 : a.sev === "warning" ? 2 : a.sev === "critical" ? 3 : 0;
-    if (!n) return;
+    // calm alerts and reduced motion: no ripples or flares, the banner and steady glows say it
+    if (!n || calm()) return;
     const W = innerWidth, H = innerHeight;
     const el = related(a);
     let x = 40, y = 40;
@@ -376,21 +399,23 @@ export function presentAlerts(api, shell) {
   api.alerts.on("raise", (a) => {
     const pref = api.alerts.pref(a.sev);
     if (pref.show !== false) ripple(a);
-    banner.classList.remove("grow"); void banner.offsetWidth; banner.classList.add("grow");
+    if (!api.reducedMotion()) { banner.classList.remove("grow"); void banner.offsetWidth; banner.classList.add("grow"); }
     if (pref.sound) api.sound(a.sev);
     if (pref.vibrate) api.haptic(a.sev);
+    // a critical alert repeats its tone a few times until it's silenced or gone
     if (a.sev === "critical" && pref.sound && !repeat) {
       let n = 0;
       repeat = setInterval(() => {
-        const still = api.alerts.list().some((x) => x.sev === "critical");
-        if (!still || ++n > 3) { clearInterval(repeat); repeat = 0; return; }
+        const still = api.alerts.list().some((x) => x.sev === "critical" && !x.silenced);
+        if (!still || ++n > 3) { stopRepeat(); return; }
         api.sound("critical");
         if (pref.vibrate) api.haptic("critical");
       }, 3400);
     }
   });
+  api.alerts.on("silence", () => { if (!api.alerts.list().some((x) => x.sev === "critical" && !x.silenced)) stopRepeat(); });
   render(api.alerts.list());
-  return { destroy() { clearInterval(repeat); for (const tm of flares.values()) clearTimeout(tm); } };
+  return { destroy() { stopRepeat(); for (const tm of flares.values()) clearTimeout(tm); } };
 }
 
 // ---- ambient light: the void's hue follows what you're doing ----

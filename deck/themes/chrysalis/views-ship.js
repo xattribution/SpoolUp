@@ -38,22 +38,25 @@ export function quantum(model, api) {
       st.add(iris, 1.52, 1.52, 3.0, 1);
       strip.forEach((c, i) => { const col = i % 2, row = Math.floor(i / 2); st.add(c.el, 3.47 + col * 0.66, 0.45 + row * 0.76 + col * 0.38, 0.86); });
     } else {
-      st.resize(3.1, 4.82);
+      // three staggered columns; a row step taller than a cell, so rows never overlap
+      st.resize(3.1, 5.24);
       st.add(iris, 1.55, 1.52, 3.0, 1);
-      strip.forEach((c, i) => { const col = i % 3, row = Math.floor(i / 3); st.add(c.el, 0.6 + col * 0.95, 3.4 + row * 0.95 * HR + (col % 2) * 0.95 * HR / 2, 1.08); });
+      strip.forEach((c, i) => { const col = i % 3, row = Math.floor(i / 3); st.add(c.el, 0.6 + col * 0.95, 3.44 + row * 1.04 * HR + (col % 2) * 1.04 * HR / 2, 1.0); });
     }
   }
   place(false);
   // whichever shape gives the iris more room
-  watch(st.fit, (w, hh) => place(Math.min(w / 4.62, hh / 3.04) > Math.min(w / 3.1, hh / 4.82)));
+  watch(st.fit, (w, hh) => place(Math.min(w / 4.62, hh / 3.04) > Math.min(w / 3.1, hh / 5.24)));
   p.body.append(st.fit);
 
   let phaseNow = "none", tripEta = null, canHold = false;
+  // hold until the core fills: a confirm-style gesture, so it commits (engage is a `hold`
+  // action: the game gets the key held for the catalog's time, released even if the page goes)
   api.bind(core.el, {
-    mode: "arm", ms: 850,
+    mode: "arm", ms: 850, sound: false, haptic: false,
     onArmStart: () => { api.haptic("arm"); api.sound("qspool"); setData(core.el, "arming", "1"); },
     onProgress: (x) => core.set({ st: "lvl", level: x, tone: null }),
-    onFire: () => { api.haptic("armed"); api.sound(phaseNow === "ready" ? "qjump" : "armed"); model.press("engage"); },
+    onFire: () => { api.haptic("armed"); api.sound(phaseNow === "ready" ? "qjump" : "armed"); model.commit("engage"); },
     onCancel: () => setData(core.el, "arming", null),
     onDone: () => setTimeout(() => { setData(core.el, "arming", null); paintCore(); }, 260),
   });
@@ -89,7 +92,7 @@ export function quantum(model, api) {
     } else {
       tripEta = null;
       setText(pcts, v.phase === "spooling" ? `${t("q.spool")} ${Math.round(sp * 100)}%  ·  ${t("q.cal")} ${Math.round(cal * 100)}%` : "");
-      setText(hint, v.phase === "idle" ? (v.mm === "scm" ? t("q.needNav") : t("q.holdSpool")) : v.phase === "spooling" ? t("hold") + " · " + t("q.tapCancel").replace(/^\S+\s*/, "") : v.phase === "ready" ? t("q.holdJump") : v.phase === "none" ? t("q.none") : "");
+      setText(hint, v.phase === "idle" ? (v.mm === "scm" ? t("q.needNav") : t("q.holdSpool")) : v.phase === "spooling" ? tx(api, "fill") :v.phase === "ready" ? t("q.holdJump") : v.phase === "none" ? t("q.none") : "");
     }
     paintCore();
     const fd = fmt.distance(v.dist);
@@ -120,11 +123,24 @@ export function power(model, api) {
   const PRE = { weapons: "w", engines: "e", shields: "s" };
   const sys = model.value.systems.map((x) => {
     const c = actCell(api, model, x.key, { label: x.label, cls: "pw-sys" });
-    const sat = [["Down", "minus"], ["Up", "plus"]].map(([suf, ic]) => {
-      const k = actCell(api, model, PRE[x.key] + suf, { label: "", iconName: ic, cls: "cx-sat pw-sat" });
+    // the satellites step the assignment: a big sign under the system's own icon, so the pairs
+    // can't be mixed up and no language has to fit a satellite
+    const sysIcon = model.actions[x.key] && model.actions[x.key].icon;
+    const sat = [["Down", "−"], ["Up", "+"]].map(([suf, sign]) => {
+      const k = actCell(api, model, PRE[x.key] + suf, { label: sign, iconName: sysIcon, cls: "cx-sat pw-sat" });
       if (k) k.update(null, "");
       return k;
     });
+    // the system cell is a hub: a tap toggles its power; hold and slide for max, +, − and min
+    const steps = ["Max", "Up", "Down", "Min"].map((suf) => PRE[x.key] + suf).filter((k) => model.actions[k]);
+    if (c && steps.length) {
+      hub(api, c.el, {
+        title: x.label,
+        primary: () => { model.press(x.key); },
+        // the toggle blooms too, so a keyboard (which opens the bloom) reaches everything
+        petals: () => [x.key, ...steps].map((k) => ({ key: k, label: model.actions[k].short, icon: model.actions[k].icon, run: () => model.press(k) })),
+      });
+    }
     return { key: x.key, c, sat };
   });
   const ready = actCell(api, model, "ready", { label: t("pw.ready"), cls: "cx-sat" });
@@ -135,8 +151,11 @@ export function power(model, api) {
   function place(tall) {
     if (shape === tall) return;
     shape = tall;
-    C = [1.85, tall ? 1.5 : 1.55];
-    st.resize(3.7, tall ? 4.3 : 3.2);
+    // the weapons satellites sit above the weapons cell: the triad starts low enough that they
+    // stay inside the stage (not under the cluster's title), and the others row clears the
+    // lower satellites
+    C = [1.85, tall ? 1.82 : 1.87];
+    st.resize(3.7, tall ? 4.82 : 3.76);
     core && st.add(core.el, C[0], C[1], W);
     for (const x of sys) {
       const [dx, dy] = DIR[x.key];
@@ -144,8 +163,8 @@ export function power(model, api) {
       x.c && st.add(x.c.el, cx, cy, W * 0.98);
       x.sat.forEach((k, i) => k && st.add(k.el, cx + SAT[x.key][i][0] * 1.12, cy + SAT[x.key][i][1] * 1.12, 0.67));
     }
-    if (tall) { ready && st.add(ready.el, 1.3, 3.36, 0.9); reset && st.add(reset.el, 2.4, 3.36, 0.9); st.add(others, C[0], 4.08, 3.5, 0.08); }
-    else { ready && st.add(ready.el, 0.42, 0.42, 0.72); reset && st.add(reset.el, 3.28, 0.42, 0.72); st.add(others, C[0], 3.04, 3.5, 0.08); }
+    if (tall) { ready && st.add(ready.el, 1.3, 3.72, 0.9); reset && st.add(reset.el, 2.4, 3.72, 0.9); st.add(others, C[0], 4.5, 3.5, 0.16); }
+    else { ready && st.add(ready.el, 0.42, 0.42, 0.72); reset && st.add(reset.el, 3.28, 0.42, 0.72); st.add(others, C[0], 3.58, 3.5, 0.08); }
   }
   place(false);
   watch(st.fit, (w, hh) => place(api.size.cls === "phone" ? api.size.orient === "portrait" : w / Math.max(1, hh) < 0.95));
@@ -285,7 +304,7 @@ export function loz(api, model, k, label) {
 export function opmode(model, api) {
   const { h, s, t, setData, setText } = api;
   const p = cluster(api, model);
-  const st = stage(api, 2.4, 1.6, "op-stage");
+  const st = stage(api, 2.4, 1.9, "op-stage");
   const hc = cell(api, { tag: "button", cls: "cx-hub op-hub", aria: model.title });
   st.add(hc.el, 1.2, 0.8, 1.2);
   // buds: where the petals will bloom, the live one lit (an indicator, not a control)
@@ -293,7 +312,8 @@ export function opmode(model, api) {
   const buds = s("svg", { class: "op-buds", viewBox: "0 0 100 100", "aria-hidden": "true" });
   const budEls = modes.map((m, i) => { const [x, y] = api.polar(50, 50, 44, (i / modes.length) * 360); const c = s("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 3.2 }); buds.append(c); return [m.key, c]; });
   st.add(buds, 1.2, 0.8, 1.56, 1);
-  st.add(h("span", { class: "op-seat" }), 1.2, 1.52, 2.2, 0.06);
+  // the hint gets two lines of room under the buds (it wraps in half-width phone clusters)
+  st.add(h("span", { class: "op-seat" }), 1.2, 1.72, 2.36, 0.14);
   const seat = st.el.lastChild;
   p.body.append(st.fit);
   let op = null;

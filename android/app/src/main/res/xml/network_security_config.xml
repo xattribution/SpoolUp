@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The deck is served over plain http by a PC on the home network. Android can't scope
-     cleartext to private IP ranges (domain-config matches host names, not subnets), so it's
-     allowed here; the app itself only opens home network addresses (Pc.isLocal). -->
+<!-- The deck is served over plain http by a PC on the home network (a LAN has no certificate
+     to offer). Android can't scope cleartext to IP ranges (domain-config matches host names,
+     not subnets), so it's allowed here, and the app scopes it in code instead: it contacts and
+     loads only RFC 1918, link-local and loopback IPv4 addresses (PcAddress.isPrivateIpv4),
+     names are resolved and checked before anything loads, and the deck's WebView refuses
+     every request to any origin but the selected PC's. The launch screen and the demo come
+     from the APK through WebViewAssetLoader and need no network at all. -->
 <network-security-config xmlns:tools="http://schemas.android.com/tools">
     <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>

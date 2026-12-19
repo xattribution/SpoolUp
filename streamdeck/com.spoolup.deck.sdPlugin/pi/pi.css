@@ -1,0 +1,25 @@
+/* The property inspector, in the Stream Deck app's own dark style. */
+:root { color-scheme: dark; --bg: #2d2d2d; --field: #3d3d3d; --line: #4a4a4a; --text: #d8d8d8; --dim: #9a9a9a;
+  --accent: #38e1ff; --danger: #ff4d5e; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 12px 16px; background: var(--bg); color: var(--text);
+  font: 12px/1.4 "Segoe UI", system-ui, sans-serif; }
+label.row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+label.row > span { color: var(--dim); text-align: right; }
+select, input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--field); color: var(--text); font: inherit; }
+input:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hint { color: var(--dim); margin: 6px 0 6px 104px; }
+.hint.full { margin-left: 0; }
+.picked { margin: 6px 0 6px 104px; padding: 6px 8px; border-radius: 4px; background: #24323a; color: #fff; }
+.picked small { display: block; color: var(--dim); }
+.picked .danger { color: var(--danger); }
+.list { margin: 4px 0 0 104px; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: #262626; }
+.cat { position: sticky; top: 0; padding: 4px 8px; background: #333; color: var(--dim); font-size: 11px;
+  letter-spacing: .06em; text-transform: uppercase; }
+.item { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; cursor: pointer; }
+.item:hover { background: #3a3a3a; }
+.item.on { background: #1f4652; color: #fff; }
+.item small { color: var(--dim); white-space: nowrap; }
+.empty { padding: 8px; color: var(--dim); }

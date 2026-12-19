@@ -5,10 +5,10 @@
     <!-- The deck comes from the PC over the home network. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Some Wi-Fi drivers drop the multicast answers PCs send while the list is open. -->
+    <!-- Some Wi-Fi drivers drop the multicast answers PCs send while the app looks for them. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Only for scanning the QR code on the PC's screen; Android asks the first time. -->
+    <!-- Only for scanning the QR code in the SpoolUp window; asked when Scan is tapped. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
     <!-- androidx.core adds this for ContextCompat.registerReceiver, which the app doesn't use. -->
@@ -36,8 +36,9 @@
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
-        <!-- configChanges keeps the WebView (and the deck's WebSocket) alive across rotation,
-             resizing and keyboard changes instead of recreating the activity. -->
+        <!-- configChanges keeps the WebViews (and the deck's WebSocket) alive across rotation,
+             resizing and keyboard changes instead of recreating the activity. A pairing link
+             (http://<pc>:8765/?pair=CODE) sent to this activity with ACTION_VIEW opens that PC. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

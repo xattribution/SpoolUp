@@ -64,18 +64,20 @@ const IFCS = [
   ["stability", "v_ifcs_stability_toggle"], ["cruise", null], ["wind", "v_ifcs_wind_compensation_toggle"],
   ["command", "v_ifcs_command_toggle"], ["core", "v_ifcs_core_toggle"],
 ];
+const IFCS_DEFAULT = ["coupled", "esp", "gsafe", "limiter", "prox", "cruise"];
 defineWidget({
   kind: "ifcs", title: "w.ifcs",
   paths: ["ship.ifcs"],
   actions: (spec) => {
     const o = {};
-    for (const [k, id] of IFCS) if (id && (!spec.items || spec.items.includes(k))) o[k] = id;
+    const want = spec.items || IFCS_DEFAULT; // offer what it shows, nothing hidden
+    for (const [k, id] of IFCS) if (id && want.includes(k)) o[k] = id;
     o.lamp = "v_light_amplification_toggle";
     return o;
   },
   derive(get, spec) {
     const ifcs = get("ship.ifcs");
-    const want = spec.items || ["coupled", "esp", "gsafe", "limiter", "prox", "cruise"];
+    const want = spec.items || IFCS_DEFAULT;
     return {
       has: !!ifcs,
       items: IFCS.filter(([k]) => want.includes(k)).map(([k, id]) => {

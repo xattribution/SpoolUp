@@ -40,14 +40,30 @@ export function t(key, args) {
   if (args) s = s.replace(/\{(\w+)\}/g, (_, k) => (args[k] != null ? args[k] : ""));
   return s;
 }
+
+/**
+ * A theme's own strings ({en: {...}, es: {...}, fr: {...}, de: {...}}), kept under the
+ * theme's namespace: key "mc" of theme "ironclad" is "ironclad.mc" in the table, so a theme
+ * can never change the deck's own words by accident.
+ */
+export function addStrings(ns, src) {
+  if (!src || typeof src !== "object") return;
+  for (const l of LANGS) for (const k in src[l] || {}) table[l][ns + "." + k] = src[l][k];
+}
+/** A theme string, falling back to the deck's own key of the same name. */
+export function tns(ns, key, args) {
+  const full = ns + "." + key;
+  return table[lang][full] != null || table.en[full] != null ? t(full, args) : t(key, args);
+}
 /** A localized field of a data entry: entry.i18n[lang] may be a string or {label, short, text}. */
 export function tr(entry, field = "label") {
   if (!entry) return "";
   const x = entry.i18n && entry.i18n[lang];
   if (lang !== "en" && x) {
-    if (typeof x === "string") return field === "short" && x.length > 14 && entry.short ? entry.short : x;
+    // a short label falls back to the translated label, never to English (themes wrap long ones)
+    if (typeof x === "string") return x;
     if (x[field]) return x[field];
-    if (field === "short" && x.label) return entry.short && x.label.length > 14 ? entry.short : x.label;
+    if (field === "short" && x.label) return x.label;
   }
   return entry[field] || (field === "short" ? entry.label : "") || "";
 }

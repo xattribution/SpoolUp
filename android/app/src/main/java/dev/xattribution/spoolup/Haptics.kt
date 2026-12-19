@@ -1,29 +1,21 @@
 package dev.xattribution.spoolup
 
+import android.annotation.SuppressLint
 import android.content.Context
-import android.database.ContentObserver
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.Message
 import android.os.VibrationEffect
+import android.os.VibrationEffect.Composition as C
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
-import android.view.HapticFeedbackConstants
-import android.view.View
 
 /**
- * Haptics for the deck. Uses the view's haptic feedback (the device's tuned effects)
- * when system touch feedback is on, and the vibrator otherwise, so the deck still
- * buzzes for players who turned touch feedback off for the rest of the tablet.
- * Calls arrive on the JavaBridge thread; they hop to the UI thread through pooled
- * Messages, so nothing is allocated per tap.
+ * The deck's haptic kinds as distinct vibrations. Where the device has tuned haptic
+ * primitives (Android 11+), each kind is a short composition of them; otherwise one of the
+ * device's predefined effects (Android 10+), and on older devices a plain waveform. Every
+ * effect is built once; [perform] allocates nothing and may be called from any thread (the
+ * WebView's JavaBridge thread).
  */
-class Haptics(context: Context, private val view: View) : Handler.Callback {
-    private val main = Handler(Looper.getMainLooper(), this)
-    private val resolver = context.contentResolver
-
+class Haptics(context: Context) {
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
         context.getSystemService(VibratorManager::class.java)?.defaultVibrator
     } else {
@@ -31,98 +23,71 @@ class Haptics(context: Context, private val view: View) : Handler.Callback {
         context.getSystemService(Vibrator::class.java)
     }?.takeIf { it.hasVibrator() }
 
-    private val effects: Array<VibrationEffect> = Array(KINDS) { effectFor(it) }
+    private val effects: Map<String, VibrationEffect> = vibrator?.let { v -> KINDS.associateWith { effectFor(v, it) } }.orEmpty()
 
-    @Volatile private var systemOn = readSetting()
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) { systemOn = readSetting() }
-    }
-
-    init {
-        resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.HAPTIC_FEEDBACK_ENABLED), false, observer)
-    }
-
-    fun release() {
-        resolver.unregisterContentObserver(observer)
-        main.removeCallbacksAndMessages(null)
-    }
-
-    /** Any thread. Unknown kinds are ignored. */
+    /** Unknown kinds are ignored. */
     fun perform(kind: String?) {
-        val k = when (kind) {
-            "tick" -> TICK
-            "tap" -> TAP
-            "press" -> PRESS
-            "heavy" -> HEAVY
-            "error" -> ERROR
-            "long" -> LONG
-            else -> return
-        }
-        main.sendMessageAtFrontOfQueue(Message.obtain(main, k))
+        val v = vibrator ?: return
+        val e = effects[ALIASES[kind] ?: kind] ?: return
+        try { v.vibrate(e) } catch (_: RuntimeException) { /* vibrator busy or gone */ }
     }
 
-    override fun handleMessage(msg: Message): Boolean {
-        play(msg.what)
-        return true
-    }
-
-    private fun play(k: Int) {
-        // "heavy" has no matching view constant; the vibrator's heavy click is the real thing.
-        if (k != HEAVY) {
-            val flags = HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
-            if (Build.VERSION.SDK_INT < 33) {
-                // Before Android 13 any app may override the global switch.
-                @Suppress("DEPRECATION")
-                if (view.performHapticFeedback(constantFor(k), flags or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)) return
-            } else if (systemOn) {
-                // From 13 on the override is ignored for normal apps, so only use the view
-                // path when touch feedback is on; otherwise fall through to the vibrator.
-                view.performHapticFeedback(constantFor(k), flags)
-                return
-            }
-        }
-        vibrator?.vibrate(effects[k])
-    }
-
-    private fun readSetting(): Boolean =
-        Settings.System.getInt(resolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
-
-    private fun constantFor(k: Int): Int = when (k) {
-        TICK -> HapticFeedbackConstants.CLOCK_TICK
-        TAP -> HapticFeedbackConstants.KEYBOARD_TAP
-        PRESS -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
-        ERROR -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-        else -> HapticFeedbackConstants.LONG_PRESS
-    }
-
-    private fun effectFor(k: Int): VibrationEffect {
-        if (Build.VERSION.SDK_INT >= 29) {
+    private fun effectFor(v: Vibrator, kind: String): VibrationEffect {
+        if (Build.VERSION.SDK_INT >= 30) composed(v, kind)?.let { return it }
+        if (Build.VERSION.SDK_INT >= 29 && kind != "critical" && kind != "warning") {
             return VibrationEffect.createPredefined(
-                when (k) {
-                    TICK -> VibrationEffect.EFFECT_TICK
-                    TAP -> VibrationEffect.EFFECT_CLICK
-                    ERROR -> VibrationEffect.EFFECT_DOUBLE_CLICK
-                    else -> VibrationEffect.EFFECT_HEAVY_CLICK
+                when (kind) {
+                    "tap", "info" -> VibrationEffect.EFFECT_CLICK
+                    "refused", "caution" -> VibrationEffect.EFFECT_DOUBLE_CLICK
+                    "armed" -> VibrationEffect.EFFECT_HEAVY_CLICK
+                    else -> VibrationEffect.EFFECT_TICK // ok, arm, nav, tick
                 }
             )
         }
-        // Android 8–9: short one-shots scaled to match.
-        return when (k) {
-            TICK -> VibrationEffect.createOneShot(8, 70)
-            TAP -> VibrationEffect.createOneShot(14, 140)
-            PRESS -> VibrationEffect.createOneShot(20, 200)
-            ERROR -> VibrationEffect.createWaveform(longArrayOf(0, 18, 70, 18), intArrayOf(0, 220, 0, 220), -1)
-            else -> VibrationEffect.createOneShot(32, 255)
+        return waveform(v, kind)
+    }
+
+    /** Null when the device lacks one of the primitives the kind needs. */
+    @SuppressLint("WrongConstant") // the list holds only Composition.PRIMITIVE_* values, which lint can't follow
+    private fun composed(v: Vibrator, kind: String): VibrationEffect? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val parts: List<Triple<Int, Float, Int>> = when (kind) {
+            "tap" -> listOf(Triple(C.PRIMITIVE_CLICK, 0.7f, 0))
+            "ok" -> listOf(Triple(C.PRIMITIVE_TICK, 0.45f, 0))
+            "refused" -> listOf(Triple(C.PRIMITIVE_CLICK, 0.9f, 0), Triple(C.PRIMITIVE_CLICK, 0.9f, 70))
+            "arm" -> listOf(Triple(C.PRIMITIVE_TICK, 0.8f, 0))
+            "armed" -> listOf(Triple(C.PRIMITIVE_QUICK_RISE, 0.6f, 0), Triple(C.PRIMITIVE_CLICK, 1f, 10))
+            "nav", "tick" -> listOf(Triple(C.PRIMITIVE_TICK, 0.35f, 0))
+            "info" -> listOf(Triple(C.PRIMITIVE_CLICK, 0.5f, 0), Triple(C.PRIMITIVE_TICK, 0.5f, 90))
+            "caution" -> listOf(Triple(C.PRIMITIVE_SLOW_RISE, 0.5f, 0), Triple(C.PRIMITIVE_CLICK, 0.8f, 20))
+            "warning" -> listOf(Triple(C.PRIMITIVE_CLICK, 1f, 0), Triple(C.PRIMITIVE_CLICK, 1f, 90), Triple(C.PRIMITIVE_CLICK, 1f, 90))
+            else -> return null // critical: a long buzz, below
         }
+        if (!v.areAllPrimitivesSupported(*parts.map { it.first }.distinct().toIntArray())) return null
+        val comp = VibrationEffect.startComposition()
+        for ((p, scale, delay) in parts) comp.addPrimitive(p, scale, delay)
+        return comp.compose()
+    }
+
+    private fun waveform(v: Vibrator, kind: String): VibrationEffect {
+        val (timings, amps) = when (kind) {
+            "tap" -> longArrayOf(0, 14) to intArrayOf(0, 150)
+            "ok", "nav", "tick" -> longArrayOf(0, 6) to intArrayOf(0, 80)
+            "arm" -> longArrayOf(0, 8) to intArrayOf(0, 120)
+            "armed" -> longArrayOf(0, 28) to intArrayOf(0, 255)
+            "refused" -> longArrayOf(0, 18, 70, 18) to intArrayOf(0, 220, 0, 220)
+            "info" -> longArrayOf(0, 30) to intArrayOf(0, 160)
+            "caution" -> longArrayOf(0, 40, 60, 40) to intArrayOf(0, 180, 0, 180)
+            "warning" -> longArrayOf(0, 80, 70, 80, 70, 80) to intArrayOf(0, 230, 0, 230, 0, 230)
+            else -> longArrayOf(0, 220, 90, 220, 90, 220) to intArrayOf(0, 255, 0, 255, 0, 255) // critical
+        }
+        return if (v.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amps, -1)
+        else VibrationEffect.createWaveform(timings, -1)
     }
 
     private companion object {
-        const val TICK = 0
-        const val TAP = 1
-        const val PRESS = 2
-        const val HEAVY = 3
-        const val ERROR = 4
-        const val LONG = 5
-        const val KINDS = 6
+        val KINDS = listOf("tap", "ok", "refused", "arm", "armed", "nav", "tick", "info", "caution", "warning", "critical")
+        /** The SpoolUp 2 deck's kinds, for a deck that still sends them. */
+        val ALIASES = mapOf("press" to "tap", "heavy" to "armed", "error" to "refused")
     }
 }

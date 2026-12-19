@@ -1,7 +1,7 @@
 // Chrysalis views: countermeasures (hives), weapons, vitals (the flower), location (a chain),
 // contract, wallet, targeting and emotes (bloom hubs), and the combs for plain action groups
 // and the tools (mining, salvage, scanning).
-import { cluster, cell, actCell, comb, stage, hub, ackOn, tx, levelTone, HR } from "./parts.js";
+import { cluster, cell, actCell, comb, stage, watch, hub, ackOn, tx, levelTone, HR } from "./parts.js";
 
 /** Countermeasures: two hives; lit cells are what's left, the core launches. Panic is held. */
 export function countermeasures(model, api) {
@@ -27,6 +27,8 @@ export function countermeasures(model, api) {
   const panic = actCell(api, model, "panic", { label: t("cm.panic"), guard: { mode: "arm", ms: 900 }, cls: "cx-em cm-panic" });
   panic && st.add(panic.el, 1.75, 1.5, 0.78);
   p.body.append(st.fit);
+  // small hives drop the "Launch" word (the core is plainly the button) so the count stays clear
+  watch(st.fit, (w, hh) => setData(p.el, "tight", Math.min(w / 3.5, hh / 2.05) < 125 ? "1" : null));
   const paint = (hv, count, tone) => {
     if (count != null) hv.maxSeen = Math.max(hv.maxSeen, count);
     const per = !count || hv.maxSeen <= SLOTS ? 1 : Math.ceil(hv.maxSeen / SLOTS);
@@ -53,8 +55,8 @@ export function weapons(model, api) {
   const name = h("b", { class: "wp-preset" }), count = h("span", { class: "wp-count" });
   const list = h("ul", { class: "wp-list" });
   const note = h("p", { class: "wp-note" });
-  const ks = [["power", t("sys.weapons")], ["gimbals", null], ["stagger", null], ["pips", null]].map(([k, label]) => [k, actCell(api, model, k, label ? { label } : {})]).filter(([, x]) => x);
-  const cb = comb(api, ks.map(([, x]) => ({ el: x.el })), { min: 96, max: 4 });
+  const ks = [["power", t("sys.weapons")], ["gimbals", null], ["stagger", null], ["pips", null], ["missile", null]].map(([k, label]) => [k, actCell(api, model, k, label ? { label } : {})]).filter(([, x]) => x);
+  const cb = comb(api, ks.map(([, x]) => ({ el: x.el })), { min: 96, max: 5 });
   p.body.append(h("div", { class: "wp-head" }, name, count), list, note, cb.fit);
   let sig = "";
   model.on((v) => {
@@ -95,7 +97,8 @@ export function vitals(model, api) {
     lvl(hp, v.hp, 0.35, 0.6); lvl(o2, v.o2, 0.3, 0.5); lvl(food, v.food, 0.15, 0.3); lvl(water, v.water, 0.15, 0.3);
     const b = fmt.bpm(v.bpm);
     heart.set({ st: v.bpm ? "beat" : "unk", value: b.v, unit: "", tone: v.bpm > 140 ? "caution" : null });
-    setStyle(heart.el, "--beat", v.bpm ? (60 / v.bpm).toFixed(3) + "s" : "0s");
+    // the real rate, but never flashing faster than twice a second
+    setStyle(heart.el, "--beat", v.bpm ? Math.max(0.5, 60 / v.bpm).toFixed(3) + "s" : "0s");
     const tf = fmt.temp(v.temp);
     temp.set({ st: v.temp == null ? "unk" : "read", value: tf.v, unit: tf.u, tone: v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null });
     const ef = fmt.temp(v.env.temp);
@@ -181,16 +184,19 @@ export function targeting(model, api) {
   const at = (el, x, y) => st.add(el, x - minX + 0.52, y - minY + HR / 2 + 0.02, 0.98);
   const hc = cell(api, { tag: "button", cls: "cx-hub tg-hub", icon: first ? first.icon : null, aria: tx(api, "cycle") });
   at(hc.el, 0, 0);
+  if (hubKeys.length > 1) hc.el.title = tx(api, "more");
   if (first) ackOn(api, hc.el, first.id, hc.st);
   hub(api, hc.el, {
     title: tx(api, "cycle"),
     primary: first ? () => { model.press(hubKeys[0]); } : null,
     petals: () => hubKeys.map((k) => ({ key: k, label: model.actions[k].short, icon: model.actions[k].icon, run: () => model.press(k) })),
   });
-  const cs = around.map((k, i) => { const c = actCell(api, model, k, { tap: true }); if (c) at(c.el, RING[i][0], RING[i][1]); return c; }).filter(Boolean);
+  // a `hold` action here (ping) is held for as long as the finger stays, like the game's key
+  const cs = around.map((k, i) => { const c = actCell(api, model, k);if (c) at(c.el, RING[i][0], RING[i][1]); return c; }).filter(Boolean);
   p.body.append(st.fit);
   model.on((v) => {
-    hc.set({ st: "off", label: first ? first.short : "", text: hubKeys.length > 1 ? tx(api, "more") : "" });
+    // the seeds at its foot say more blooms on a hold (the words are its tooltip and label)
+    hc.set({ st: "off", label: first ? first.short : "", text: "" });
     for (const c of cs) c.update(v.act[c.key], "");
     void t;
   });
@@ -210,7 +216,7 @@ export function emotes(model, api) {
     const a = model.actions[g[0]];
     const name = GROUPS[g[0]] ? tx(api, GROUPS[g[0]]) : a.short + (g.length > 1 ? " …" : "");
     const c = cell(api, { tag: "button", cls: "cx-hub em-hub", icon: a.icon, label: name, aria: name });
-    c.set({ st: "off", text: g.map((k) => model.actions[k].short).slice(0, 4).join(" · ") + (g.length > 4 ? " …" : "") });
+    c.set({ st: "off", text: g.map((k) => model.actions[k].short).slice(0, 2).join(" · ") + (g.length > 2 ? "\u00a0…" : "") });
     hub(api, c.el, { title: name, petals: () => g.map((k) => ({ key: k, label: model.actions[k].short, icon: model.actions[k].icon, run: () => model.press(k) })) });
     for (const k of g) ackOn(api, c.el, model.actions[k].id, null);
     return { el: c.el };

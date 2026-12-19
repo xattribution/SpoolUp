@@ -11,11 +11,59 @@ export const meta = {
   description: "Ivory paper, ink and champagne: an editorial deck where toggles slide, stations swipe and alerts arrive as calm cards.",
 };
 
+// The theme's own words, read with api.tt (the deck's shared ones come from api.t).
+export const strings = {
+  en: {
+    silenced: "Silenced", min: "Min", cycle: "Next mode",
+    follow: "Following the game", chosen: "Chosen by you", followOff: "Not following the game", suggest: "The game suggests {name}",
+    resume: "Follow the game", dismiss: "Swipe to dismiss", sent: "Sent", fuel: "Fuel", from: "From", to: "To",
+    nominal: "All nominal", attention: "{n} need attention", unknownLamps: "Not reported", decide: "Tap a mode to request it",
+    "slide.spool": "Slide to spool", "slide.depart": "Slide to depart", "slide.cancel": "Slide to cancel", "slide.exit": "Slide to exit",
+    "slide.eject": "Slide to eject", "slide.destruct": "Slide to self-destruct", "slide.confirm": "Slide to confirm",
+    transit: "In quantum", spoolNote: "Spool and calibration", trip: "Trip", master: "Main power", assign: "Assignment",
+    more: "More", less: "Less", max: "Max", raise: "Raise {face}", earlier: "Earlier modes", later: "Later modes", systems: "Systems",
+    receipt: "Reserves", crew: "Crew", stays: "Waiting for the game", inUse: "in use", here: "You are here",
+  },
+  es: {
+    silenced: "Silenciada", min: "Mín", cycle: "Modo siguiente",
+    follow: "Siguiendo el juego", chosen: "Elegida por ti", followOff: "Sin seguir el juego", suggest: "El juego sugiere {name}",
+    resume: "Seguir el juego", dismiss: "Desliza para descartar", sent: "Enviado", fuel: "Combustible", from: "Desde", to: "Hacia",
+    nominal: "Todo en orden", attention: "{n} requieren atención", unknownLamps: "Sin datos", decide: "Toca un modo para pedirlo",
+    "slide.spool": "Desliza para cargar", "slide.depart": "Desliza para partir", "slide.cancel": "Desliza para cancelar", "slide.exit": "Desliza para salir",
+    "slide.eject": "Desliza para eyectar", "slide.destruct": "Desliza para autodestruir", "slide.confirm": "Desliza para confirmar",
+    transit: "En cuántico", spoolNote: "Carga y calibración", trip: "Viaje", master: "Energía principal", assign: "Asignación",
+    more: "Más", less: "Menos", max: "Máx", raise: "Reforzar {face}", earlier: "Modos anteriores", later: "Modos siguientes", systems: "Sistemas",
+    receipt: "Reservas", crew: "Tripulación", stays: "Esperando al juego", inUse: "en uso", here: "Estás aquí",
+  },
+  fr: {
+    silenced: "En sourdine", min: "Min", cycle: "Mode suivant",
+    follow: "Suit le jeu", chosen: "Choisie par vous", followOff: "Ne suit pas le jeu", suggest: "Le jeu suggère {name}",
+    resume: "Suivre le jeu", dismiss: "Balayez pour ignorer", sent: "Envoyé", fuel: "Carburant", from: "De", to: "Vers",
+    nominal: "Tout est nominal", attention: "{n} à surveiller", unknownLamps: "Non communiqué", decide: "Touchez un mode pour le demander",
+    "slide.spool": "Glissez pour charger", "slide.depart": "Glissez pour partir", "slide.cancel": "Glissez pour annuler", "slide.exit": "Glissez pour sortir",
+    "slide.eject": "Glissez pour s’éjecter", "slide.destruct": "Glissez pour l’autodestruction", "slide.confirm": "Glissez pour confirmer",
+    transit: "En quantique", spoolNote: "Charge et calibrage", trip: "Trajet", master: "Alimentation", assign: "Répartition",
+    more: "Plus", less: "Moins", max: "Max", raise: "Renforcer {face}", earlier: "Modes précédents", later: "Modes suivants", systems: "Systèmes",
+    receipt: "Réserves", crew: "Équipage", stays: "En attente du jeu", inUse: "en cours", here: "Vous êtes ici",
+  },
+  de: {
+    silenced: "Stumm", min: "Min", cycle: "Nächster Modus",
+    follow: "Folgt dem Spiel", chosen: "Von dir gewählt", followOff: "Folgt dem Spiel nicht", suggest: "Das Spiel schlägt {name} vor",
+    resume: "Dem Spiel folgen", dismiss: "Zum Schließen wischen", sent: "Gesendet", fuel: "Treibstoff", from: "Von", to: "Nach",
+    nominal: "Alles im grünen Bereich", attention: "{n} brauchen Aufmerksamkeit", unknownLamps: "Keine Daten", decide: "Tippe einen Modus an, um ihn anzufordern",
+    "slide.spool": "Zum Hochfahren schieben", "slide.depart": "Zum Aufbruch schieben", "slide.cancel": "Zum Abbrechen schieben", "slide.exit": "Zum Aussteigen schieben",
+    "slide.eject": "Zum Schleudern schieben", "slide.destruct": "Zur Selbstzerstörung schieben", "slide.confirm": "Zum Bestätigen schieben",
+    transit: "Im Quantensprung", spoolNote: "Laden und Kalibrierung", trip: "Reise", master: "Hauptenergie", assign: "Zuteilung",
+    more: "Mehr", less: "Weniger", max: "Max", raise: "{face} verstärken", earlier: "Vorherige Modi", later: "Nächste Modi", systems: "Systeme",
+    receipt: "Reserven", crew: "Crew", stays: "Wartet auf das Spiel", inUse: "aktiv", here: "Du bist hier",
+  },
+};
+
 // The base names restyle the screens and the settings sheet; the theme's own palette is in theme.css.
 export const tokens = {
   bg: "#f3eee4", bg2: "#ebe4d6", panel: "rgba(251, 248, 242, .94)", "panel-solid": "#fbf8f2",
   line: "rgba(43, 33, 20, .12)", "line-2": "rgba(43, 33, 20, .24)",
-  text: "#1f1b16", "text-2": "#4f483e", dim: "#7d7468", accent: "#9c7c4c",
+  text: "#1f1b16", "text-2": "#4f483e", dim: "#6b6155", accent: "#9c7c4c",
   ok: "#5d7d60", caution: "#b8681a", danger: "#b3262e", info: "#5f7186",
   font: '"So Manrope", "Manrope", system-ui, sans-serif', "font-num": '"So Fraunces", Georgia, serif', radius: "20px",
 };
@@ -191,8 +239,8 @@ export function mountShell(root, api) {
   ro.observe(nav);
   api.on("station", updateNav);
   api.on("following", updateNav);
-  api.on("size", () => requestAnimationFrame(placeThumb));
-  document.fonts && document.fonts.ready.then(() => placeThumb());
+  api.on("size", () => requestAnimationFrame(() => { placeThumb(); fitTitle(); }));
+  document.fonts && document.fonts.ready.then(() => { placeThumb(); fitTitle(); });
 
   function updateStatus() {
     const l = api.link();
@@ -225,7 +273,24 @@ export function mountShell(root, api) {
 
   // ---- pages ----
   let pageEl = null, current = null;
-  const fitTitle = (name) => setData(title, "len", name.length > 9 ? "l" : name.length > 6 ? "m" : "s");
+  // the title shrinks a step at a time until its longest word fits the margin
+  const fitTitle = () => {
+    // and takes at most two lines; one step smaller is worth it when it saves a line
+    const LENS = ["s", "m", "l", "xl"];
+    const measure = (len) => {
+      setData(title, "len", len);
+      return { fits: titleIn.scrollWidth <= title.clientWidth + 1, lines: Math.round(titleIn.offsetHeight / (parseFloat(getComputedStyle(title).fontSize) * 1.08)) };
+    };
+    let pick = "xl";
+    for (let i = 0; i < LENS.length; i++) {
+      const a = measure(LENS[i]);
+      if (!a.fits || a.lines > 2) continue;
+      pick = LENS[i];
+      if (a.lines > 1 && LENS[i + 1]) { const b = measure(LENS[i + 1]); if (b.fits && b.lines === 1) pick = LENS[i + 1]; }
+      break;
+    }
+    setData(title, "len", pick);
+  };
   // Columns keep their groups, but when one runs past the screen its least important widget
   // moves to a column with room, so a tablet shows the whole station without scrolling.
   // Spare height goes to the sheets that compose into it; a column without one lets its largest grow.
@@ -273,7 +338,7 @@ export function mountShell(root, api) {
       const list = api.stations.list;
       const idx = list.findIndex((x) => x.id === station.id);
       setText(index, `${String(idx + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`);
-      setText(titleIn, station.name); fitTitle(station.name);
+      setText(titleIn, station.name); fitTitle();
       setData(app, "station", station.id);
       let groups = [];
       for (const it of items) {
@@ -371,8 +436,8 @@ function demoControl(api) {
 
 // ---- notifications: calm cards in the margin; critical ones change the room ----
 export function presentAlerts(api, shell) {
-  const { h, t, setData, setText, setStyle } = api;
-  const cards = new Map();
+  const { h, t, setData, setText, setStyle, setAttr } = api;
+  const cards = new Map(), now = new Map(); // id → card; id → the alert as last listed
   let repeat = 0, critId = null;
   const MAX = () => (api.size.cls === "phone" ? 2 : 4);
 
@@ -381,7 +446,7 @@ export function presentAlerts(api, shell) {
     x.addEventListener("click", () => leave(a.id, 1));
     const el = h("div", { class: "so-note", role: "alert", data: { sev: a.sev } },
       h("i", { class: "nt-rule" }), h("span", { class: "nt-sev", text: t("sev." + a.sev) }), h("b", { class: "nt-txt" }), h("span", { class: "nt-more" }), x);
-    // swipe the card away to acknowledge it (this only dismisses; nothing is pressed)
+    // swipe the card away to dismiss it (a latched one is silenced and stays); nothing is pressed
     let g = null;
     el.addEventListener("pointerdown", (e) => { if (e.target.closest(".nt-x")) return; g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, t0: performance.now() }; });
     el.addEventListener("pointermove", (e) => {
@@ -407,13 +472,22 @@ export function presentAlerts(api, shell) {
     el.addEventListener("pointercancel", up);
     return el;
   }
+  // Dismissing a momentary alert sends the card off; a latched one can't go while its condition
+  // holds, so it is silenced: the card springs back and stays, quiet, marked as silenced.
   function leave(id, dir) {
-    const el = cards.get(id);
-    if (el) { setStyle(el, "--out", String(dir)); el.classList.add("out"); }
+    const el = cards.get(id), a = now.get(id);
+    if (a && a.latched) {
+      if (el) { setStyle(el, "transform", ""); setStyle(el, "opacity", ""); }
+      api.alerts.silence(id);
+      return;
+    }
+    if (el) { setStyle(el, "--out", String(dir)); setStyle(el, "transform", ""); el.classList.add("out"); }
     api.alerts.ack(id);
   }
 
   function render(list) {
+    now.clear();
+    for (const a of list) now.set(a.id, a);
     const critical = list.find((a) => a.sev === "critical") || null;
     const rest = list.filter((a) => a !== critical);
     const shown = rest.slice(0, MAX());
@@ -423,6 +497,10 @@ export function presentAlerts(api, shell) {
       let el = cards.get(a.id);
       if (!el) { el = card(a); cards.set(a.id, el); el.classList.add("in"); setTimeout(() => el.classList.remove("in"), 700); }
       setText(el.querySelector(".nt-txt"), sentence(api, a.label || a.text));
+      setText(el.querySelector(".nt-sev"), t("sev." + a.sev) + (a.silenced ? ` · ${L(api, "silenced")}` : ""));
+      setData(el, "sev", a.sev);
+      setData(el, "quiet", a.silenced ? "1" : null);
+      setData(el.querySelector(".nt-x"), "hide", a.latched && a.silenced ? "1" : null);
       setText(el.querySelector(".nt-more"), i === shown.length - 1 && rest.length > shown.length ? `+${rest.length - shown.length}` : "");
       const live = [...shell.notes.children].filter((c) => !c.classList.contains("out"));
       if (live[i] !== el) shell.notes.insertBefore(el, live[i] || null);
@@ -431,10 +509,12 @@ export function presentAlerts(api, shell) {
     setData(shell.app, "crit", critical ? "1" : null);
     setText(shell.crit, critical ? sentence(api, critical.label || critical.text) : "");
     critId = critical ? critical.id : null;
+    setData(shell.crit, "quiet", critical && critical.silenced ? "1" : null);
+    setAttr(shell.crit, "title", critical ? (critical.latched ? (critical.silenced ? L(api, "silenced") : t("ack")) : t("ack")) : null);
     setData(shell.app, "alert", list.length ? list[0].sev : null);
-    if (!critical) { clearInterval(repeat); repeat = 0; }
+    if (!critical || critical.silenced) { clearInterval(repeat); repeat = 0; }
   }
-  // tapping the sentence acknowledges the critical alert here
+  // tapping the sentence dismisses the critical alert here (a latched one is silenced and stays)
   shell.crit.addEventListener("click", () => { if (critId) api.alerts.ack(critId); });
   api.alerts.on("change", render);
   api.alerts.on("raise", (a) => {
@@ -444,7 +524,7 @@ export function presentAlerts(api, shell) {
     if (a.sev === "critical" && pref.sound && !repeat) {
       let n = 0;
       repeat = setInterval(() => {
-        if (!api.alerts.list().some((x) => x.sev === "critical") || ++n > 2) { clearInterval(repeat); repeat = 0; return; }
+        if (!api.alerts.list().some((x) => x.sev === "critical" && !x.silenced) || ++n > 2) { clearInterval(repeat); repeat = 0; return; }
         api.sound("critical");
       }, 4200);
     }
@@ -461,9 +541,11 @@ export function ambient(api, root) {
   root.prepend(wash);
   root.append(vig);
   const upd = (list) => {
-    const crit = list.some((a) => a.sev === "critical");
-    setData(wash, "on", crit ? "1" : null);
-    setData(vig, "on", crit ? "1" : null);
+    const crit = list.filter((a) => a.sev === "critical");
+    setData(wash, "on", crit.length ? "1" : null);
+    setData(vig, "on", crit.length ? "1" : null);
+    // it breathes only while a critical alert is loud; silenced (or calm alerts, in CSS) it holds still
+    setData(vig, "loud", crit.some((a) => !a.silenced) ? "1" : null);
   };
   api.alerts.on("change", upd);
   upd(api.alerts.list());
