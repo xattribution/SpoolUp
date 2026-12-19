@@ -93,6 +93,14 @@ reports from the real game are welcome.
 
 ### Under the hood
 
+- **Ready for Star Citizen 5.0's control cleanup.** 5.0 deleted the second copy
+  of door and port actions that were listed twice in the keybind menu. SpoolUp
+  now finds your bind for those actions whichever copy the game kept. Mode,
+  door and port toggles that now act when the key is released work as before:
+  a SpoolUp tap is a short press and release. In a remote turret the game hands
+  flight, quantum, docking and power controls over; pressing one of those says
+  "Not available here". SpoolUp never used the five turret binds 5.0 removed.
+
 - The core is written in Go with only its standard library; the deck is
   plain ES modules with no build step. The protocol decks and plugins speak is
   documented in `docs/PROTOCOL.md`.

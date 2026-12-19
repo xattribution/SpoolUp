@@ -164,6 +164,10 @@ func TestResolve(t *testing.T) {
 		{"spaceship_weapons", "v_attack1", "np_0", "np_0", "fallback"}, // ...so the fallback
 		{"spaceship_general", "v_unknown", "LAlt+K", "lalt+k", "fallback"},
 		{"spaceship_general", "v_unknown", "", "", "none"},
+		// 5.0 removed duplicate entries: a bind in another map still counts.
+		{"seat_general", "v_toggle_all_doors", "", "f6+lalt", "player"},
+		// ...but only for actions the game listed in several maps.
+		{"seat_general", "v_toggle_landing_system", "", "", "none"},
 	}
 	for _, c := range cases {
 		combo, source := Resolve(d, b, c.m, c.a, c.fallback)

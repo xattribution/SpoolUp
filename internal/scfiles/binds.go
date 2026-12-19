@@ -243,6 +243,21 @@ type Defaults struct {
 	maps map[string]map[string]DefaultBind
 }
 
+// inSeveralMaps reports whether the game listed this action in more than one
+// action map.
+func (d *Defaults) inSeveralMaps(action string) bool {
+	if d == nil {
+		return false
+	}
+	n := 0
+	for _, m := range d.maps {
+		if _, ok := m[action]; ok {
+			n++
+		}
+	}
+	return n > 1
+}
+
 // LoadDefaults reads data/sc-actions-<version>.json.
 func LoadDefaults(jsonBytes []byte) (*Defaults, error) {
 	var data struct {
@@ -310,7 +325,16 @@ func (d *Defaults) Lookup(actionMap, action string) (DefaultBind, bool) {
 // A default on a mouse button or axis can't be pressed, so it counts as no default.
 // d and b may be nil.
 func Resolve(d *Defaults, b *Binds, actionMap, action, fallbackKeys string) (combo string, source string) {
-	switch player, state := b.Lookup(actionMap, action); state {
+	player, state := b.Lookup(actionMap, action)
+	if state == Default && actionMap != "" && d.inSeveralMaps(action) {
+		// Star Citizen 5.0 deleted the second copy of actions that used to be
+		// listed in two maps (door and port toggles were in both
+		// spaceship_general and vehicle_general). The catalog can name the map
+		// that is gone, so for those actions a bind the player set in another
+		// map still counts. Other actions stay tied to their own map.
+		player, state = b.Lookup("", action)
+	}
+	switch state {
 	case Custom:
 		return player, "player"
 	case Cleared:

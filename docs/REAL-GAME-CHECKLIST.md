@@ -219,3 +219,23 @@ Not test steps, but answers needed before 3.0 is released:
       update.
 - [ ] **The Bridge's "stopped" message** says "Start SpoolUp from the Start
       menu", but a portable exe has no Start menu entry.
+
+## Star Citizen 5.0 control changes
+
+5.0 tidied the ship keybinds. Check these once on a 5.0 build:
+
+- **Release-activated toggles.** Operator modes (mining, salvage, refuel,
+  scanning, quantum, missiles, guns, flight) and door and port toggles now act
+  when the key is released. With live data off (keys mode), tap each once and
+  confirm it switches exactly once.
+- **Deleted duplicate binds.** If you had rebound a door or port action, confirm
+  the deck presses your key. `SpoolUp.exe --diagnose` shows how many of your own
+  binds were read.
+- **Remote turrets.** As pilot, enter a remote turret (Ship station) and press a
+  flight, quantum or power control: the deck should say "Not available here",
+  and the Combat station should come up by itself. In a ground vehicle the
+  driver keeps driving controls.
+- **Keybind profile.** If you install the SpoolUp keybind profile on 5.0, check
+  that door and port buttons stop showing as needing a key. If they still do,
+  the profile bound the copy 5.0 removed; report it.
+
