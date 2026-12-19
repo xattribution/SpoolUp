@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "about": "Alert rules for the SpoolUp core and the deck's demo. Semantics: deck/js/core/rules.js. An alert never presses anything.",
+  "about": "Alert rules for the SpoolUp core and the deck's demo. Semantics: deck/js/core/rules.js. An alert never presses anything. Warning lights and flags hold 500 ms (for) before they raise anything: the ship tests some lamps at power-up, and one odd frame must not sound an alarm.",
   "rules": [
-    { "key": "missile", "sev": "critical", "text": "MISSILE INBOUND",
+    { "key": "missile", "sev": "critical", "text": "MISSILE INBOUND", "for": 500,
       "i18n": { "es": "MISIL ENTRANTE", "fr": "MISSILE EN APPROCHE", "de": "RAKETE IM ANFLUG" },
       "when": { "path": "ship.ann.misl", "op": "ge", "value": 2 } },
 
-    { "key": "hit", "sev": "warning", "text": "TAKING FIRE", "cooldown": 1500,
+    { "key": "hit", "sev": "warning", "text": "TAKING FIRE", "for": 500, "cooldown": 1500,
       "i18n": { "es": "RECIBIENDO FUEGO", "fr": "SOUS LE FEU", "de": "UNTER BESCHUSS" },
       "when": { "path": "ship.ann.hit", "op": "ge", "value": 2 } },
 
@@ -37,7 +37,7 @@
       "when": { "path": "ship.qt", "op": "lt", "value": 0.1 },
       "clear": { "any": [ { "path": "ship.qt", "op": "gt", "value": 0.15 }, { "not": { "path": "ship.qt", "op": "ge", "value": 0 } } ] } },
 
-    { "key": "boost-critical", "sev": "caution", "text": "BOOST DEPLETED",
+    { "key": "boost-critical", "sev": "caution", "text": "BOOST DEPLETED", "for": 500,
       "i18n": { "es": "IMPULSO AGOTADO", "fr": "POSTCOMBUSTION ÉPUISÉE", "de": "BOOST ERSCHÖPFT" },
       "when": { "path": "ship.boost.crit", "op": "truthy" } },
 
@@ -134,25 +134,25 @@
       "i18n": { "es": "INCAPACITADO", "fr": "NEUTRALISÉ", "de": "KAMPFUNFÄHIG" },
       "when": { "all": [ { "path": "me.downed", "op": "truthy" }, { "path": "me.dead", "op": "falsy" } ] } },
 
-    { "id": "ann-pwr", "key": "ann-major", "sev": "warning", "text": "POWER FAULT",
+    { "id": "ann-pwr", "key": "ann-major", "sev": "warning", "text": "POWER FAULT", "for": 500,
       "i18n": { "es": "FALLO DE ENERGÍA", "fr": "PANNE D'ÉNERGIE", "de": "ENERGIESTÖRUNG" },
       "when": { "path": "ship.ann.pwr", "op": "ge", "value": 4 } },
-    { "id": "ann-thr", "key": "ann-major", "sev": "warning", "text": "THRUSTER FAULT",
+    { "id": "ann-thr", "key": "ann-major", "sev": "warning", "text": "THRUSTER FAULT", "for": 500,
       "i18n": { "es": "FALLO DE PROPULSORES", "fr": "PANNE DES PROPULSEURS", "de": "TRIEBWERKSSTÖRUNG" },
       "when": { "path": "ship.ann.thr", "op": "ge", "value": 4 } },
-    { "id": "ann-shld", "key": "ann-major", "sev": "warning", "text": "SHIELD FAULT",
+    { "id": "ann-shld", "key": "ann-major", "sev": "warning", "text": "SHIELD FAULT", "for": 500,
       "i18n": { "es": "FALLO DE ESCUDOS", "fr": "PANNE DES BOUCLIERS", "de": "SCHILDSTÖRUNG" },
       "when": { "path": "ship.ann.shld", "op": "ge", "value": 4 } },
-    { "id": "ann-cool", "key": "ann-major", "sev": "warning", "text": "OVERHEATING",
+    { "id": "ann-cool", "key": "ann-major", "sev": "warning", "text": "OVERHEATING", "for": 500,
       "i18n": { "es": "SOBRECALENTAMIENTO", "fr": "SURCHAUFFE", "de": "ÜBERHITZUNG" },
       "when": { "path": "ship.ann.cool", "op": "ge", "value": 4 } },
-    { "id": "ann-wpn", "key": "ann-major", "sev": "warning", "text": "WEAPONS FAULT",
+    { "id": "ann-wpn", "key": "ann-major", "sev": "warning", "text": "WEAPONS FAULT", "for": 500,
       "i18n": { "es": "FALLO DE ARMAS", "fr": "PANNE DES ARMES", "de": "WAFFENSTÖRUNG" },
       "when": { "path": "ship.ann.wpn", "op": "ge", "value": 4 } },
-    { "id": "ann-qdrv", "key": "ann-major", "sev": "warning", "text": "QUANTUM DRIVE FAULT",
+    { "id": "ann-qdrv", "key": "ann-major", "sev": "warning", "text": "QUANTUM DRIVE FAULT", "for": 500,
       "i18n": { "es": "FALLO DEL MOTOR CUÁNTICO", "fr": "PANNE DU MOTEUR QUANTIQUE", "de": "QUANTENANTRIEBSSTÖRUNG" },
       "when": { "path": "ship.ann.qdrv", "op": "ge", "value": 4 } },
-    { "id": "ann-radr", "key": "ann-major", "sev": "warning", "text": "RADAR FAULT",
+    { "id": "ann-radr", "key": "ann-major", "sev": "warning", "text": "RADAR FAULT", "for": 500,
       "i18n": { "es": "FALLO DE RADAR", "fr": "PANNE RADAR", "de": "RADARSTÖRUNG" },
       "when": { "path": "ship.ann.radr", "op": "ge", "value": 4 } },
 

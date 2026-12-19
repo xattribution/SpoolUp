@@ -23,6 +23,10 @@ const CloseRevoked = 4401
 // long has its holds released (PROTOCOL §2).
 const silentAfter = 5 * time.Second
 
+// actQueue is how many acts of one connection may wait for the one before
+// them. A person can't get near it; past it a press is answered `rate`.
+const actQueue = 64
+
 // session is one WebSocket connection of a paired device.
 type session struct {
 	c   *hub.Client
@@ -35,7 +39,16 @@ type session struct {
 
 	lastSeen atomic.Int64 // unix nanos
 	silent   atomic.Bool  // its holds were released for silence
+
+	// acts are this connection's presses, done one at a time and in the
+	// order they came, so a quick tap's `up` can never overtake its `down`
+	// (which would leave the key held). Other connections have their own.
+	acts     chan inMsg
+	done     chan struct{}
+	doneOnce sync.Once
 }
+
+func (s *session) close() { s.doneOnce.Do(func() { close(s.done) }) }
 
 // inMsg is any client message (PROTOCOL §2); each type uses its own fields.
 type inMsg struct {
@@ -63,11 +76,12 @@ func (a *App) authenticate(r *http.Request) (string, any, error) {
 }
 
 func (a *App) onOpen(c *hub.Client) {
-	s := &session{c: c, dev: c.Meta.(auth.Device)}
+	s := &session{c: c, dev: c.Meta.(auth.Device), acts: make(chan inMsg, actQueue), done: make(chan struct{})}
 	s.lastSeen.Store(time.Now().UnixNano())
 	a.sessMu.Lock()
 	a.sessions[c.ID] = s
 	a.sessMu.Unlock()
+	go a.actWorker(s)
 	a.log.infof("%s connected", s.dev.Name)
 	a.bridgeChanged()
 }
@@ -87,6 +101,7 @@ func (a *App) onClose(c *hub.Client) {
 	if cancel != nil {
 		cancel()
 	}
+	s.close() // acts still queued are dropped, never pressed
 	a.disp.ReleaseOwner(c.ID, keys.WhyGone)
 	a.log.infof("%s disconnected", s.dev.Name)
 	a.bridgeChanged()
@@ -118,19 +133,20 @@ func (a *App) onMessage(c *hub.Client, data []byte) {
 	case "hello":
 		a.hello(s, &m)
 	case "act":
-		owner := c.ID
-		go func() {
-			defer a.recoverConn(c)
-			r := a.disp.Press(a.ctx, owner, m.ID, dispatch.PhaseOf(m.Ph))
-			// The device may have gone while this press was on its way: its
-			// close already let go of what it held, so a hold made after
-			// that must come up here or it would stay down.
-			if a.session(owner) == nil {
-				a.disp.ReleaseOwner(owner, keys.WhyGone)
-				return
+		if dispatch.PhaseOf(m.Ph) == dispatch.Up {
+			// A release is never refused: it waits for room in the queue
+			// (this connection's reader waits with it, no one else's).
+			select {
+			case s.acts <- m:
+			case <-s.done:
 			}
-			_ = c.SendRaw(ackMessage(m.N, r))
-		}()
+			return
+		}
+		select {
+		case s.acts <- m:
+		default:
+			_ = c.SendRaw(ackMessage(m.N, dispatch.Result{Err: dispatch.ErrRate}))
+		}
 	case "hb":
 		_ = c.SendRaw(append(append([]byte(`{"t":"hb","n":`), rawOrNull(m.N)...), '}'))
 	case "view":
@@ -152,6 +168,38 @@ func (a *App) onMessage(c *hub.Client, data []byte) {
 	case "ack-alert":
 		// The player dismissed an alert on that device; nothing on the PC
 		// depends on it yet.
+	}
+}
+
+// actWorker presses one connection's acts in order until it closes. A slow
+// press (the game has 1.5 s to answer) holds up only this connection.
+func (a *App) actWorker(s *session) {
+	c := s.c
+	defer a.recoverConn(c)
+	for {
+		var m inMsg
+		select {
+		case <-s.done:
+			return
+		case <-a.ctx.Done():
+			return
+		case m = <-s.acts:
+		}
+		select {
+		case <-s.done:
+			return
+		default:
+		}
+		owner := c.ID
+		r := a.disp.Press(a.ctx, owner, m.ID, dispatch.PhaseOf(m.Ph))
+		// The device may have gone while this press was on its way: its
+		// close already let go of what it held, so a hold made after that
+		// must come up here or it would stay down.
+		if a.session(owner) == nil {
+			a.disp.ReleaseOwner(owner, keys.WhyGone)
+			return
+		}
+		_ = c.SendRaw(ackMessage(m.N, r))
 	}
 }
 

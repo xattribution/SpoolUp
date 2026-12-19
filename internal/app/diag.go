@@ -81,6 +81,13 @@ func (a *App) Diagnostics() string {
 	line("  passphrase found: %s", yes(st.Telemetry.HasPassphrase))
 	line("  last error from the game's telemetry: %s", orNone(lastErr))
 	line("  game actions listed: %d (catalog: %d)", st.Telemetry.Triggerable, a.cat.Len())
+	line("  Game.log: service %s; connecting to port %s; detail %s", orUnknown(st.Telemetry.Service), portText(st.Telemetry.Port), orNone(st.Telemetry.Detail))
+	paused, until := a.disp.Paused()
+	pause := "no"
+	if paused {
+		pause = "until " + until.Format("15:04:05")
+	}
+	line("  actions going by keys this session: %d; paused after an unclear answer: %s", a.disp.ByKeys(), pause)
 	line("")
 	line("Keys: sender works %s; binds loaded %s", yes(st.Keys.OK), yes(a.disp.BindStats().Loaded))
 	line("  pressable by keys: %d; the player's own binds: %d; cleared by the player: %d", st.Keys.Binds, st.Keys.Custom, st.Keys.Cleared)

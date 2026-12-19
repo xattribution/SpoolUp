@@ -64,7 +64,7 @@ Discovery: the core answers DNS-SD for `_spoolup._tcp` with TXT `v=3`,
 | `catalog` | `actions`, `stations`, `rev` (string) | The action catalog and stations (section 5), as in `data/actions.json` and `data/stations.json`. Sent on request; `rev` changes with any of the catalog files. |
 | `snap` | `s` (the whole state, section 4), `alerts` (active alerts) | Sent after `hello` and after a reconnect. A root that is not known is `null`; inside a known object, unknown members are left out. |
 | `p` | `d` (object of changed paths → new value) | State patch, one message per change batch. A path is dotted (`"ship.gear"`); a value of `null` removes that subtree (`"ship": null` when the player leaves the ship). Lists (`me.loc.path`, `ship.shields.faces`, `weapons.list`) travel whole at their own path. Analog values are rounded (see section 4) and each is sent at most 10 times a second; discrete changes at once. Patches never overtake the `snap`. |
-| `ack` | `n`, `ok`, `via` (`game`, `keys`), `err` | Answer to `act`. `via` is left out when the press never reached a path (`unknown`, `offline`, `rate` from the core's own guard); `err` is left out when `ok`. `err`: `offline` (no way to reach the game), `unbound` (no bind and not triggerable), `focus` (keys path and Star Citizen is not in front), `filtered` (the game refused: menu open, incapacitated…), `inactive` (the action's map is not active: wrong seat or mode), `rate` (the game's or the core's limit, or the key sender is busy), `unknown` (no such action, or the game's answer was unclear). |
+| `ack` | `n`, `ok`, `via` (`game`, `keys`), `err` | Answer to `act`, in the order the connection sent its acts. `via` is left out when the press never reached a path (`unknown`, `offline`, `rate` from the core's own guard); `err` is left out when `ok`. `via` is `keys` when the game answered that it did nothing and the press went by keys instead (section 5). `err`: `offline` (no way to reach the game), `unbound` (no bind and not triggerable), `focus` (Star Citizen is not in front: on the keys path, or for a `focus` action on the game path), `filtered` (the game refused: menu open, incapacitated…), `inactive` (the action's map is not active, wrong seat or mode, and the player has no key for it), `rate` (the game's or the core's limit, or the key sender is busy), `unknown` (no such action, the game answered FAILED and the player has no key for it, or the game's answer was unclear). |
 | `alert` | `a` `{id, key, sev, on, text, i18n, args, at, ttl}` | An alert turned on or off (section 6). `i18n` is the rule's `{es, fr, de}` texts or `null`; `{name}` in them is filled from `args` by the client. |
 | `released` | `id`, `why` | The core let go of a hold (`focus`: Star Citizen left the front; `timeout`: held for 2 minutes; `gone`: the connection closed or went silent). |
 | `view` | `station`, `from` (the other device's name) | Another device changed station. |
@@ -139,6 +139,24 @@ How the core fills the tree:
 - `ship` is present only for the pilot (the game sends the vehicle frame to
   the pilot seat); a gunner has `me` and `weapons`. `ship.ifcs.*` is `-1` for
   a setting the game didn't send.
+- A discrete value from the game (a state, a flag, a count: everything not
+  listed as analog below) changes once three frames in a row agree, or once it
+  has held for 150 ms, whichever comes first, so a single odd frame never
+  flickers a lamp. A value that appears where nothing was known, `me.dead` and
+  `me.downed` (events), and a value that follows the core's own successful
+  press of an action whose catalog `state.path` names it (for 3 s) show at once.
+- A part of the frame (`game`, `me`, `ship`, `weapons`) the game leaves out
+  keeps its values for 3 s and only then becomes `null`; leaving the seat or
+  dying (the game's events) clears `ship` and `weapons` at once.
+- A number that isn't a reading is unknown: NaN, an infinity, or 3e38 and
+  above (the game's "can't measure", as radar altitude far from the ground).
+  Ratios (`me.hp`, `o2`, `food`, `water`, `ship.h2`, `qt`, `hull`,
+  `shields.level`, `shields.faces`, `q.spool`, `q.cal`, `boost.res`) are clamped
+  to 0..1. A gauge sent without a maximum is read against the game's scale:
+  `me.hp` as a percentage, `me.o2` as a fraction; `food` and `water` are then
+  unknown.
+- In a manned turret `ship.ifcs.lamp` is the turret's light amplification
+  (when the game sends the vehicle part too; without it there is no `ship`).
 - Analog values are rounded before they are sent: `ship.speed`, `alt`, `ralt`,
   `hdg`, `q.eta`, `me.temp`, `me.env.temp` to 0.1; `ship.g`, `gmax`, `vs`,
   `boost.out`, `me.grav`, `me.pres` to 0.01; ratios, `atm` and `me.env.rad` to
@@ -157,6 +175,7 @@ action name where one exists.
   "icon": "gear", "cat": "flight",
   "mode": "tap" | "hold" | "timed", "ms": 1500,
   "tone": "neutral" | "go" | "caution" | "danger",
+  "focus": true,                    // needs Star Citizen in front even through the game (below)
   "keys": "n",                      // Star Citizen's default bind, if any
   "map": "spaceship_movement",      // action map, for reading the player's binds
   "state": {"path": "ship.gear", "on": ["down", "lowering"]} | {"assumed": "esp"},
@@ -166,22 +185,48 @@ action name where one exists.
 
 How a press reaches the game (the one press path):
 
-1. If telemetry is live, the game lists the action as triggerable
-   (`ListTriggerableActions`, asked again at every reconnect) and telemetry
-   actions are on, the core calls `TriggerGameAction` once. No keys, no focus
-   needed. A `timed` action the game marks holdable is sent with `hold_ms` =
-   `ms`. A `hold` action the game marks holdable is sent once, when the
-   player lets go, with `hold_ms` = how long they held (at most 10 s): the
-   game can only be told "hold for N ms", and this way an early release is a
-   short hold, never a long one. A hold whose device goes away before letting
-   go is dropped without pressing anything.
-   The game's answers map to `err`: FILTERED → `filtered`, MAP_INACTIVE →
-   `inactive`, RATE_LIMITED → `rate`. UNKNOWN_ACTION or HOLD_NOT_ALLOWED (the
-   list was out of date) and a call that never reached the game fall through
-   to step 2; PERMISSION_DENIED (the player turned trigger actions off) also
-   switches the game path off until the next list. A call that may have
-   reached the game (a timeout) is answered `unknown` and never retried by
-   keys, so nothing is pressed twice.
+1. If telemetry is live, the game lists the action as triggerable and
+   telemetry actions are on, the core calls `TriggerGameAction` once, with
+   1.5 s for the game to answer. No keys and no focus needed, except for a
+   `focus` action: those need Star Citizen to be the foreground window here
+   too (the same check as keys; `focus` otherwise), so a device in another
+   room can't eject the pilot while they are alt-tabbed. `focus` is set in
+   the file for `v_eject`, `v_self_destruct`, `v_emergency_exit` and
+   `v_toggle_qdrive_engagement`, and at load for every `danger` action. A
+   `timed` action the game marks holdable is sent with `hold_ms` = `ms`. A
+   `hold` action the game marks holdable is sent once, when the player lets
+   go, with `hold_ms` = how long they held (at most 10 s): the game can only
+   be told "hold for N ms", and this way an early release is a short hold,
+   never a long one. A hold whose device goes away before letting go is
+   dropped without pressing anything.
+   The list (`ListTriggerableActions`) is asked for when the stream goes live,
+   when the game's state becomes IN_GAME, when an actor or vehicle part first
+   appears while the list is empty, on ACTOR_SPAWN and ACTOR_RESPAWN, and
+   every 20 s while the stream is live and the list is still empty: the game
+   lists nothing until the character is in the world.
+   The game's answers:
+   - OK: done. FILTERED → `filtered` (a menu or cutscene has the game; its
+     keys would land there too). RATE_LIMITED → `rate`.
+   - MAP_INACTIVE and FAILED prove the game did nothing (field reports:
+     mobiGlas, the Star Map, visor wipe and emotes answer MAP_INACTIVE from a
+     seat; the door, lock and port actions answered FAILED on several ships
+     while their keys worked). The press goes to step 2 once, when the player
+     has a key for the action, and the action goes by keys for the rest of
+     the session (until the stream reconnects or the game restarts). Without
+     a key the answer is `inactive` or `unknown`. A game hold's release that
+     gets one of these answers presses nothing (a key hold would start only
+     now) and answers the same; the next hold goes by keys.
+   - UNKNOWN_ACTION (the list was out of date) takes the action off the list
+     and goes to step 2. HOLD_NOT_ALLOWED stops treating it as holdable and
+     goes to step 2. So does a call that never reached the game.
+     PERMISSION_DENIED (the player turned trigger actions off) also switches
+     the game path off until the next list.
+   - An answer that leaves it open whether the game acted (no answer in
+     1.5 s, the connection lost after the request went out, UNSPECIFIED or a
+     status this build doesn't know) is `unknown` and never retried by keys,
+     so nothing is pressed twice. Then every press goes by keys for 30 s,
+     doubling with each such answer up to 8 minutes; a clear answer starts
+     the count over and a game restart ends it.
 2. Otherwise the core presses the player's own bind for the action once
    (their `actionmaps.xml`, read for the action's `map`, else the game's
    default key, else the catalog's `keys`) with `SendInput`, and only while
@@ -194,7 +239,11 @@ How a press reaches the game (the one press path):
    running and telemetry isn't live).
 
 The core also refuses more than 30 acts a second from one connection
-(`rate`); releases (`up`) are never refused.
+(`rate`); releases (`up`) are never refused. Each connection's acts are
+pressed one at a time, in the order it sent them (a quick tap's `up` never
+overtakes its `down`); up to 64 may wait, and a press past that is answered
+`rate` (a release waits for room instead). One connection's slow press holds
+up no other connection.
 
 `data/stations.json` describes the deck's stations (Pilot, Combat, Power,
 Navigation, Mining, Salvage, Scanning, On foot, Social) as ordered lists of
@@ -224,8 +273,11 @@ The rules are `data/alerts.json`; their semantics are written at the top of
 `deck/js/core/rules.js` (the deck's demo) and implemented again in the core
 (`internal/rules`). `data/alerts.tests.json` holds test vectors that both
 implementations must pass (`go test ./internal/rules` and
-`node deck/js/core/rules.test.mjs`). The core evaluates the rules on every
-frame and four times a second while telemetry is up or an alert is on.
+`node deck/js/core/rules.test.mjs`). The core evaluates the rules after
+frames, at most 20 times a second, and four times a second while telemetry is
+up or an alert is on. Rules on warning lamps and flags (`missile`, `hit`,
+`ann-major`, `boost-critical`) have `for: 500`: the condition must hold half a
+second before the alert turns on.
 
 ## 7. Rules for plugins
 
@@ -267,7 +319,8 @@ Bridge shows as it is. The one exception is `POST /api/pair`'s `403
   "pair": {"url": "http://192.168.1.20:8765/?pair=CODE", "qr": "<svg…>"},
   "game": {"installs": [{"channel", "version", "running"}], "channel": "LIVE", "version": "4.10.3", "running": false},
   "telemetry": {"state": "off|disabled|denied|connecting|live|stale", "supported": true | false | null,
-                "enabledInFile": false, "actionsInFile": false, "hasPassphrase": false, "triggerable": 193},
+                "enabledInFile": false, "actionsInFile": false, "hasPassphrase": false, "triggerable": 193,
+                "detail": "", "service": "", "port": 2942},
   "keys": {"ok": true, "binds": 241, "custom": 12, "cleared": 0, "focus": false, "adminMismatch": false,
            "dryRun": false, "needProfile": 25, "profileInstalled": false},
   "devices": [{"id", "name", "kind", "local", "online", "lastSeen"}],
@@ -286,6 +339,25 @@ Notes on the fields:
   active install's version is 5.0 or newer, or the game answered the stream or
   listed actions; `false` for an older version; `null` when it can't be told
   (no install, no version).
+- `telemetry.triggerable` is the size of the game's current action list (0
+  until the character is in the world). `telemetry.detail` is one word for
+  what else is worth a sentence, most important first, or `""`:
+  `unsupported` (what answers on the port sent a frame over 64 KiB, far
+  bigger than the game's; the core dropped the connection and tries again a
+  minute later, and `state` reads `disabled`), `no-service` (this session's
+  `Game.log` says `<GRPC Server> No services configured`: this build of the
+  game has no telemetry service), `external` (the service accepts connections
+  from the whole network: `grpc.client.server.external` in `user.cfg`, or the
+  log says it listens on every interface), `actions-paused` (the game left a
+  press unanswered and presses go by keys for a while, section 5),
+  `no-actions-yet` (live, but the game lists no actions yet). The Bridge
+  translates them. `telemetry.service` is what this session's `Game.log` says
+  about the service: `""` (nothing yet), `running`, `none` or `stopped`.
+  `telemetry.port` is the port on 127.0.0.1 the core connects to: the one in
+  this session's `Game.log` (`<GameTelemetry> Local services server is
+  running on 127.0.0.1:N`), else `grpc.client.server.port` in `user.cfg`, else
+  2942. The log is followed only while the game runs, reading only what was
+  added; it is never written.
 - `keys.binds` counts catalog actions SpoolUp can press by keys, `custom` those
   bound by the player, `cleared` those the player unbound; `keys.adminMismatch`
   is true when the game runs as administrator and SpoolUp does not (Windows
@@ -330,9 +402,13 @@ unknown id):
 - `POST /api/bridge/devices/revoke {"id"}` (its open connections close with `4401`),
   `…/devices/rename {"id", "name"}` (1 to 40 characters)
 - `POST /api/bridge/telemetry/enable {"channel"}` adds the documented telemetry lines to that
-  channel's `user.cfg` (only on this click; a backup is kept) → `{"ok", "changed", "backup"}`;
-  `…/telemetry/disable {"channel"}`. An empty channel means the active install (the running
-  one, else the first).
+  channel's `user.cfg` (only on this click; a backup is kept) → `{"ok", "changed", "backup",
+  "warning"}`; `warning` is a sentence (also in the log) when the file already sets
+  `grpc.client.server.external = 1`. `…/telemetry/disable {"channel"}` removes every SpoolUp
+  block in the file. An empty channel means the active install (the running one, else the
+  first). Both refuse (`500` with a sentence) a `user.cfg` that is a link or has a second name
+  (players link one between channels; rewriting it would cut the tie, so the sentence lists the
+  lines to add by hand) and one saved as UTF-16, with or without its byte-order mark.
 - `POST /api/bridge/profile/install {"channel"}` writes the "SpoolUp Keyboard" control profile
   to `<install>\USER\Client\0\Controls\Mappings\SpoolUp-Keyboard.xml`, the folder the game
   imports profiles from, and nowhere else → `{"ok", "path", "added", "kept", "moved":

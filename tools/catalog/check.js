@@ -63,7 +63,7 @@ const CATS = ['flight', 'landing', 'power', 'shields', 'weapons', 'targeting', '
 const MODES = ['tap', 'hold', 'timed'];
 const TONES = ['neutral', 'go', 'caution', 'danger'];
 const LANGS = ['es', 'fr', 'de'];
-const FIELDS = ['id', 'label', 'short', 'i18n', 'icon', 'cat', 'mode', 'ms', 'tone', 'keys', 'profileKey', 'map', 'trigger',
+const FIELDS = ['id', 'label', 'short', 'i18n', 'icon', 'cat', 'mode', 'ms', 'tone', 'focus', 'keys', 'profileKey', 'map', 'trigger',
   'state', 'pair', 'voice'];
 const LABEL_MAX = 18, SHORT_MAX = 8;
 const KEYS = /^[a-z0-9_]+(\+[a-z0-9_]+)*$/;
@@ -117,6 +117,9 @@ for (const a of actions) {
   if (a.mode === 'timed' && !(Number.isInteger(a.ms) && a.ms > 0)) err(`${at}: a timed action needs ms`);
   if (a.mode !== 'timed' && a.ms !== undefined) err(`${at}: ms on a ${a.mode} action`);
   if (!TONES.includes(a.tone)) err(`${at}: tone "${a.tone}"`);
+  // focus: the press needs Star Citizen in front even when the game takes it
+  // (PROTOCOL §5). Every danger action has it implicitly; the flag names the others.
+  if (a.focus !== undefined && a.focus !== true) err(`${at}: focus is true or absent`);
 
   if (typeof a.keys !== 'string') err(`${at}: keys must be a string ("" for none)`);
   else if (a.keys && !KEYS.test(a.keys)) err(`${at}: keys "${a.keys}" is not in SpoolUp's key format`);

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -25,6 +26,17 @@ const (
 	servicePath = "/sc.game.telemetry.v1.GameTelemetryService/"
 
 	maxMessage = 4 << 20
+
+	// maxFrame caps one stream frame. The game's are under 1 KiB; anything far
+	// bigger is not the game we know (another program on the port, or a build
+	// whose frames SpoolUp would only choke on), so the stream is dropped.
+	maxFrame = 64 << 10
+	// unsupportedRetry is how long the client waits after such a frame.
+	unsupportedRetry = time.Minute
+	// minFrameGap: at most 60 frames a second reach OnFrame. The game sends
+	// 20 by default; a player who sets a 1 ms interval gets the newest frame
+	// every 1/60 s and the rest are only counted.
+	minFrameGap = time.Second / 60
 
 	// staleAfter: a live game sends a new sequence every 50 ms, so five
 	// seconds without one means it has stopped building frames (paused in a
@@ -71,9 +83,15 @@ const (
 	Live
 	// Stale: the stream is open but no new sequence number for five seconds.
 	Stale
+	// Unsupported: what answers sent a frame far bigger than the game's; the
+	// client tries again a minute later.
+	Unsupported
 )
 
-var statusNames = [...]string{"off", "unavailable", "denied", "connecting", "live", "stale"}
+var statusNames = [...]string{"off", "unavailable", "denied", "connecting", "live", "stale", "unsupported"}
+
+// ErrFrameTooBig ends a stream whose frame is over 64 KiB.
+var ErrFrameTooBig = errors.New("telemetry: a frame far bigger than the game's (over 64 KiB)")
 
 func (s Status) String() string {
 	if s >= 0 && int(s) < len(statusNames) {
@@ -91,10 +109,13 @@ type Options struct {
 	Passphrase func() string
 	// OnStatus is called on every change, one call at a time.
 	OnStatus func(Status)
-	// OnFrame is called on Run's goroutine for every frame with a new
-	// sequence number. The frame and everything it points to are reused for
-	// the next frame: copy what you need (or use Frame.Clone) before
-	// returning, and return quickly, because the stream waits meanwhile.
+	// OnFrame is called for frames with a new sequence number, one call at a
+	// time, at most 60 a second: a frame that comes sooner after the last one
+	// is held back and only the newest held one is delivered, carrying the
+	// events of those it replaced. The frame and everything it points to may
+	// be reused for the next frame: copy what you need (or use Frame.Clone)
+	// before returning, and return quickly, because the stream waits
+	// meanwhile.
 	OnFrame func(*Frame)
 	// Logf receives connection news; nil discards it.
 	Logf func(format string, args ...any)
@@ -120,7 +141,19 @@ type Client struct {
 	frame     Frame
 	buf       []byte
 	badFrames int
+
+	// The frame-rate cap: dmu serializes OnFrame calls between Run and the
+	// timer that delivers a held-back frame.
+	dmu         sync.Mutex
+	lastDeliver time.Time
+	held        *Frame // the newest frame held back, nil when none
+	heldTimer   *time.Timer
+	skipped     atomic.Int64
 }
+
+// Skipped is how many frames were held back and never delivered because a
+// newer one replaced them (the 60-a-second cap).
+func (c *Client) Skipped() int64 { return c.skipped.Load() }
 
 // New makes a Client. It starts Connecting; nothing happens until Run.
 func New(opt Options) *Client {
@@ -224,6 +257,11 @@ func (c *Client) Run(ctx context.Context) {
 		var delay time.Duration
 		code := CodeOf(err)
 		switch {
+		case errors.Is(err, ErrFrameTooBig):
+			c.setStatus(Unsupported)
+			c.logf("telemetry: %v; trying again in a minute", err)
+			quick = 0
+			delay = unsupportedRetry
 		case IsOffline(err):
 			c.setStatus(Off)
 			quick = 0
@@ -326,6 +364,7 @@ func (c *Client) stream(parent context.Context, pass string) (gotFrames bool, er
 	stop := make(chan struct{})
 	defer close(stop)
 	go c.watch(stop, cancel)
+	defer c.flushHeld()
 
 	var (
 		hdr     [5]byte
@@ -343,8 +382,9 @@ func (c *Client) stream(parent context.Context, pass string) (gotFrames bool, er
 			return gotFrames, &RPCError{Code: CodeInternal, Message: "compressed message, but no compression was offered"}
 		}
 		n := binary.BigEndian.Uint32(hdr[1:])
-		if n > maxMessage {
-			return gotFrames, &RPCError{Code: CodeResourceExhausted, Message: fmt.Sprintf("frame of %d bytes", n)}
+		if n > maxFrame {
+			// Unread: the connection is dropped rather than drained.
+			return gotFrames, fmt.Errorf("%w: %d bytes", ErrFrameTooBig, n)
 		}
 		if cap(c.buf) < int(n) {
 			c.buf = make([]byte, n, n+n/2)
@@ -377,9 +417,75 @@ func (c *Client) stream(parent context.Context, pass string) (gotFrames bool, er
 			c.setStatus(Live)
 		}
 		if c.opt.OnFrame != nil {
-			c.opt.OnFrame(&c.frame)
+			c.deliver()
 		}
 	}
+}
+
+// deliver hands c.frame to OnFrame, or holds a copy back when the last frame
+// went out less than minFrameGap ago (see Options.OnFrame).
+func (c *Client) deliver() {
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	now := time.Now()
+	if wait := c.lastDeliver.Add(minFrameGap).Sub(now); wait > 0 {
+		f := c.frame.Clone()
+		if c.held != nil {
+			c.skipped.Add(1)
+			f.Events = mergeEvents(c.held.Events, f.Events)
+		} else {
+			c.heldTimer = time.AfterFunc(wait, c.deliverHeld)
+		}
+		c.held = f
+		return
+	}
+	if c.held != nil {
+		// The held frame is older than this one: only its events still count.
+		c.skipped.Add(1)
+		c.frame.Events = mergeEvents(c.held.Events, c.frame.Events)
+		c.held = nil
+		c.heldTimer.Stop()
+	}
+	c.lastDeliver = now
+	c.opt.OnFrame(&c.frame)
+}
+
+func (c *Client) deliverHeld() {
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	f := c.held
+	if f == nil {
+		return
+	}
+	c.held = nil
+	c.lastDeliver = time.Now()
+	c.opt.OnFrame(f)
+}
+
+// flushHeld delivers a held frame when its stream ends, at once: it is the
+// newest the game sent, and no later one is coming on this stream.
+func (c *Client) flushHeld() {
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	if f := c.held; f != nil {
+		c.held = nil
+		c.heldTimer.Stop()
+		c.lastDeliver = time.Now()
+		c.opt.OnFrame(f)
+	}
+}
+
+// mergeEvents keeps the events of a frame that is replaced, so a death or a
+// spawn between two delivered frames is never lost.
+func mergeEvents(older, newer *EventsFrame) *EventsFrame {
+	if older == nil || len(older.Events) == 0 {
+		return newer
+	}
+	out := &EventsFrame{Events: append([]GameEvent(nil), older.Events...)}
+	if newer != nil {
+		out.Events = append(out.Events, newer.Events...)
+	}
+	return out
 }
 
 // watch marks the link Stale and drops a silent connection; see staleAfter

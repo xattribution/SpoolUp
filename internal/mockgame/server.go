@@ -36,6 +36,9 @@ type Options struct {
 	// NoDebug leaves GameFrame.debug out, as with
 	// server.game.telemetry.debug.displayinfo = 0.
 	NoDebug bool
+	// Unspawned starts on the loading screen with no character, as the game
+	// does after it connects: the action list is empty until Spawn.
+	Unspawned bool
 	// Logf receives one line per TriggerGameAction and per stream; nil
 	// discards them.
 	Logf func(format string, args ...any)
@@ -55,6 +58,8 @@ type Server struct {
 	mu        sync.Mutex
 	pass      string
 	actions   bool
+	listEmpty bool
+	listCalls int
 	fails     []time.Time
 	throttled time.Time
 	tick      chan struct{} // closed and replaced on every tick
@@ -98,6 +103,12 @@ func Start(addr string, opt Options) (*Server, error) {
 		actions:  opt.Actions,
 		tick:     make(chan struct{}),
 	}
+	if opt.Unspawned {
+		sim.Set(func(w *World) {
+			w.GameState, w.HasActor = telemetry.Loading, false
+			w.events = nil
+		})
+	}
 	var protos http.Protocols
 	protos.SetUnencryptedHTTP2(true)
 	s.srv = &http.Server{Handler: s, Protocols: &protos, ReadHeaderTimeout: 10 * time.Second}
@@ -119,6 +130,30 @@ func (s *Server) SetPassphrase(p string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pass = p
+}
+
+// Spawn puts the character into the world: the game state becomes IN_GAME,
+// the actor appears and the frame carries ACTOR_SPAWN.
+func (s *Server) Spawn() {
+	s.sim.Set(func(w *World) {
+		w.GameState, w.HasActor = telemetry.InGame, true
+		w.Event(telemetry.EventSpawn)
+	})
+}
+
+// SetListEmpty makes ListTriggerableActions answer an empty list even in
+// the world, as the game does for a while after spawning.
+func (s *Server) SetListEmpty(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listEmpty = on
+}
+
+// ListCalls is how many times ListTriggerableActions was asked.
+func (s *Server) ListCalls() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.listCalls
 }
 
 // SetActions turns TriggerGameAction on or off.
@@ -360,6 +395,16 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request) {
 func (s *Server) serveList(w http.ResponseWriter, r *http.Request) {
 	if code, msg := s.authorize(r); code != telemetry.CodeOK {
 		trailersOnly(w, code, msg)
+		return
+	}
+	s.mu.Lock()
+	s.listCalls++
+	empty := s.listEmpty
+	s.mu.Unlock()
+	// Like the game: nothing is triggerable until the character is in the world.
+	w0 := s.sim.Snapshot()
+	if empty || w0.GameState != telemetry.InGame || !w0.HasActor {
+		s.serveUnary(w, &telemetry.ListActionsResponse{})
 		return
 	}
 	s.serveUnary(w, &telemetry.ListActionsResponse{Actions: actionList})

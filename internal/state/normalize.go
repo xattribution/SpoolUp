@@ -1,18 +1,43 @@
 package state
 
 import (
+	"math"
+	"time"
+
 	"spoolup/internal/telemetry"
+)
+
+// SubFrameGrace is how long a part of the frame (game, actor, vehicle,
+// weapons) may be missing before what it said becomes unknown. Recordings of
+// real sessions show single frames without a part the next frame has again;
+// without the grace the ship would blink out of the deck for a frame.
+// Leaving the seat or dying clears the ship at once: those are events, not
+// a missing part.
+const SubFrameGrace = 3 * time.Second
+
+// The parts of a frame, for SubFrameGrace.
+const (
+	partGame = iota
+	partActor
+	partVehicle
+	partWeapons
+	numParts
 )
 
 // Normalizer turns telemetry frames into the tree. It remembers what a single
 // frame can't say: the tracked contract's details (the game sends them only
-// when the contract's revision changes) and death (an event, latched until
-// the player spawns again).
+// when the contract's revision changes), death (an event, latched until the
+// player spawns again) and when each part of the frame was last seen.
 type Normalizer struct {
 	contractRev  uint32
 	haveContract bool
 	contract     contractDetails
 	dead, downed bool
+
+	seen [numParts]time.Time
+	// forced has a bit per part the last frame cleared on purpose (an event,
+	// or missing for SubFrameGrace): the Store shows that at once.
+	forced uint8
 }
 
 type contractDetails struct {
@@ -30,29 +55,82 @@ const frameLo, frameHi = GameMode, NumLeaves
 
 // FromFrame writes f into t's game, me, ship and weapons leaves (link and
 // assumed are the core's own and are left alone). A part the frame lacks
-// becomes unknown. Nothing in f is kept after it returns except strings,
-// which never change; lists are copied when they differ from t's.
-func (n *Normalizer) FromFrame(f *telemetry.Frame, t *Table) {
+// becomes unknown at once. Nothing in f is kept after it returns except
+// strings, which never change; lists are copied when they differ from t's.
+func (n *Normalizer) FromFrame(f *telemetry.Frame, t *Table) { n.FromFrameAt(f, t, time.Time{}) }
+
+// FromFrameAt is FromFrame at a time: a part the frame lacks keeps its
+// values until it has been missing for SubFrameGrace, unless an event (the
+// player left the seat or died) says it is gone. A zero now has no grace.
+func (n *Normalizer) FromFrameAt(f *telemetry.Frame, t *Table, now time.Time) {
+	n.forced = 0
+	gone := false // the player left the seat or died: the ship is gone now
 	if f.Events != nil {
 		for _, e := range f.Events.Events {
 			switch e.Type {
 			case telemetry.EventDead:
 				n.dead, n.downed = true, false
+				gone = true
 			case telemetry.EventDowned:
 				n.downed = true
 			case telemetry.EventSpawn, telemetry.EventRespawn:
 				n.dead, n.downed = false, false
+			case telemetry.EventLeaveSeat:
+				gone = true
 			}
 		}
 	}
-	n.game(f.Game, t)
-	n.actor(f.Actor, t)
+	if n.keep(partGame, f.Game != nil, false, now) {
+		n.game(f.Game, t)
+	}
+	hasActor := f.Actor != nil && f.Actor.State != nil
+	if n.keep(partActor, hasActor, false, now) {
+		n.actor(f.Actor, t)
+	} else if n.dead || n.downed {
+		// a death or a fall comes as an event even while the actor part is late
+		t.setBool(MeDead, n.dead)
+		t.setBool(MeDowned, n.downed)
+	}
 	var vs *telemetry.VehicleState
 	if f.Vehicle != nil {
 		vs = f.Vehicle.State
 	}
-	n.vehicle(vs, t)
-	n.weapons(f.Weapons, t)
+	if n.keep(partVehicle, vs != nil, gone, now) {
+		n.vehicle(vs, t)
+		// In a manned turret the turret's own light amplification is the one
+		// the player toggles.
+		if vs != nil && f.Turret != nil {
+			t.setBool(ShipIfcsLamp, f.Turret.LightAmplification)
+		}
+	}
+	if n.keep(partWeapons, f.Weapons != nil, gone, now) {
+		n.weapons(f.Weapons, t)
+	}
+}
+
+// keep decides whether a part is written this frame: it is when the frame
+// has it, and when it has been missing too long or an event cleared it (then
+// it is written as missing, which clears it, and marked forced). It isn't
+// while it has been missing for less than SubFrameGrace.
+func (n *Normalizer) keep(part int, has, cleared bool, now time.Time) bool {
+	switch {
+	case has:
+		n.seen[part] = now
+		return true
+	case cleared, now.IsZero(), n.seen[part].IsZero(), now.Sub(n.seen[part]) >= SubFrameGrace:
+		n.forced |= 1 << part
+		n.seen[part] = time.Time{}
+		return true
+	}
+	return false
+}
+
+// partLeaves is the range of leaves each part writes.
+var partLeaves = [numParts][2]int{
+	partGame:    {GameMode, GameShard + 1},
+	partActor:   {MeName, MeContractEnds + 1},
+	partVehicle: {ShipName, ShipIfcsLamp + 1},
+	partWeapons: {WeaponsPreset, WeaponsCMNoise + 1},
 }
 
 // Clear makes every frame leaf unknown: telemetry went off.
@@ -104,13 +182,40 @@ func (n *Normalizer) game(g *telemetry.GameFrame, t *Table) {
 	}
 }
 
-// gaugeRatio is a gauge as 0..1, or unknown when the game sent none.
-func setGauge(t *Table, leaf int, g *telemetry.Gauge) {
-	if g == nil || g.Max <= 0 {
+// setGauge stores a gauge as 0..1, or unknown when the game sent none. A
+// gauge without a maximum (absent or 0) is read against fallbackMax, the
+// scale the game uses for it (health in percent, oxygen as a fraction);
+// without one it is unknown.
+func setGauge(t *Table, leaf int, g *telemetry.Gauge, fallbackMax float64) {
+	if g == nil {
 		t.clear(leaf)
 		return
 	}
-	t.setNum(leaf, float64(g.Ratio()))
+	max := float64(g.Max)
+	if !(max > 0) || !sane(max) {
+		max = fallbackMax
+	}
+	if max <= 0 || !sane(float64(g.Current)) {
+		t.clear(leaf)
+		return
+	}
+	setRatio(t, leaf, float64(g.Current)/max)
+}
+
+// absurd is where a float stops being a reading: the game fills a value it
+// can't measure (radar altitude in space) with float32's largest number.
+const absurd = 3e38
+
+// sane reports whether v is a real reading: not NaN, not infinite, not absurd.
+func sane(v float64) bool { return !math.IsNaN(v) && math.Abs(v) < absurd }
+
+// setRatio stores a 0..1 ratio, clamped, or unknown when it isn't a reading.
+func setRatio(t *Table, leaf int, v float64) {
+	if !sane(v) {
+		t.clear(leaf)
+		return
+	}
+	t.setNum(leaf, min(max(v, 0), 1))
 }
 
 var locoNames = [...]string{telemetry.OnFoot: "foot", telemetry.EVA: "eva", telemetry.Seated: "seat"}
@@ -158,10 +263,10 @@ func (n *Normalizer) actor(a *telemetry.ActorFrame, t *Table) {
 	t.setBool(MeDowned, n.downed)
 
 	if v := a.Vitals; v != nil {
-		setGauge(t, MeHP, v.Health)
-		setGauge(t, MeO2, v.Oxygen)
-		setGauge(t, MeFood, v.Hunger)
-		setGauge(t, MeWater, v.Thirst)
+		setGauge(t, MeHP, v.Health, 100)
+		setGauge(t, MeO2, v.Oxygen, 1)
+		setGauge(t, MeFood, v.Hunger, 0)
+		setGauge(t, MeWater, v.Thirst, 0)
 		if v.BodyTemperature != nil {
 			t.setNum(MeTemp, float64(v.BodyTemperature.Current))
 		} else {
@@ -335,9 +440,9 @@ func (n *Normalizer) vehicle(v *telemetry.VehicleState, t *Table) {
 	}
 	if in != nil {
 		t.setNum(ShipSpeed, float64(in.Speed))
-		t.setNum(ShipH2, float64(in.HydrogenFuel))
+		setRatio(t, ShipH2, float64(in.HydrogenFuel))
 		if in.QuantumFuel != nil {
-			t.setNum(ShipQT, float64(*in.QuantumFuel))
+			setRatio(t, ShipQT, float64(*in.QuantumFuel))
 		} else {
 			t.clear(ShipQT)
 		}
@@ -360,7 +465,7 @@ func (n *Normalizer) vehicle(v *telemetry.VehicleState, t *Table) {
 		if b := in.Boost; b != nil {
 			t.setBool(ShipBoostOn, b.Engaged)
 			t.setNum(ShipBoostOut, float64(b.Output))
-			t.setNum(ShipBoostRes, float64(b.Reserves))
+			setRatio(t, ShipBoostRes, float64(b.Reserves))
 			t.setBool(ShipBoostCrit, b.Critical)
 		} else {
 			for i := ShipBoostOn; i <= ShipBoostCrit; i++ {
@@ -388,13 +493,17 @@ func (n *Normalizer) vehicle(v *telemetry.VehicleState, t *Table) {
 		}
 	}
 	if sh := v.Shields; sh != nil {
-		t.setNum(ShipShieldsLevel, float64(sh.Level))
+		setRatio(t, ShipShieldsLevel, float64(sh.Level))
 		fv := Value{k: vNums}
 		for i, f := range sh.Faces {
 			if i == len(fv.fn) {
 				break
 			}
-			fv.fn[i] = float64(f)
+			if !sane(float64(f)) {
+				fv = Value{}
+				break
+			}
+			fv.fn[i] = min(max(float64(f), 0), 1)
 			fv.fl++
 		}
 		t.v[ShipShieldsFaces] = fv
@@ -403,7 +512,7 @@ func (n *Normalizer) vehicle(v *telemetry.VehicleState, t *Table) {
 		t.clear(ShipShieldsFaces)
 	}
 	if v.Health != nil {
-		t.setNum(ShipHull, float64(*v.Health))
+		setRatio(t, ShipHull, float64(*v.Health))
 	} else {
 		t.clear(ShipHull)
 	}
@@ -416,8 +525,8 @@ func (n *Normalizer) vehicle(v *telemetry.VehicleState, t *Table) {
 	}
 	if q := v.QuantumTravel; q != nil && enumName(qNames[:], q.State) != "" {
 		t.setStr(ShipQState, enumName(qNames[:], q.State))
-		t.setNum(ShipQSpool, float64(q.SpoolRatio))
-		t.setNum(ShipQCal, float64(q.CalibrationRatio))
+		setRatio(t, ShipQSpool, float64(q.SpoolRatio))
+		setRatio(t, ShipQCal, float64(q.CalibrationRatio))
 		if q.Destination != nil && q.Destination.DisplayName != "" {
 			t.setStr(ShipQDest, q.Destination.DisplayName)
 		} else {

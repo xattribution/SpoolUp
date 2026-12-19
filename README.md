@@ -142,7 +142,13 @@ because of what the game reports. A press reaches the game in one of two ways:
 1. **Through the game's own API.** When live data is on and the game lists the
    action as one a client may trigger, SpoolUp asks the game to do it
    (`TriggerGameAction`). No keys are involved, and Star Citizen doesn't need
-   to be the window in front.
+   to be the window in front, except for the dangerous actions (eject,
+   self-destruct, emergency exit, engaging the quantum drive and the other
+   red buttons), which need it in front either way. When the game answers
+   that it did nothing (the action isn't active from your seat, or it
+   failed), SpoolUp presses your keybind for it once instead, and keeps using
+   the keybind for it until the game restarts. When the game's answer is
+   unclear, nothing is pressed a second time.
 2. **Through your own keybind.** Otherwise SpoolUp presses the key you bound
    to that action in Star Citizen (or the game's default key), once, with
    Windows' `SendInput`, and **only while Star Citizen is the window in
@@ -158,7 +164,8 @@ memory, inject anything, hook into the game or talk to its servers. The only
 game files it reads are your keybinds (`actionmaps.xml`), the telemetry
 settings and passphrase (`user.cfg` and your profile's `attributes.xml`) and
 the version (`build_manifest.id`); to find the game it also reads the RSI
-Launcher's log. It writes game files only when you click for it:
+Launcher's log, and while the game runs, the new lines of its `Game.log` (for
+the telemetry service's port). It writes game files only when you click for it:
 
 - **Turn on live data** adds the telemetry lines at the end of the game's
   `user.cfg`, between two SpoolUp comment lines, after saving a timestamped
@@ -168,6 +175,8 @@ Launcher's log. It writes game files only when you click for it:
   actions that have no default key, which you then load in the game yourself
   (Options → Keybindings → Advanced Controls Customization → Control
   Profiles). **Remove profile** deletes the file.
+- **`SpoolUp.exe --undo-game-setup`** takes both back for every copy of the
+  game it finds, and prints what it did (see Troubleshooting).
 
 **Devices must be paired.** A device pairs by scanning the QR code (a one-time
 code that expires after 10 minutes) or by being approved on the PC with a
@@ -208,9 +217,20 @@ common ones:
   only at the next game start, and the game must be the copy SpoolUp found
   (Settings → **Game folder**). In game you can check **Options → Comms, FOIP,
   VR & Head Tracking → Game Telemetry**.
-- **"Star Citizen isn't in front" on the deck:** the action has no API route,
-  so SpoolUp presses its key, and only while the game is the window in front.
-  Click into the game.
+- **"This build has no live data":** the game's own log says this version of
+  Star Citizen has no telemetry service. Nothing to fix on your side; SpoolUp
+  presses your keybinds.
+- **"user.cfg is linked to another file":** you share one `user.cfg` between
+  game channels with a link, and SpoolUp won't break it. Add the three lines
+  the message lists to the end of that file yourself.
+- **"Star Citizen isn't in front" on the deck:** the action has no API route
+  (or is one of the dangerous ones), so SpoolUp presses its key, and only
+  while the game is the window in front. Click into the game.
+- **Uninstalling, or taking back what SpoolUp changed in the game:** run
+  `SpoolUp.exe --undo-game-setup` from a terminal. It removes SpoolUp's lines
+  from every copy's `user.cfg` and the SpoolUp keybind profile file, leaves
+  everything else alone, prints what it did, and works whether SpoolUp is
+  running or not.
 - **"No key bound":** the action has no key. Bind one in the
   game, or click **Install keybind profile** in the SpoolUp window.
 - **Anything else:** click **Copy diagnostics** in the SpoolUp window and paste

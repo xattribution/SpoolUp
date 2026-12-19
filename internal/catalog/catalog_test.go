@@ -93,3 +93,20 @@ func TestRejects(t *testing.T) {
 		t.Fatalf("rev %q", c.Rev())
 	}
 }
+
+func TestFocusActions(t *testing.T) {
+	c := load(t)
+	for _, id := range []string{"v_eject", "v_self_destruct", "v_emergency_exit", "v_toggle_qdrive_engagement", "v_power_set_off"} {
+		if a := c.Get(id); a == nil || !a.Focus {
+			t.Errorf("%s should need Star Citizen in front", id)
+		}
+	}
+	for _, a := range c.Actions() {
+		if a.Tone == "danger" && !a.Focus {
+			t.Errorf("%s is danger without focus", a.ID)
+		}
+	}
+	if c.Get("v_lights").Focus || c.Get("v_toggle_landing_system").Focus {
+		t.Error("ordinary actions need no focus")
+	}
+}

@@ -4,13 +4,18 @@
 //
 //  1. When telemetry is live, the game's trigger actions are on and the game
 //     lists the action, Press asks the game to do it (TriggerGameAction).
-//     No keys, no focus needed.
+//     No keys and, except for the catalog's focus actions (eject,
+//     self-destruct…), no focus needed.
 //  2. Otherwise it presses the player's own bind for the action with the key
-//     sender, and only while Star Citizen is the window in front.
+//     sender, and only while Star Citizen is the window in front. This is
+//     also where a press goes when the game answered that it did nothing
+//     (MAP_INACTIVE, FAILED, UNKNOWN_ACTION).
 //  3. Otherwise the press is refused: unbound, or offline.
 //
 // One Press is one press. Nothing here repeats, chains or times presses; a
-// hold is let go when its device lets go, disconnects or goes silent.
+// press goes by keys after the game only when the game said it did nothing,
+// never after an answer that may hide a press (a timeout). A hold is let go
+// when its device lets go, disconnects or goes silent.
 package dispatch
 
 import (
@@ -63,6 +68,22 @@ type Result struct {
 // fixed time, and the game caps it at ten seconds too.
 const MaxGameHold = 10 * time.Second
 
+// TriggerTimeout is one press's call to the game. The game answers on
+// loopback in milliseconds; past this the press is answered `unknown`
+// rather than keeping the player waiting.
+const TriggerTimeout = 1500 * time.Millisecond
+
+// After an answer that leaves it open whether the game acted (a timeout, a
+// connection lost after the request went out, a status SpoolUp can't read),
+// every press goes by keys for PauseFirst, doubling with each such answer up
+// to PauseMax. A clean answer from the game starts the count over. A game
+// that lists actions and answers none would otherwise make every press wait
+// out the timeout.
+const (
+	PauseFirst = 30 * time.Second
+	PauseMax   = 8 * time.Minute
+)
+
 // Trigger is the telemetry client's Trigger: one TriggerGameAction call.
 type Trigger func(ctx context.Context, name string, holdMs uint32) (telemetry.TriggerStatus, string, error)
 
@@ -79,6 +100,10 @@ type Options struct {
 	DryRun bool
 	// Focused reports whether Star Citizen is in front (for the dry-run log).
 	Focused func() bool
+	// FocusCheck is the keys path's own focus check, asked at the moment a
+	// focus action (catalog `focus`) would go to the game; nil skips it (a
+	// dry run).
+	FocusCheck func() bool
 	// GameRunning reports whether the game's process runs; nil means never.
 	GameRunning func() bool
 	// OnPress is told about every press that reached the game (once per press:
@@ -117,6 +142,16 @@ type Dispatcher struct {
 	bindStats   BindStats
 	gameHolds   map[holdKey]time.Time
 	buckets     map[string]*bucket
+
+	// byKeys: actions the game answered MAP_INACTIVE or FAILED for in this
+	// game session, which go by keys until the session ends. Field reports:
+	// mobiGlas, the Star Map, visor wipe and emotes answer MAP_INACTIVE from
+	// a seat, and the door, lock and port actions FAILED on several ships,
+	// while their keys worked.
+	byKeys map[string]bool
+	// pauseUntil: presses go by keys until then (see PauseFirst).
+	pauseUntil time.Time
+	pauseLen   time.Duration
 }
 
 // BindStats summarize the player's binds for the Bridge.
@@ -141,9 +176,54 @@ func New(o Options) *Dispatcher {
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	d := &Dispatcher{o: o, gameHolds: map[holdKey]time.Time{}, buckets: map[string]*bucket{}}
+	d := &Dispatcher{o: o, gameHolds: map[holdKey]time.Time{}, buckets: map[string]*bucket{}, byKeys: map[string]bool{}}
 	d.SetBinds(nil, nil)
 	return d
+}
+
+// NewSession forgets which actions go by keys because the game did nothing
+// with them: the telemetry stream reconnected, or the game restarted. A
+// restart also ends a pause after an unclear answer.
+func (d *Dispatcher) NewSession(gameRestarted bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	clear(d.byKeys)
+	if gameRestarted {
+		d.pauseUntil, d.pauseLen = time.Time{}, 0
+	}
+}
+
+// Paused reports whether presses go by keys for now after an unclear answer
+// from the game, and until when.
+func (d *Dispatcher) Paused() (bool, time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.o.Now().Before(d.pauseUntil), d.pauseUntil
+}
+
+// ByKeys is how many actions go by keys this session because the game did
+// nothing with them.
+func (d *Dispatcher) ByKeys() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return len(d.byKeys)
+}
+
+// gameWay reports whether a press of a would go to the game now; d.mu held.
+func (d *Dispatcher) gameWay(id string) (gameAction, bool) {
+	ga, listed := d.triggerable[id]
+	return ga, listed && d.o.Trigger != nil && d.live && d.actionsOn && !d.byKeys[id] && !d.o.Now().Before(d.pauseUntil)
+}
+
+// gameFocus is the focus check for a focus action on the game path.
+func (d *Dispatcher) gameFocus() bool {
+	return d.o.DryRun || d.o.FocusCheck == nil || d.o.FocusCheck()
+}
+
+func (d *Dispatcher) hasBind(id string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.binds[id].combo.IsZero()
 }
 
 // SetLive tells the dispatcher whether telemetry is live.
@@ -240,12 +320,13 @@ func (d *Dispatcher) Bind(id string) (combo, source string) {
 }
 
 // Listed reports whether a press of the action would go to the game now:
-// telemetry is live, trigger actions are on and the game listed it.
+// telemetry is live, trigger actions are on, the game listed it, and neither
+// the game's earlier answers nor a pause send it by keys.
 func (d *Dispatcher) Listed(id string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	_, ok := d.triggerable[id]
-	return ok && d.live && d.actionsOn && d.o.Trigger != nil
+	_, ok := d.gameWay(id)
+	return ok
 }
 
 // Press is one act. owner identifies who holds what (one connection), so its
@@ -268,11 +349,13 @@ func (d *Dispatcher) Press(ctx context.Context, owner, id string, ph Phase) Resu
 	}
 
 	d.mu.Lock()
-	ga, listed := d.triggerable[a.ID]
-	useGame := d.o.Trigger != nil && d.live && d.actionsOn && listed
+	ga, useGame := d.gameWay(a.ID)
 	d.mu.Unlock()
 
 	if useGame {
+		if a.Focus && !d.gameFocus() {
+			return Result{Via: ViaGame, Err: ErrFocus}
+		}
 		hold := a.Mode == catalog.ModeHold && ph == Down
 		switch {
 		case hold && ga.holdable:
@@ -290,17 +373,45 @@ func (d *Dispatcher) Press(ctx context.Context, owner, id string, ph Phase) Resu
 			if a.Mode == catalog.ModeTimed && ga.holdable {
 				ms = uint32(a.MS)
 			}
-			if r, fallback := d.trigger(ctx, owner, a, ms); !fallback {
+			r, fallback, remember := d.trigger(ctx, owner, a, ms)
+			if !fallback {
 				return r
+			}
+			if r.Err != "" {
+				// The game said it did nothing. Its keys go instead, once,
+				// when the player has a bind; otherwise its answer stands.
+				if !d.hasBind(a.ID) {
+					return r
+				}
+				if remember {
+					d.goByKeys(a, r.Err)
+				}
 			}
 		}
 	}
 	return d.pressKeys(owner, a, ph)
 }
 
-// trigger calls TriggerGameAction once. fallback is true when the game did
-// nothing and the keys path may try instead.
-func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Action, holdMs uint32) (r Result, fallback bool) {
+// goByKeys sends a's later presses by keys for the rest of the session.
+func (d *Dispatcher) goByKeys(a *catalog.Action, why string) {
+	d.mu.Lock()
+	known := d.byKeys[a.ID]
+	d.byKeys[a.ID] = true
+	d.mu.Unlock()
+	if !known {
+		d.o.Logf("press: the game did nothing with %s (%s); it goes by keys until the game restarts", a.ID, why)
+	}
+}
+
+// trigger calls TriggerGameAction once. fallback is true when the game
+// proved it did nothing, so the keys path may try instead: with r.Err set
+// (MAP_INACTIVE, FAILED) that is the answer when no bind resolves, and
+// remember says the action should go by keys from now on; with r.Err empty
+// (the call never reached the game, or the game doesn't know the action)
+// the keys path answers whatever it does.
+func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Action, holdMs uint32) (r Result, fallback, remember bool) {
+	ctx, cancel := context.WithTimeout(ctx, TriggerTimeout)
+	defer cancel()
 	st, msg, err := d.o.Trigger(ctx, a.ID, holdMs)
 	if err != nil {
 		switch code := telemetry.CodeOf(err); {
@@ -311,34 +422,77 @@ func (d *Dispatcher) trigger(ctx context.Context, owner string, a *catalog.Actio
 			d.actionsOn = false
 			d.mu.Unlock()
 			d.o.Logf("press: the game refuses trigger actions; using keys")
-			return Result{}, true
+			return Result{}, true, false
 		case telemetry.IsOffline(err), code == telemetry.CodeUnauthenticated, code == telemetry.CodeUnavailable:
-			return Result{}, true // it never reached the game
+			return Result{}, true, false // it never reached the game
 		default:
 			// It may have reached the game (a timeout): pressing keys too
 			// could make it twice.
-			d.o.Logf("press: %s: %v", a.ID, err)
-			return Result{Via: ViaGame, Err: ErrUnknown}, false
+			d.unclear(a, err.Error())
+			return Result{Via: ViaGame, Err: ErrUnknown}, false, false
 		}
 	}
 	switch st {
 	case telemetry.TriggerOK:
+		d.clean()
 		if d.o.OnPress != nil {
 			d.o.OnPress(owner, a)
 		}
-		return Result{OK: true, Via: ViaGame}, false
+		return Result{OK: true, Via: ViaGame}, false, false
 	case telemetry.TriggerFiltered:
-		return Result{Via: ViaGame, Err: ErrFiltered}, false
-	case telemetry.TriggerMapInactive:
-		return Result{Via: ViaGame, Err: ErrInactive}, false
+		// A menu or a cutscene has the game: its keys would land there too.
+		d.clean()
+		return Result{Via: ViaGame, Err: ErrFiltered}, false, false
 	case telemetry.TriggerRateLimited:
-		return Result{Via: ViaGame, Err: ErrRate}, false
-	case telemetry.TriggerUnknownAction, telemetry.TriggerHoldNotAllowed:
-		// The game's list was out of date; the keys path may know it.
-		return Result{}, true
+		d.clean()
+		return Result{Via: ViaGame, Err: ErrRate}, false, false
+	case telemetry.TriggerMapInactive:
+		d.clean()
+		return Result{Via: ViaGame, Err: ErrInactive}, true, true
+	case telemetry.TriggerFailed:
+		d.clean()
+		d.o.Logf("press: %s: the game answered FAILED %s", a.ID, msg)
+		return Result{Via: ViaGame, Err: ErrUnknown}, true, true
+	case telemetry.TriggerUnknownAction:
+		// The game's list was out of date: it isn't listed any more.
+		d.clean()
+		d.mu.Lock()
+		delete(d.triggerable, a.ID)
+		d.mu.Unlock()
+		return Result{}, true, false
+	case telemetry.TriggerHoldNotAllowed:
+		d.clean()
+		d.mu.Lock()
+		if ga, ok := d.triggerable[a.ID]; ok {
+			ga.holdable = false
+			d.triggerable[a.ID] = ga
+		}
+		d.mu.Unlock()
+		return Result{}, true, false
 	}
-	d.o.Logf("press: %s: the game answered %s %s", a.ID, st, msg)
-	return Result{Via: ViaGame, Err: ErrUnknown}, false
+	d.unclear(a, "the game answered "+st.String()+" "+msg)
+	return Result{Via: ViaGame, Err: ErrUnknown}, false, false
+}
+
+// unclear starts or lengthens the pause after an answer that may hide a press.
+func (d *Dispatcher) unclear(a *catalog.Action, why string) {
+	d.mu.Lock()
+	if d.pauseLen == 0 {
+		d.pauseLen = PauseFirst
+	} else {
+		d.pauseLen = min(d.pauseLen*2, PauseMax)
+	}
+	d.pauseUntil = d.o.Now().Add(d.pauseLen)
+	n := d.pauseLen
+	d.mu.Unlock()
+	d.o.Logf("press: %s: no clear answer from the game (%s); presses go by keys for %s", a.ID, why, n)
+}
+
+// clean notes a clear answer from the game: the next pause starts short again.
+func (d *Dispatcher) clean() {
+	d.mu.Lock()
+	d.pauseLen = 0
+	d.mu.Unlock()
 }
 
 func (d *Dispatcher) pressKeys(owner string, a *catalog.Action, ph Phase) Result {
@@ -404,10 +558,21 @@ func (d *Dispatcher) release(ctx context.Context, owner string, a *catalog.Actio
 		if n == 0 {
 			n = 1
 		}
-		r, fallback := d.trigger(ctx, owner, a, n)
+		// The hold is sent now, so the focus check is now too.
+		if a.Focus && !d.gameFocus() {
+			return Result{Via: ViaGame, Err: ErrFocus}
+		}
+		r, fallback, remember := d.trigger(ctx, owner, a, n)
 		if fallback {
 			// The game can't take it now; a hold made of keys would start
-			// only at the release, which is not what the player did.
+			// only at the release, which is not what the player did. The
+			// next hold goes by keys from the start when the game said so.
+			if remember && d.hasBind(a.ID) {
+				d.goByKeys(a, r.Err)
+			}
+			if r.Err != "" {
+				return r
+			}
 			return Result{Via: ViaGame, Err: ErrOffline}
 		}
 		return r

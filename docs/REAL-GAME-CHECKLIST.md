@@ -52,6 +52,13 @@ anywhere.
 - [ ] `--diagnose`: `user.cfg: telemetry on yes, actions on yes, port 2942`.
 - [ ] **Undo** removes exactly the block (compare with your copy), then turn it
       on again.
+- [ ] Edge cases, on a copy of the channel folder or with your own `user.cfg`
+      saved: a `user.cfg` that is a hard or symbolic link (`mklink /H`,
+      `mklink`) is refused with a sentence listing the three lines to add by
+      hand, and neither file changes; a file saved as UTF-16 (Notepad "UTF-16
+      LE") is refused; with `grpc.client.server.external = 1` in the file,
+      **Turn on live data** goes through and the Activity log shows the warning
+      about the whole network.
 
 ## 2. The passphrase
 
@@ -74,8 +81,18 @@ profile first, else from `user.cfg`.
 ## 3. The stream goes live
 
 - [ ] Bridge: the game node shows **Live data**; the headline "Star Citizen is
-      live". Log: `telemetry: live, <N> game actions`. `--diagnose`:
-      `Telemetry: live`.
+      live". Log: `telemetry: live, <N> game actions` (at the menu first
+      `the game lists no actions yet`). `--diagnose`: `Telemetry: live`.
+- [ ] `Game.log` (in the channel folder): find `Local services server is
+      running on 127.0.0.1:<port>`. SpoolUp's log says `Game.log: the game's
+      telemetry service is running on port <port>`, and `/api/bridge/status`
+      has `telemetry.service: "running"` and the same `telemetry.port`. Set
+      `grpc.client.server.port = 2950` in `user.cfg`, restart the game: both
+      follow to 2950. (Remove the line after.) Note the exact log line if it
+      differs from the one above.
+- [ ] On a build without the service, `Game.log` has `<GRPC Server> No services
+      configured` and the Bridge's live-data row says this build has no
+      telemetry service instead of offering to turn it on.
 - [ ] On a deck: `link.game` is `frontend` at the menu, `loading`, then
       `ingame`; frame rate and ping show (Debug Info).
 - [ ] In game, on foot: health, oxygen, location path, jurisdiction and
@@ -83,7 +100,19 @@ profile first, else from `user.cfg`.
       `ship` appears (name, gear, power, shields, quantum), and goes away when
       you leave the seat. Compare a few values with the in-game HUD.
 - [ ] Nothing that the game doesn't send shows as "off": unknown readouts look
-      unknown.
+      unknown. In space, far from ground, radar altitude is unknown (not
+      340282346638528859811704183484516925440). Health and oxygen read as
+      ratios that match the HUD (if health reads 1 % of the HUD's, the game
+      sends it without a maximum on a different scale: note it).
+- [ ] No lamp flickers for one frame: watch gear, landed, master mode and a
+      weapon's ready lamp through a landing and a fight. A value that changes
+      shows within about 150 ms; your own gear press shows on the first frame.
+- [ ] A part the game drops for a frame doesn't blink: `ship` stays while you
+      sit; it goes at once when you leave the seat or die, and otherwise 3 s
+      after the game stops sending it.
+- [ ] In a manned turret, the light amplification lamp follows the turret's
+      toggle (if the game sends no vehicle part to a gunner, there is no
+      `ship` and no lamp: note which).
 - [ ] Quit the game: telemetry goes `off`, readouts go unknown, the deck says
       the game isn't running.
 
@@ -95,9 +124,14 @@ profile first, else from `user.cfg`.
       (`node tools/catalog/triggerable.js <actions.toml>`) and add them to
       `data/actions.json`.
 - [ ] Bridge: "Readouts are live and <N> actions work without keys."
-- [ ] If `N` is 0 while live: Game Telemetry Actions is off in game (the game
-      answers `PERMISSION_DENIED`; the log says `press: the game refuses
-      trigger actions; using keys`).
+- [ ] At the menu and while loading, `N` is 0 and the live-data row says the
+      game takes actions once your character is in the world. When the
+      character spawns, `N` goes up within a second or two (asked on IN_GAME,
+      on the spawn event and when the actor first appears; then every 20 s
+      while still 0). Note how long after spawning the list fills.
+- [ ] If `N` stays 0 in the world: Game Telemetry Actions is off in game (the
+      game answers `PERMISSION_DENIED` to a press; the log says `press: the
+      game refuses trigger actions; using keys`).
 
 ## 5. A triggerable action without focus (landing gear)
 
@@ -108,8 +142,28 @@ profile first, else from `user.cfg`.
       "isn't in front" refusal.
 - [ ] Tap it again quickly twice: the game rate-limits the same action within
       200 ms (the deck may show "Too fast"); nothing is pressed twice.
-- [ ] Log: no `press:` warnings. A `the game answered FILTERED` line is
-      expected only with a menu open.
+- [ ] Log: no `press:` warnings. With a menu open the deck says the game
+      refused (`filtered`) and no key is pressed.
+- [ ] No `no clear answer from the game` line. If one appears, every press
+      goes by keys for 30 s (the Bridge row says so), then the game is asked
+      again: note what you pressed and when.
+
+## 5a. When the game does nothing (falls back to your key once)
+
+- [ ] Seated in a ship with Star Citizen **in front**: tap **mobiGlas** (and
+      the Star Map, visor wipe, an emote). Field reports say the game answers
+      `MAP_INACTIVE` from a seat; SpoolUp then presses your key **once**
+      (mobiGlas opens once, not twice) and the log says `the game did nothing
+      with mobiglas (inactive); it goes by keys until the game restarts`.
+      Later taps go straight to keys. Note each action that does this.
+- [ ] Doors, locks and ports (`v_open_all_doors`, `v_lock_all_doors`,
+      `v_toggle_all_portlocks`…): reported to answer `FAILED` on several
+      ships while their keys work. Same check: one key press, one log line,
+      the doors move once. Note the ship.
+- [ ] The same with another window in front: the deck says "Star Citizen
+      isn't in front" and nothing happens (the fallback is focus-checked).
+- [ ] After quitting and restarting the game, the first press of those
+      actions goes to the game again.
 
 ## 6. A keys-only action with and without focus (countermeasures)
 
@@ -136,6 +190,14 @@ profile first, else from `user.cfg`.
 - [ ] With telemetry off (keys path): hold Engage with the game in front; the
       key goes down at the touch and up at release; alt-tab mid-hold releases
       it (`released`, why `focus`).
+- [ ] With telemetry live but **another window in front**: hold Engage. The
+      deck says "Star Citizen isn't in front" and nothing is sent: quantum
+      engage, eject, emergency exit, self-destruct and every danger action
+      need the game in front on the game path too. (Test it with quantum and
+      no target; don't test eject in flight.)
+- [ ] Tap a hold button (Look Behind, push-to-talk) as fast as you can for a
+      few seconds: when you stop, nothing is held (presses of one device are
+      handled in order).
 
 ## 8. Alerts
 
@@ -143,6 +205,9 @@ profile first, else from `user.cfg`.
       **ENTERING ARMISTICE ZONE** coming back.
 - [ ] Take a hit (an NPC, a friend, a collision): **TAKING FIRE**; with shields
       down, **SHIELDS LOW**. Missile lock: **MISSILE INBOUND**.
+- [ ] Lamp alerts (missile, taking fire, the system faults, boost) come about
+      half a second after the lamp lights, and powering the ship up (which
+      tests some lamps) raises none.
 - [ ] The alert shows on every device, sounds and vibrates per the device's
       settings, never covers controls, and never presses anything.
 - [ ] With lights set up (step 11), they go to the alert's severity.
@@ -193,6 +258,14 @@ you try it: SpoolUp connects to whatever answers on the telemetry port no matter
 the version, so `--diagnose` will show `Telemetry:` other than `off` and the
 Bridge may still say the version has no Game Telemetry. Note what happens, and
 don't recommend it to players unless CIG documents it.
+
+## 13. Taking it all back
+
+- [ ] With the game closed, run `SpoolUp.exe --undo-game-setup` in a terminal
+      (SpoolUp may be running or not). It lists every install it found and,
+      for each, whether it removed SpoolUp's lines from `user.cfg` and the
+      `SpoolUp-Keyboard.xml` profile. Compare `user.cfg` with your copy from
+      step 0: only SpoolUp's block is gone. Run it again: nothing to remove.
 
 ## Owner decisions still open
 

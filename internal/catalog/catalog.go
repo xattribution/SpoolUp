@@ -36,6 +36,11 @@ type Action struct {
 	Mode  string `json:"mode"`
 	MS    int    `json:"ms"`
 	Tone  string `json:"tone"`
+	// Focus: even through the game's own action path, a press needs Star
+	// Citizen to be the window in front, so a device in another room can't
+	// eject the pilot while they are alt-tabbed. Set in the file for the
+	// listed actions and at load for every "danger" action.
+	Focus bool `json:"focus"`
 	// Keys is Star Citizen's default keyboard bind, "" when it has none.
 	Keys string `json:"keys"`
 	// ProfileKey is the key SpoolUp's optional keybind profile gives an action
@@ -130,6 +135,9 @@ func Parse(actionsRaw, stationsRaw, triggerableRaw []byte) (*Catalog, error) {
 		if c.byID[a.ID] != nil {
 			errs = append(errs, fmt.Errorf("action %s: listed twice", a.ID))
 			continue
+		}
+		if a.Tone == "danger" {
+			a.Focus = true
 		}
 		c.byID[a.ID] = &a
 		c.actions = append(c.actions, &a)

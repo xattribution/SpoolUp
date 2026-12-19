@@ -27,6 +27,27 @@ reports from the real game are welcome.
   go through `TriggerGameAction`: no keys, and Star Citizen doesn't need to be
   in front. Everything else still presses your own keybind once, only while
   the game is in front.
+- **Dangerous buttons need the game in front** even through the API: eject,
+  self-destruct, emergency exit, engaging the quantum drive and the other red
+  buttons, so a tablet in another room can't eject you while you're
+  alt-tabbed.
+- **When the game does nothing with a press** (the action isn't active from
+  your seat, as with mobiGlas or the Star Map, or it fails, as doors and ports
+  did on several ships), SpoolUp presses your keybind once instead and uses
+  the keybind for that action until the game restarts. When the game doesn't
+  answer clearly, nothing is pressed twice: buttons use your keybinds for a
+  while instead.
+- The game's actions show up once your character is in the world: SpoolUp asks
+  the game again when you spawn instead of once at the menu.
+- **Steadier lamps:** a reading has to hold for a few frames before a lamp
+  changes, a ship that drops out of one frame doesn't blink off, and warning
+  alerts wait half a second, so one odd frame or the ship's lamp test at
+  power-up doesn't set anything off. Your own presses still show at once.
+- Readings the game can't measure (radar altitude in space) show as unknown
+  instead of an absurd number.
+- SpoolUp finds the game's telemetry port in its `Game.log`, says when a build
+  of the game has no telemetry service, and warns when the service is open to
+  your whole network.
 - **Older game versions** work as before, by keys, with the live readouts dark.
 
 ### The new deck and themes
@@ -59,6 +80,10 @@ reports from the real game are welcome.
   the SpoolUp window (the Bridge), which checks the setup and says what to fix.
 - **Turn on live data** with one click: SpoolUp adds the documented telemetry
   settings to the game's `user.cfg`, with a backup, and **Undo** takes them out.
+  A `user.cfg` linked between game channels is left alone (SpoolUp lists the
+  lines to add yourself), and so is one saved as UTF-16.
+- **`SpoolUp.exe --undo-game-setup`** removes SpoolUp's lines from every copy
+  of the game's `user.cfg` and its keybind profile file, and says what it did.
 - **Pairing by approval:** scan the QR code (a one-time code), or approve a
   device on the PC after checking its PIN. Each device has its own token,
   listed and removable in the window. The fixed pairing code is gone.
@@ -101,6 +126,10 @@ reports from the real game are welcome.
   flight, quantum, docking and power controls over; pressing one of those says
   "Not available here". SpoolUp never used the five turret binds 5.0 removed.
 
+- Each device's presses are handled in order, so a quick tap can no longer
+  leave a key held.
+- The core takes at most 60 frames a second from the game and drops a
+  connection that sends frames far bigger than the game's.
 - The core is written in Go with only its standard library; the deck is
   plain ES modules with no build step. The protocol decks and plugins speak is
   documented in `docs/PROTOCOL.md`.

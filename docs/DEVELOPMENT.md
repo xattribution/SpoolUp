@@ -339,6 +339,43 @@ variables → Actions**:
   `release-signing` policy to `main` with yourself as approver, and give a CI
   user's API token to the workflow.
 
+## The game connection
+
+How the core talks to Star Citizen's Game Telemetry service, and why. Much of
+it comes from the owner's earlier SpoolUp 2 game-link branch
+(`gen/sweet-einstein-7mguuf`: `docs/GAMELINK.md` and
+`docs/research/gamelink/DESIGN.md`), which was built from recordings and field
+reports of real sessions; where it and the official SDK docs
+(`telemetry-service.md` and the protos) disagree, the SDK wins.
+
+| what | where | why |
+|---|---|---|
+| The action list is asked for again: on IN_GAME, when an actor or vehicle part first appears while it is empty, on ACTOR_SPAWN/RESPAWN, and every 20 s while live and empty (re-armed on reconnect) | `app/game.go` (`refreshActions`, `retryActions`) | the game lists nothing until the character is in the world, so asking once at connect found an empty list |
+| MAP_INACTIVE and FAILED press the player's bind once (focus-checked) and send that action by keys for the session; UNKNOWN_ACTION leaves the list; FILTERED and RATE_LIMITED stay refusals | `dispatch` (`trigger`, `byKeys`) | field reports: mobiGlas, Star Map, visor wipe and emotes answer MAP_INACTIVE from a seat; doors, locks and ports answered FAILED on several ships while their keys worked |
+| An unclear answer (no answer in 1.5 s, a lost connection after the request, UNSPECIFIED, an unknown status) is `unknown`, never keys, and pauses the game path: keys for 30 s doubling to 8 min, reset by a clear answer or a game restart | `dispatch` (`unclear`, `PauseFirst`) | a press the game may have taken must not be pressed again; a game that lists actions and answers none would otherwise make every press wait out the timeout (the branch's lesson) |
+| `focus` actions (eject, self-destruct, emergency exit, quantum engage, every `danger` action) need Star Citizen in front on the game path too | `catalog` (`Focus`), `dispatch` | a tablet in another room mustn't eject the pilot while they are alt-tabbed |
+| Each connection's acts go through one queue and worker, in order (64 deep, overflow `rate`, a release waits for room) | `app/ws.go` (`actWorker`) | acts ran in a goroutine each, so a quick tap's `up` could run before its `down` and leave a key held for two minutes |
+| Discrete readings settle (3 frames or 150 ms), except right after SpoolUp's own press of the action that changes them; a missing part keeps its values for 3 s, except after leaving the seat or dying | `state/store.go` (`settle`, `Expect`), `state/normalize.go` (`SubFrameGrace`) | recordings show single-frame flickers (landed, crew role, gun readiness) and single frames without a part |
+| Lamp and flag alerts hold 500 ms (`for` in `data/alerts.json`, not code) | `data/alerts.json` | the ship tests some lamps at power-up |
+| NaN, infinities and ≥ 3e38 are unknown; ratios are clamped; a gauge without a max uses the game's scale (health %, oxygen 0..1); the turret's light amplification in a turret | `state/normalize.go`, `state/table.go` | the game fills "can't measure" with float32's maximum (radar altitude in space) |
+| At most 60 frames a second reach the state (the newest is kept, the rest counted, their events carried); a frame over 64 KiB drops the connection for a minute (`unsupported`); the rules run at most 20 times a second | `telemetry/client.go`, `app/game.go` (`evalAlertsSoon`) | the game's frames are under 1 KiB at 20 a second; a misconfigured interval or another program on the port must not flood the core |
+| Game.log is followed (only what was added; a long log as its first megabyte and its end) for the service lines: its port wins over `user.cfg`'s, "No services configured" becomes the Bridge detail `no-service`, listening on every interface a caution | `scfiles/gamelog.go`, `app/game.go` (`followGameLog`) | the branch's `gamelog.js`; builds have moved the port and shipped without the service |
+| `user.cfg`: a link or a file with a second name is refused (the error lists the lines to add by hand), UTF-16 with or without a mark is refused, Disable removes every SpoolUp block, `external = 1` gives a warning | `scfiles/telemetry.go` | players link one `user.cfg` between channels; an atomic rename would cut the tie |
+| `SpoolUp.exe --undo-game-setup` removes SpoolUp's lines and profile file from every install it finds | `app/undo.go`, `cmd/spoolup` | a way back without the window, for uninstalling or support |
+
+The simulated game can start unspawned (`mockgame.Options.Unspawned`, then
+`Server.Spawn()`), answer an empty list on demand (`SetListEmpty`) and count
+list calls (`ListCalls`), for the list tests in `internal/app`.
+
+Not taken from the branch: FILTERED falling back to keys (the SDK says
+FILTERED means a menu or cutscene has the game, where keys would land too), a
+focus check on every game action (only `focus` actions need it: an ordinary
+game action can't land in another window), reading the protocol definitions
+from the game's exe (SpoolUp 3 uses the published protos), a per-action
+allowlist file (the game's own list and the catalog decide), and the trust
+rule that waits for a field to show both values before using it (the official
+schema says which fields exist; unknown stays unknown).
+
 ## The real game
 
 The core has been tested against the simulated game only. The first time a

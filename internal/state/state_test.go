@@ -2,6 +2,7 @@ package state
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -345,9 +346,17 @@ func TestAnalogRateAndDiscreteAtOnce(t *testing.T) {
 	if len(got) != 1 || got[0]["ship.speed"] != 10.0 || got[0]["ship.gear"] != "down" {
 		t.Fatalf("first: %v", got)
 	}
-	// 20 ms later: speed changed (held back), gear changed (at once)
+	// 20 ms later: speed changed (held back), gear changed (settling: the
+	// third frame in a row that says so sends it)
 	clk.add(20 * time.Millisecond)
 	speed, gear = 11, telemetry.Retracting
+	s.ApplyFrame(frame())
+	clk.add(20 * time.Millisecond)
+	s.ApplyFrame(frame())
+	if len(got) != 1 {
+		t.Fatalf("an unsettled gear was sent: %v", got[1:])
+	}
+	clk.add(20 * time.Millisecond)
 	s.ApplyFrame(frame())
 	if len(got) != 2 || got[1]["ship.gear"] != "raising" || got[1]["ship.speed"] != nil {
 		t.Fatalf("second: %v", got)
@@ -374,8 +383,14 @@ func TestAnalogRateAndDiscreteAtOnce(t *testing.T) {
 	if len(got) != 4 || got[3]["ship.speed"] != 12.0 {
 		t.Fatalf("timer: %v", got)
 	}
-	// the ship goes away: one null for the whole subtree
+	// the ship goes away: kept through the grace, then one null for the
+	// whole subtree
 	clk.add(time.Second)
+	s.ApplyFrame(&telemetry.Frame{})
+	if len(got) != 4 {
+		t.Fatalf("the ship went away within its grace: %v", got[4:])
+	}
+	clk.add(SubFrameGrace)
 	s.ApplyFrame(&telemetry.Frame{})
 	if len(got) != 5 || len(got[4]) != 1 || got[4]["ship"] != nil {
 		t.Fatalf("removal: %v", got[4:])
@@ -485,7 +500,9 @@ func TestRulesOverTheTree(t *testing.T) {
 	if len(out) != 0 {
 		t.Fatal(out)
 	}
-	s.ApplyFrame(frame(telemetry.AnnMajorFlashing))
+	for i := 0; i < SettleFrames; i++ {
+		s.ApplyFrame(frame(telemetry.AnnMajorFlashing))
+	}
 	s.Read(func(t *Table) { out = e.Step(t, 2000) })
 	if len(out) != 1 || !out[0].On {
 		t.Fatal(out)
@@ -549,6 +566,156 @@ func BenchmarkFrameSubscribed(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		clk.add(50 * time.Millisecond)
 		s.ApplyFrame(fs[i%len(fs)])
+	}
+}
+
+func gearFrame(g telemetry.DeploymentState, events ...telemetry.GameEventType) *telemetry.Frame {
+	f := &telemetry.Frame{
+		Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{Locomotion: telemetry.Seated}},
+		Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{Name: "S",
+			Flight: &telemetry.VehicleFlight{State: &telemetry.VehicleFlightState{Gear: &g}}}},
+		Weapons: &telemetry.WeaponsFrame{PresetName: "All"},
+	}
+	if len(events) > 0 {
+		f.Events = &telemetry.EventsFrame{}
+		for _, e := range events {
+			f.Events.Events = append(f.Events.Events, telemetry.GameEvent{Type: e})
+		}
+	}
+	return f
+}
+
+func gearOf(s *Store) any {
+	var v rules.Value
+	s.Read(func(t *Table) { v = t.Lookup("ship.gear") })
+	if v.Kind != rules.String {
+		return nil
+	}
+	return v.S
+}
+
+func TestSettling(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	step := func(g telemetry.DeploymentState, want any) {
+		t.Helper()
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(gearFrame(g))
+		if got := gearOf(s); got != want {
+			t.Fatalf("gear %v, want %v", got, want)
+		}
+	}
+	step(telemetry.Deployed, "down") // first sight: at once
+	// one odd frame never shows
+	step(telemetry.Retracted, "down")
+	step(telemetry.Deployed, "down")
+	step(telemetry.Deployed, "down")
+	// three frames in a row do (50 ms apart: the third, not the time, decides)
+	step(telemetry.Retracted, "down")
+	step(telemetry.Retracted, "down")
+	step(telemetry.Retracted, "up")
+	// slow frames: the second agreeing frame 150 ms on is enough
+	clk.add(200 * time.Millisecond)
+	step(telemetry.Deployed, "up")
+	clk.add(100 * time.Millisecond)
+	step(telemetry.Deployed, "down")
+	// after SpoolUp's own press of the gear, the first frame shows it
+	s.Expect("ship.gear")
+	step(telemetry.Retracting, "raising")
+	clk.add(ExpectFor)
+	step(telemetry.Retracted, "raising")
+	step(telemetry.Retracted, "raising")
+	step(telemetry.Retracted, "up")
+	// death is an event: at once
+	clk.add(50 * time.Millisecond)
+	s.ApplyFrame(gearFrame(telemetry.Retracted, telemetry.EventDead))
+	var dead rules.Value
+	s.Read(func(t *Table) { dead = t.Lookup("me.dead") })
+	if !dead.B {
+		t.Fatal("death waited to settle")
+	}
+}
+
+func TestSubFrameGrace(t *testing.T) {
+	clk := newClock()
+	s := NewStore(clk.now)
+	s.ApplyFrame(gearFrame(telemetry.Deployed))
+	onFoot := &telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{Locomotion: telemetry.OnFoot}}}
+	has := func(root string) bool {
+		var v rules.Value
+		s.Read(func(t *Table) { v = t.Lookup(root) })
+		return v.Kind == rules.Object
+	}
+	// a frame without the ship or the guns keeps both for SubFrameGrace
+	for i := 0; i < 50; i++ {
+		clk.add(50 * time.Millisecond)
+		s.ApplyFrame(onFoot)
+	}
+	if !has("ship") || !has("weapons") || gearOf(s) != "down" {
+		t.Fatal("the ship went away within its grace")
+	}
+	clk.add(SubFrameGrace)
+	s.ApplyFrame(onFoot)
+	if has("ship") || has("weapons") {
+		t.Fatal("the ship outlived its grace")
+	}
+	// the ship comes back, then the player leaves the seat: gone at once
+	s.ApplyFrame(gearFrame(telemetry.Deployed))
+	clk.add(50 * time.Millisecond)
+	leave := &telemetry.Frame{Actor: onFoot.Actor, Events: &telemetry.EventsFrame{Events: []telemetry.GameEvent{{Type: telemetry.EventLeaveSeat}}}}
+	s.ApplyFrame(leave)
+	if has("ship") || has("weapons") {
+		t.Fatal("leaving the seat kept the ship")
+	}
+	// dying does the same
+	s.ApplyFrame(gearFrame(telemetry.Deployed))
+	clk.add(50 * time.Millisecond)
+	s.ApplyFrame(&telemetry.Frame{Actor: onFoot.Actor, Events: &telemetry.EventsFrame{Events: []telemetry.GameEvent{{Type: telemetry.EventDead}}}})
+	if has("ship") {
+		t.Fatal("death kept the ship")
+	}
+	// the actor part has its grace too, and a late one keeps the name
+	s.ApplyFrame(&telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{PlayerName: "P"}}})
+	clk.add(time.Second)
+	s.ApplyFrame(&telemetry.Frame{})
+	if !has("me") {
+		t.Fatal("me went away within its grace")
+	}
+}
+
+func TestReadingsThatArentReadings(t *testing.T) {
+	tb := NewTable()
+	var n Normalizer
+	nan := float32(math.NaN())
+	hull, qt := float32(1.7), nan
+	f := &telemetry.Frame{
+		Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{}, Vitals: &telemetry.ActorVitals{
+			Health:          &telemetry.Gauge{Current: 80},          // no max: percent
+			Oxygen:          &telemetry.Gauge{Current: 0.6},         // no max: a fraction
+			Hunger:          &telemetry.Gauge{Current: 40},          // no max: unknown
+			Thirst:          &telemetry.Gauge{Current: -5, Max: 50}, // clamped
+			BodyTemperature: &telemetry.Gauge{Current: nan},
+			HeartRate:       3.4028235e38,
+		}},
+		Vehicle: &telemetry.VehicleFrame{State: &telemetry.VehicleState{Name: "S", Health: &hull,
+			Shields: &telemetry.VehicleShields{Level: -0.25, Faces: []float32{0.5, 2}},
+			Flight: &telemetry.VehicleFlight{
+				Settings:    &telemetry.VehicleFlightSettings{LightAmplification: false},
+				Instruments: &telemetry.VehicleFlightInstruments{Speed: 120, RadarAltitude: 3.4028235e38, QuantumFuel: &qt, HydrogenFuel: 0.5},
+			}}},
+		Turret: &telemetry.TurretFrame{LightAmplification: true},
+	}
+	n.FromFrame(f, tb)
+	m := decode(t, tb.AppendJSON(nil, AllRoots))
+	want := map[string]any{
+		"me.hp": 0.8, "me.o2": 0.6, "me.food": nil, "me.water": 0.0, "me.temp": nil, "me.bpm": nil,
+		"ship.ralt": nil, "ship.qt": nil, "ship.h2": 0.5, "ship.hull": 1.0, "ship.shields.level": 0.0,
+		"ship.shields.faces": []any{0.5, 1.0}, "ship.speed": 120.0, "ship.ifcs.lamp": true,
+	}
+	for p, w := range want {
+		if got := get(m, p); !reflect.DeepEqual(got, w) {
+			t.Errorf("%s = %#v, want %#v", p, got, w)
+		}
 	}
 }
 

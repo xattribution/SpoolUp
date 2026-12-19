@@ -52,7 +52,7 @@ func TestReadPassphrase(t *testing.T) {
 		t.Fatalf("newest = %q %v", p, err)
 	}
 	// An invalid one is passed over for a valid one.
-	profileFile(t, dir, "1", attributesXML(`<Attr name="GameTelemetryPassphrase" value="tést"/>`), time.Minute)
+	profileFile(t, dir, "1", attributesXML(`<Attr name="GameTelemetryPassphrase" value="tÃ©st"/>`), time.Minute)
 	if p, err := ReadPassphrase(in); err != nil || p != "test-&-pass" {
 		t.Fatalf("after invalid = %q %v", p, err)
 	}
@@ -145,7 +145,7 @@ func TestEnableDisableRoundTrip(t *testing.T) {
 			path := filepath.Join(dir, "USER.cfg")
 			write(t, path, original)
 
-			changed, backup, err := EnableTelemetry(in, EnableOptions{Now: fixedNow})
+			changed, backup, _, err := EnableTelemetry(in, EnableOptions{Now: fixedNow})
 			if err != nil || !changed {
 				t.Fatalf("Enable = %v %v", changed, err)
 			}
@@ -177,7 +177,7 @@ func TestEnableDisableRoundTrip(t *testing.T) {
 			}
 
 			// Idempotent.
-			changed, backup, err = EnableTelemetry(in, EnableOptions{Now: fixedNow})
+			changed, backup, _, err = EnableTelemetry(in, EnableOptions{Now: fixedNow})
 			if err != nil || changed || backup != "" {
 				t.Fatalf("second Enable = %v %q %v", changed, backup, err)
 			}
@@ -204,7 +204,7 @@ func TestEnableDisableRoundTrip(t *testing.T) {
 func TestEnableCreatesMissingFile(t *testing.T) {
 	dir := t.TempDir()
 	in := Install{Channel: "PTU", Dir: dir}
-	changed, backup, err := EnableTelemetry(in, EnableOptions{DebugInfo: true})
+	changed, backup, _, err := EnableTelemetry(in, EnableOptions{DebugInfo: true})
 	if err != nil || !changed || backup != "" {
 		t.Fatalf("Enable = %v %q %v", changed, backup, err)
 	}
@@ -228,10 +228,10 @@ func TestEnableUpdatesItsOwnLines(t *testing.T) {
 	path := filepath.Join(dir, "user.cfg")
 	write(t, path, original)
 	backups := t.TempDir()
-	if _, _, err := EnableTelemetry(in, EnableOptions{BackupDir: backups, Now: fixedNow}); err != nil {
+	if _, _, _, err := EnableTelemetry(in, EnableOptions{BackupDir: backups, Now: fixedNow}); err != nil {
 		t.Fatal(err)
 	}
-	changed, backup, err := EnableTelemetry(in, EnableOptions{DebugInfo: true, BackupDir: backups, Now: fixedNow})
+	changed, backup, _, err := EnableTelemetry(in, EnableOptions{DebugInfo: true, BackupDir: backups, Now: fixedNow})
 	if err != nil || !changed {
 		t.Fatalf("Enable with debug = %v %v", changed, err)
 	}
@@ -257,7 +257,7 @@ func TestEnableWhenThePlayerAlreadyDidIt(t *testing.T) {
 	original := "server.game.telemetry.enabled = 1\r\nSERVER.GAME.TELEMETRY.TRIGGER.ACTIONS.ENABLED = 1\r\n"
 	path := filepath.Join(dir, "user.cfg")
 	write(t, path, original)
-	changed, backup, err := EnableTelemetry(in, EnableOptions{})
+	changed, backup, _, err := EnableTelemetry(in, EnableOptions{})
 	if err != nil || changed || backup != "" {
 		t.Fatalf("Enable = %v %q %v", changed, backup, err)
 	}
@@ -283,7 +283,7 @@ func TestEnableReadOnlyFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(path, 0o644) })
-	changed, backup, err := EnableTelemetry(in, EnableOptions{})
+	changed, backup, _, err := EnableTelemetry(in, EnableOptions{})
 	if err == nil || changed || backup != "" {
 		t.Fatalf("Enable on a read-only file = %v %q %v", changed, backup, err)
 	}
@@ -300,12 +300,12 @@ func TestEnableRefusesUTF16AndDamagedBlocks(t *testing.T) {
 	in := Install{Channel: "LIVE", Dir: dir}
 	path := filepath.Join(dir, "user.cfg")
 	write(t, path, "\xFF\xFEa\x00=\x001\x00")
-	if _, _, err := EnableTelemetry(in, EnableOptions{}); !errors.Is(err, ErrUserCfgEncoding) {
+	if _, _, _, err := EnableTelemetry(in, EnableOptions{}); !errors.Is(err, ErrUserCfgEncoding) {
 		t.Fatalf("UTF-16: %v", err)
 	}
 	damaged := "a = 1\n" + blockBegin + "\n" + cvarEnabled + " = 1\n"
 	write(t, path, damaged)
-	if _, _, err := EnableTelemetry(in, EnableOptions{}); !errors.Is(err, ErrDamagedBlock) {
+	if _, _, _, err := EnableTelemetry(in, EnableOptions{}); !errors.Is(err, ErrDamagedBlock) {
 		t.Fatalf("damaged: %v", err)
 	}
 	if _, err := DisableTelemetry(in); !errors.Is(err, ErrDamagedBlock) {

@@ -12,6 +12,29 @@ import (
 // a second is smooth on a deck and leaves Wi-Fi alone.
 const AnalogEvery = 100 * time.Millisecond
 
+// Settling: a discrete reading (a state, a flag, a count) from the game
+// counts once SettleFrames frames in a row agree, or once it has held for
+// SettleTime, whichever comes first. Recordings of real sessions have single
+// frames where the landed flag, the crew role or a gun's readiness flicks and
+// comes back; settled, that never reaches a lamp or an alert. Analog readings
+// are not settled (they are rate-limited instead), nor is anything that
+// appears where nothing was known, nor a part the frame cleared on purpose.
+const (
+	SettleFrames = 3
+	SettleTime   = 150 * time.Millisecond
+	// ExpectFor is how long after SpoolUp's own press of an action the leaf
+	// its catalog state names may change at once, unsettled: the player just
+	// asked for that change, so the first frame that shows it is believed.
+	ExpectFor = 3 * time.Second
+)
+
+// candidate is a discrete reading that differs from the settled one.
+type candidate struct {
+	v     Value
+	n     int
+	since int64
+}
+
 // Link is the core's own part of the tree (PROTOCOL §4 link). Empty strings
 // are unknown.
 type Link struct {
@@ -40,8 +63,12 @@ type Store struct {
 	mu   sync.Mutex
 	now  func() time.Time
 	norm Normalizer
+	raw  *Table // the frames as they came, before settling
 	cur  *Table
 	sent *Table
+
+	cand   [NumLeaves]candidate
+	expect [NumLeaves]int64 // unix nanos until which a leaf changes unsettled
 
 	lastSent [NumLeaves]int64 // unix nanos
 
@@ -84,16 +111,71 @@ func NewStore(now func() time.Time) *Store {
 	if now == nil {
 		now = time.Now
 	}
-	return &Store{now: now, cur: NewTable(), sent: NewTable()}
+	return &Store{now: now, raw: NewTable(), cur: NewTable(), sent: NewTable()}
 }
 
 // ApplyFrame folds a telemetry frame into the tree and sends what changed.
 func (s *Store) ApplyFrame(f *telemetry.Frame) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.norm.FromFrame(f, s.cur)
+	now := s.now()
+	s.norm.FromFrameAt(f, s.raw, now)
+	s.settle(now.UnixNano())
 	s.scopes()
 	s.flushLocked()
+}
+
+// immediate leaves skip settling: death and falling come from the game's
+// events, which say exactly once what happened.
+var immediate = [NumLeaves]bool{MeDead: true, MeDowned: true}
+
+// forcedLeaf reports whether the last frame cleared leaf on purpose.
+func (s *Store) forcedLeaf(leaf int) bool {
+	for p := 0; p < numParts; p++ {
+		if s.norm.forced&(1<<p) != 0 && leaf >= partLeaves[p][0] && leaf < partLeaves[p][1] {
+			return true
+		}
+	}
+	return false
+}
+
+// settle copies the frame's readings from raw to cur, holding back a
+// discrete change until it has settled (see SettleFrames).
+func (s *Store) settle(now int64) {
+	for i := frameLo; i < frameHi; i++ {
+		r, c, cd := &s.raw.v[i], &s.cur.v[i], &s.cand[i]
+		if same(r, c) {
+			cd.n = 0
+			continue
+		}
+		if fields[i].analog || immediate[i] || c.k == absent || now < s.expect[i] || s.forcedLeaf(i) {
+			*c, cd.n = *r, 0
+			continue
+		}
+		if cd.n > 0 && same(&cd.v, r) {
+			cd.n++
+		} else {
+			cd.v, cd.n, cd.since = *r, 1, now
+		}
+		if cd.n >= SettleFrames || now-cd.since >= int64(SettleTime) {
+			*c, cd.n = *r, 0
+		}
+	}
+}
+
+// Expect lets the leaf at path (a catalog state path) change at once for
+// ExpectFor: SpoolUp has just pressed the action that changes it.
+func (s *Store) Expect(path string) {
+	i, ok := byPath[path]
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	until := s.now().Add(ExpectFor).UnixNano()
+	for l := nodes[i].lo; l < nodes[i].hi; l++ {
+		s.expect[l] = until
+	}
 }
 
 // scopes forgets the assumed toggles of a ship that went away and of a
@@ -122,7 +204,11 @@ func (s *Store) dropGroups(groups []string) {
 func (s *Store) ClearGame() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.norm.Clear(s.cur)
+	s.norm.Clear(s.raw)
+	for i := frameLo; i < frameHi; i++ {
+		s.cur.clear(i)
+		s.cand[i].n = 0
+	}
 	s.scopes()
 	s.flushLocked()
 }

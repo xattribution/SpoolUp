@@ -4,7 +4,7 @@
 //	SpoolUp.exe [--port N] [--data-dir DIR] [--dev REPO] [--dry-run]
 //	            [--telemetry HOST:PORT] [--demo [SCENARIO]] [--no-discovery]
 //	            [--no-window] [--background] [--no-tray] [--console]
-//	            [--diagnose] [--version]
+//	            [--diagnose] [--undo-game-setup] [--version]
 //
 // Build a release with scripts/build.ps1: it writes the icon and version
 // resource (rsrc_windows_amd64.syso, not committed since it carries the
@@ -33,6 +33,7 @@ import (
 	"spoolup/internal/app"
 	"spoolup/internal/config"
 	"spoolup/internal/mockgame"
+	"spoolup/internal/scfiles"
 	"spoolup/internal/tray"
 )
 
@@ -55,6 +56,7 @@ func run(args []string) int {
 	noTray := fs.Bool("no-tray", false, "no tray icon and no single-instance lock (development, several cores side by side)")
 	console := fs.Bool("console", false, "show the log in a console window (or the terminal SpoolUp was started from)")
 	diagnose := fs.Bool("diagnose", false, "print a report for a bug report (no IP addresses, names or secrets) and quit")
+	undo := fs.Bool("undo-game-setup", false, "remove SpoolUp's lines from every Star Citizen user.cfg and its keybind profile file, print what it did, and quit")
 	version := fs.Bool("version", false, "print the version and quit")
 	parsed := demoArg(args)
 	for _, a := range parsed {
@@ -70,12 +72,15 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, "SpoolUp:", err)
 		return 2
 	}
-	if *version || *diagnose || *console {
+	if *version || *diagnose || *undo || *console {
 		useConsole(*console)
 	}
 	if *version {
 		fmt.Println("SpoolUp", app.Version)
 		return 0
+	}
+	if *undo {
+		return runUndo(o.DataDir)
 	}
 	if o.Demo != "" && !validScenario(o.Demo) {
 		fmt.Fprintf(os.Stderr, "SpoolUp: no demo scenario %q (have %s)\n", o.Demo, strings.Join(mockgame.Scenarios(), ", "))
@@ -207,6 +212,49 @@ func runDiagnose(o app.Options) int {
 	fmt.Println("(SpoolUp wasn't running: this report comes from a four-second look.)")
 	fmt.Print(txt)
 	return 0
+}
+
+// runUndo is --undo-game-setup: every install SpoolUp can find (and the one
+// in the settings' game folder), with or without a SpoolUp running.
+func runUndo(dataDir string) int {
+	installs := scfiles.FindInstalls()
+	if dir := settingsGameDir(dataDir); dir != "" {
+		installs = append(installs, scfiles.FindInstallsIn(dir, "")...)
+	}
+	seen := map[string]bool{}
+	var list []scfiles.Install
+	for _, in := range installs {
+		key := strings.ToLower(filepath.Clean(in.Dir))
+		if !seen[key] {
+			seen[key] = true
+			list = append(list, in)
+		}
+	}
+	if app.UndoGameSetup(list, os.Stdout) > 0 {
+		return 1
+	}
+	return 0
+}
+
+// settingsGameDir reads the game folder from config.json without opening the
+// settings store, which would write the file.
+func settingsGameDir(dataDir string) string {
+	if dataDir == "" {
+		d, err := config.DefaultDir()
+		if err != nil {
+			return ""
+		}
+		dataDir = d
+	}
+	raw, err := os.ReadFile(filepath.Join(dataDir, config.FileName))
+	if err != nil {
+		return ""
+	}
+	var c struct {
+		GameDir string `json:"gameDir"`
+	}
+	_ = json.Unmarshal(raw, &c)
+	return c.GameDir
 }
 
 func diagnoseRunning(dataDir string) (string, bool) {

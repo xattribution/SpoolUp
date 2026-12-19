@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"spoolup/internal/profile"
 	"spoolup/internal/qr"
 	"spoolup/internal/scfiles"
+	"spoolup/internal/telemetry"
 	"spoolup/internal/update"
 	"spoolup/internal/web"
 )
@@ -180,6 +182,14 @@ type Status struct {
 		ActionsInFile bool   `json:"actionsInFile"`
 		HasPassphrase bool   `json:"hasPassphrase"`
 		Triggerable   int    `json:"triggerable"`
+		// Detail says more about the state, as a word the Bridge translates:
+		// see telemetryDetail.
+		Detail string `json:"detail"`
+		// Service is what this session's Game.log says about the game's
+		// telemetry service: "" (nothing), running, none, stopped.
+		Service string `json:"service"`
+		// Port is the port on 127.0.0.1 the telemetry client connects to.
+		Port int `json:"port"`
 	} `json:"telemetry"`
 	Keys struct {
 		OK               bool `json:"ok"`
@@ -232,6 +242,8 @@ func (a *App) status() *Status {
 	s.Telemetry.EnabledInFile, s.Telemetry.ActionsInFile = g.tcfg.Enabled, g.tcfg.Actions
 	s.Telemetry.HasPassphrase = g.tcfg.HasPassphrase || a.mock != nil
 	tstatus := g.status
+	facts := g.logFacts
+	external := g.tcfg.External || facts.External
 	s.Keys.Focus = g.focus
 	s.Keys.AdminMismatch = g.running && g.elevated
 	g.mu.Unlock()
@@ -239,6 +251,12 @@ func (a *App) status() *Status {
 		s.Telemetry.State = "off"
 	}
 	s.Telemetry.Triggerable = a.disp.Triggerable()
+	s.Telemetry.Service = facts.Service
+	if _, p, err := net.SplitHostPort(a.telemetryAddr()); err == nil {
+		s.Telemetry.Port, _ = strconv.Atoi(p)
+	}
+	paused, _ := a.disp.Paused()
+	s.Telemetry.Detail = telemetryDetail(s.Telemetry.State, tstatus, facts, external, s.Telemetry.Triggerable, paused)
 	if a.mock != nil {
 		yes := true
 		s.Telemetry.Supported = &yes
@@ -289,6 +307,31 @@ func (a *App) status() *Status {
 	}
 	s.Log = a.log.snapshot()
 	return s
+}
+
+// telemetryDetail is the Bridge's telemetry.detail (PROTOCOL §8): the one
+// thing worth a sentence beside the state, most important first.
+//
+//	unsupported      what answers on the port sent frames far bigger than the game's
+//	no-service       Game.log says this build of the game has no telemetry service
+//	external         the service accepts connections from the whole network
+//	actions-paused   the game left a press unanswered; presses go by keys for a while
+//	no-actions-yet   live, but the game lists no actions yet (not in the world)
+func telemetryDetail(state string, client telemetry.Status, facts scfiles.GameLogFacts, external bool, triggerable int, paused bool) string {
+	live := state == "live" || state == "stale"
+	switch {
+	case client == telemetry.Unsupported:
+		return "unsupported"
+	case facts.Service == scfiles.ServiceNone && !live:
+		return "no-service"
+	case external:
+		return "external"
+	case state == "live" && paused:
+		return "actions-paused"
+	case state == "live" && triggerable == 0:
+		return "no-actions-yet"
+	}
+	return ""
 }
 
 // needProfile counts the buttons the SpoolUp keybind profile would make work:
@@ -504,12 +547,15 @@ func (a *App) bridgeTelemetry(on bool) http.HandlerFunc {
 			return
 		}
 		var changed bool
-		var backup string
+		var backup, warning string
 		var err error
 		if on {
-			changed, backup, err = scfiles.EnableTelemetry(in, scfiles.EnableOptions{DebugInfo: true})
+			changed, backup, warning, err = scfiles.EnableTelemetry(in, scfiles.EnableOptions{DebugInfo: true})
 		} else {
 			changed, err = scfiles.DisableTelemetry(in)
+		}
+		if warning != "" {
+			a.log.warnf("%s", warning)
 		}
 		if err != nil {
 			a.log.warnf("telemetry settings for %s: %v", in.Channel, err)
@@ -522,7 +568,7 @@ func (a *App) bridgeTelemetry(on bool) http.HandlerFunc {
 		}
 		a.nudge(a.wake)
 		a.bridgeChanged()
-		web.JSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed, "backup": backup != ""})
+		web.JSON(w, http.StatusOK, map[string]any{"ok": true, "changed": changed, "backup": backup != "", "warning": warning})
 	}
 }
 
@@ -539,7 +585,7 @@ func plainErr(err error) string {
 	if errors.As(err, &pe) {
 		return pe.Err.Error() + "."
 	}
-	s := err.Error()
+	s := strings.TrimPrefix(err.Error(), "scfiles: ")
 	if !strings.HasSuffix(s, ".") {
 		s += "."
 	}

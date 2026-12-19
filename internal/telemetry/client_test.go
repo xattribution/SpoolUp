@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"net"
 	"net/http"
 	"strings"
@@ -104,11 +105,6 @@ func TestStreamStatusFromHeadersAndTrailers(t *testing.T) {
 			w.WriteHeader(200)
 			_, _ = w.Write([]byte{1, 0, 0, 0, 0})
 		}, CodeInternal, ""},
-		{"too big", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/grpc")
-			w.WriteHeader(200)
-			_, _ = w.Write([]byte{0, 0xff, 0, 0, 0})
-		}, CodeResourceExhausted, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -121,6 +117,127 @@ func TestStreamStatusFromHeadersAndTrailers(t *testing.T) {
 				t.Fatalf("message %q", err.(*RPCError).Message)
 			}
 		})
+	}
+}
+
+func TestFrameOver64KiBDropsTheStream(t *testing.T) {
+	for _, n := range []uint32{64<<10 + 1, 0xff000000} {
+		addr := rawServer(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/grpc")
+			w.WriteHeader(200)
+			writeMsg(w, frameWithSeq(1))
+			var hdr [5]byte
+			binary.BigEndian.PutUint32(hdr[1:], n)
+			_, _ = w.Write(hdr[:])
+			_ = http.NewResponseController(w).Flush()
+			<-r.Context().Done()
+		})
+		frames := 0
+		c := New(Options{Addr: addr, OnFrame: func(*Frame) { frames++ }})
+		_, err := c.stream(context.Background(), "")
+		if !errors.Is(err, ErrFrameTooBig) || frames != 1 {
+			t.Fatalf("%d bytes: %v after %d frames", n, err, frames)
+		}
+	}
+	// a frame of exactly 64 KiB is still read (it won't decode, and is dropped alone)
+	addr := rawServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/grpc")
+		w.WriteHeader(200)
+		writeMsg(w, make([]byte, 64<<10))
+		writeMsg(w, frameWithSeq(2))
+		w.Header().Set(http.TrailerPrefix+"Grpc-Status", "0")
+	})
+	c := New(Options{Addr: addr, OnFrame: func(*Frame) {}})
+	if _, err := c.stream(context.Background(), ""); err != nil {
+		t.Fatalf("64 KiB: %v", err)
+	}
+}
+
+func TestRunBacksOffAMinuteAfterAHugeFrame(t *testing.T) {
+	var mu sync.Mutex
+	calls := 0
+	addr := rawServer(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/grpc")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte{0, 0, 2, 0, 0}) // 128 KiB
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	})
+	got := make(chan Status, 8)
+	c := New(Options{Addr: addr, OnStatus: func(s Status) { got <- s }})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { c.Run(ctx); close(done) }()
+	select {
+	case s := <-got:
+		if s != Unsupported {
+			t.Fatalf("status %v", s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no status")
+	}
+	time.Sleep(1500 * time.Millisecond)
+	cancel()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("tried %d times within the minute", calls)
+	}
+}
+
+func TestFrameRateCap(t *testing.T) {
+	const n = 300
+	addr := rawServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/grpc")
+		w.WriteHeader(200)
+		for i := uint64(1); i <= n; i++ {
+			f := &Frame{Header: &FrameHeader{Sequence: i}, Game: &GameFrame{State: InGame}}
+			if i == 150 {
+				f.Events = &EventsFrame{Events: []GameEvent{{Type: EventDead}}}
+			}
+			writeMsg(w, f.Marshal())
+		}
+		time.Sleep(200 * time.Millisecond) // the held newest frame goes out meanwhile
+		w.Header().Set(http.TrailerPrefix+"Grpc-Status", "0")
+	})
+	var mu sync.Mutex
+	var seqs []uint64
+	dead := 0
+	c := New(Options{Addr: addr, OnFrame: func(f *Frame) {
+		mu.Lock()
+		defer mu.Unlock()
+		seqs = append(seqs, f.Header.Sequence)
+		if f.Events != nil {
+			for _, e := range f.Events.Events {
+				if e.Type == EventDead {
+					dead++
+				}
+			}
+		}
+	}})
+	start := time.Now()
+	if _, err := c.stream(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	el := time.Since(start)
+	mu.Lock()
+	defer mu.Unlock()
+	max := int(el/minFrameGap) + 2
+	if len(seqs) > max || len(seqs) >= n {
+		t.Fatalf("%d frames delivered in %v (at most %d)", len(seqs), el, max)
+	}
+	if seqs[len(seqs)-1] != n {
+		t.Fatalf("the newest frame wasn't delivered: last %d", seqs[len(seqs)-1])
+	}
+	if dead != 1 {
+		t.Fatalf("the death event arrived %d times", dead)
+	}
+	if c.Skipped() == 0 || int(c.Skipped())+len(seqs) != n {
+		t.Fatalf("skipped %d + delivered %d != %d", c.Skipped(), len(seqs), n)
 	}
 }
 
@@ -190,7 +307,7 @@ func TestGRPCMessageEncoding(t *testing.T) {
 }
 
 func TestStatusStrings(t *testing.T) {
-	want := []string{"off", "unavailable", "denied", "connecting", "live", "stale"}
+	want := []string{"off", "unavailable", "denied", "connecting", "live", "stale", "unsupported"}
 	for i, w := range want {
 		if Status(i).String() != w {
 			t.Errorf("%d: %s", i, Status(i))

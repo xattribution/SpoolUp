@@ -1,6 +1,7 @@
 package mockgame
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -399,5 +400,44 @@ func TestTourSeatEvents(t *testing.T) {
 	// Out of the ship for the walk, back in when the loop restarts.
 	if count[telemetry.EventLeaveSeat] != 1 || count[telemetry.EventEnterSeat] != 1 || count[telemetry.EventRespawn] != 1 {
 		t.Fatalf("events %v", count)
+	}
+}
+
+func TestEmptyActionListUntilSpawned(t *testing.T) {
+	srv, err := Start("127.0.0.1:0", Options{Passphrase: "pw", Scenario: "flight", Actions: true, Unspawned: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	c := telemetry.New(telemetry.Options{Addr: srv.Addr(), Passphrase: func() string { return "pw" }})
+	list := func() int {
+		t.Helper()
+		l, err := c.ListActions(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(l)
+	}
+	if n := list(); n != 0 {
+		t.Fatalf("%d actions before the character exists", n)
+	}
+	if f := srv.Sim().Frame(false); f.Actor != nil || f.Game.State != telemetry.Loading {
+		t.Fatalf("unspawned frame: actor %v state %v", f.Actor, f.Game.State)
+	}
+	srv.Spawn()
+	if n := list(); n < 100 {
+		t.Fatalf("%d actions after spawning", n)
+	}
+	srv.SetListEmpty(true)
+	if n := list(); n != 0 {
+		t.Fatalf("SetListEmpty: %d", n)
+	}
+	if srv.ListCalls() != 3 {
+		t.Fatalf("ListCalls %d", srv.ListCalls())
+	}
+	srv.Sim().Step(tick)
+	f := srv.Sim().Frame(false)
+	if f.Actor == nil || f.Events == nil || f.Events.Events[0].Type != telemetry.EventSpawn {
+		t.Fatalf("spawn frame: %+v", f.Events)
 	}
 }

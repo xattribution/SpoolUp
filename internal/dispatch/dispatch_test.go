@@ -97,12 +97,14 @@ func newRig(t testing.TB, dry bool) *rig {
 		r.released = append(r.released, owner+" "+id+" "+why)
 		r.mu.Unlock()
 	}}
+	var focusCheck func() bool
 	if !dry {
 		popts.Focused = func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.focused }
+		focusCheck = popts.Focused
 	}
 	r.presser = keys.NewPresser(r.rec, popts)
 	r.d = New(Options{
-		Catalog: cat, Trigger: r.game.trigger, Presser: r.presser, DryRun: dry,
+		Catalog: cat, Trigger: r.game.trigger, Presser: r.presser, DryRun: dry, FocusCheck: focusCheck,
 		Focused:     func() bool { return false },
 		GameRunning: func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.running },
 		OnPress: func(owner string, a *catalog.Action) {
@@ -165,17 +167,189 @@ func TestGamePath(t *testing.T) {
 func TestGameStatuses(t *testing.T) {
 	cases := []struct {
 		st  telemetry.TriggerStatus
+		ok  bool
+		via string
 		err string
-	}{{telemetry.TriggerFiltered, ErrFiltered}, {telemetry.TriggerMapInactive, ErrInactive}, {telemetry.TriggerRateLimited, ErrRate},
-		{telemetry.TriggerFailed, ErrUnknown}, {telemetry.TriggerUnspecified, ErrUnknown}}
+	}{
+		{telemetry.TriggerFiltered, false, ViaGame, ErrFiltered},   // a menu is open: no keys either
+		{telemetry.TriggerRateLimited, false, ViaGame, ErrRate},    // too soon: no keys
+		{telemetry.TriggerUnspecified, false, ViaGame, ErrUnknown}, // unclear: never keys
+		{telemetry.TriggerStatus(42), false, ViaGame, ErrUnknown},  // a status this build doesn't know
+		{telemetry.TriggerMapInactive, true, ViaKeys, ""},          // the game did nothing: the bind, once
+		{telemetry.TriggerFailed, true, ViaKeys, ""},               // the same
+		{telemetry.TriggerUnknownAction, true, ViaKeys, ""},        // not the game's any more
+		{telemetry.TriggerHoldNotAllowed, true, ViaKeys, ""},       // the game won't hold it
+	}
 	for _, c := range cases {
 		r := newRig(t, false)
 		r.live(gameList)
 		r.game.status = c.st
-		expect(t, r.press("a", "v_lights", Tap), false, ViaGame, c.err)
-		if len(r.rec.Events()) != 0 || len(r.pressed) != 0 {
-			t.Fatalf("%v: refused press still pressed something", c.st)
+		expect(t, r.press("a", "v_lights", Tap), c.ok, c.via, c.err)
+		keys := r.rec.Log()
+		if c.ok && !reflect.DeepEqual(keys, []string{"+l", "-l"}) || !c.ok && (len(keys) != 0 || len(r.pressed) != 0) {
+			t.Fatalf("%v: keys %v, OnPress %v", c.st, keys, r.pressed)
 		}
+		if len(r.game.Calls()) != 1 {
+			t.Fatalf("%v: the game was asked %d times for one press", c.st, len(r.game.Calls()))
+		}
+	}
+}
+
+func TestDidNothingGoesByKeysForTheSession(t *testing.T) {
+	for _, st := range []telemetry.TriggerStatus{telemetry.TriggerMapInactive, telemetry.TriggerFailed} {
+		r := newRig(t, false)
+		r.live(gameList)
+		r.game.status = st
+		expect(t, r.press("a", "v_lights", Tap), true, ViaKeys, "")
+		// remembered: the next press doesn't ask the game
+		expect(t, r.press("a", "v_lights", Tap), true, ViaKeys, "")
+		if len(r.game.Calls()) != 1 || r.d.ByKeys() != 1 || r.d.Listed("v_lights") {
+			t.Fatalf("%v: calls %v, by keys %d", st, r.game.Calls(), r.d.ByKeys())
+		}
+		// other actions still go to the game
+		r.game.status = telemetry.TriggerOK
+		expect(t, r.press("a", "v_toggle_landing_system", Tap), true, ViaGame, "")
+		// a reconnect forgets it
+		r.d.NewSession(false)
+		expect(t, r.press("a", "v_lights", Tap), true, ViaGame, "")
+		if got := r.rec.Log(); !reflect.DeepEqual(got, []string{"+l", "-l", "+l", "-l"}) {
+			t.Fatalf("%v: keys %v", st, got)
+		}
+	}
+}
+
+func TestDidNothingWithoutABind(t *testing.T) {
+	r := newRig(t, false)
+	r.d.SetBinds(nil, nil)
+	r.live([]telemetry.Action{{Name: "v_ifcs_speed_limiter_decrement"}})
+	r.game.status = telemetry.TriggerMapInactive
+	expect(t, r.press("a", "v_ifcs_speed_limiter_decrement", Tap), false, ViaGame, ErrInactive)
+	r.game.status = telemetry.TriggerFailed
+	expect(t, r.press("a", "v_ifcs_speed_limiter_decrement", Tap), false, ViaGame, ErrUnknown)
+	// not remembered: with no key to press, the game is asked each time
+	if len(r.game.Calls()) != 2 || r.d.ByKeys() != 0 || len(r.rec.Events()) != 0 {
+		t.Fatalf("calls %v by keys %d keys %v", r.game.Calls(), r.d.ByKeys(), r.rec.Log())
+	}
+}
+
+func TestUnknownActionLeavesTheList(t *testing.T) {
+	r := newRig(t, false)
+	r.live(gameList)
+	n := r.d.Triggerable()
+	r.game.status = telemetry.TriggerUnknownAction
+	expect(t, r.press("a", "v_lights", Tap), true, ViaKeys, "")
+	expect(t, r.press("a", "v_lights", Tap), true, ViaKeys, "")
+	if r.d.Triggerable() != n-1 || len(r.game.Calls()) != 1 {
+		t.Fatalf("triggerable %d (was %d), calls %v", r.d.Triggerable(), n, r.game.Calls())
+	}
+}
+
+func TestUnclearAnswerPausesTheGamePath(t *testing.T) {
+	r := newRig(t, false)
+	r.live(gameList)
+	r.game.err = context.DeadlineExceeded
+	expect(t, r.press("a", "v_toggle_landing_system", Tap), false, ViaGame, ErrUnknown)
+	if len(r.rec.Events()) != 0 {
+		t.Fatal("keys pressed after a call that may have reached the game")
+	}
+	// for 30 s every press goes by keys, without asking the game
+	r.game.err = nil
+	expect(t, r.press("a", "v_lights", Tap), true, ViaKeys, "")
+	if p, _ := r.d.Paused(); !p || len(r.game.Calls()) != 1 || r.d.ActionsOn() != true {
+		t.Fatalf("paused %v calls %v", p, r.game.Calls())
+	}
+	r.clk.add(PauseFirst)
+	expect(t, r.press("a", "v_lights", Tap), true, ViaGame, "")
+	// a second unclear answer right after a clean one: 30 s again
+	r.game.status = telemetry.TriggerUnspecified
+	expect(t, r.press("a", "v_toggle_landing_system", Tap), false, ViaGame, ErrUnknown)
+	if _, until := r.d.Paused(); until.Sub(r.clk.now()) != PauseFirst {
+		t.Fatalf("pause %v after a clean answer", until.Sub(r.clk.now()))
+	}
+	// unclear twice in a row: it doubles, up to 8 minutes
+	want := PauseFirst
+	for i := 0; i < 6; i++ {
+		r.clk.add(want)
+		want = min(want*2, PauseMax)
+		expect(t, r.press("a", "v_toggle_landing_system", Tap), false, ViaGame, ErrUnknown)
+		if _, until := r.d.Paused(); until.Sub(r.clk.now()) != want {
+			t.Fatalf("pause %d: %v, want %v", i, until.Sub(r.clk.now()), want)
+		}
+	}
+	// the game restarting ends it
+	r.d.NewSession(true)
+	r.game.status = telemetry.TriggerOK
+	expect(t, r.press("a", "v_lights", Tap), true, ViaGame, "")
+}
+
+func TestTriggerTimeout(t *testing.T) {
+	r := newRig(t, false)
+	blocked := func(ctx context.Context, name string, hold uint32) (telemetry.TriggerStatus, string, error) {
+		<-ctx.Done()
+		return telemetry.TriggerUnspecified, "", ctx.Err()
+	}
+	r.d = New(Options{Catalog: cat, Trigger: blocked, Presser: r.presser, GameRunning: func() bool { return true }})
+	r.d.SetBinds(defaults(t), nil)
+	r.live(gameList)
+	start := time.Now()
+	expect(t, r.press("a", "v_toggle_landing_system", Tap), false, ViaGame, ErrUnknown)
+	if el := time.Since(start); el < TriggerTimeout || el > TriggerTimeout+time.Second {
+		t.Fatalf("a press waited %v for the game", el)
+	}
+	if len(r.rec.Events()) != 0 {
+		t.Fatal("keys after a timeout")
+	}
+}
+
+func TestFocusActionsNeedTheGameInFront(t *testing.T) {
+	r := newRig(t, false)
+	r.live(gameList)
+	r.focused = false
+	// ordinary actions go to the game wherever the focus is
+	expect(t, r.press("a", "v_lights", Tap), true, ViaGame, "")
+	// eject, self-destruct, quantum: not while another window is in front
+	expect(t, r.press("a", "v_eject", Tap), false, ViaGame, ErrFocus)
+	expect(t, r.press("a", "v_toggle_qdrive_engagement", Tap), false, ViaGame, ErrFocus)
+	expect(t, r.press("a", "v_self_destruct", Down), false, ViaGame, ErrFocus)
+	if got := r.game.Calls(); len(got) != 1 {
+		t.Fatalf("calls %v", got)
+	}
+	// a game hold checks again when it is sent, at the release
+	r.focused = true
+	expect(t, r.press("a", "v_self_destruct", Down), true, ViaGame, "")
+	r.focused = false
+	r.clk.add(time.Second)
+	expect(t, r.press("a", "v_self_destruct", Up), false, ViaGame, ErrFocus)
+	r.focused = true
+	expect(t, r.press("a", "v_eject", Tap), true, ViaGame, "")
+	if got := r.game.Calls(); len(got) != 2 || got[1].name != "v_eject" {
+		t.Fatalf("calls %v", got)
+	}
+	if len(r.rec.Events()) != 0 {
+		t.Fatalf("keys %v", r.rec.Log())
+	}
+	// a dry run has no focus check
+	d := newRig(t, true)
+	d.live(gameList)
+	d.focused = false
+	expect(t, d.press("a", "v_eject", Tap), true, ViaGame, "")
+}
+
+func TestHoldReleaseDidNothing(t *testing.T) {
+	r := newRig(t, false)
+	r.live(gameList)
+	expect(t, r.press("a", "v_invoke_ping", Down), true, ViaGame, "")
+	r.clk.add(500 * time.Millisecond)
+	r.game.status = telemetry.TriggerMapInactive
+	expect(t, r.press("a", "v_invoke_ping", Up), false, ViaGame, ErrInactive)
+	if len(r.rec.Events()) != 0 {
+		t.Fatal("a released game hold pressed keys afterward")
+	}
+	// the next hold is a key hold from the start
+	expect(t, r.press("a", "v_invoke_ping", Down), true, ViaKeys, "")
+	expect(t, r.press("a", "v_invoke_ping", Up), true, ViaKeys, "")
+	if got := r.rec.Log(); !reflect.DeepEqual(got, []string{"+tab", "-tab"}) {
+		t.Fatalf("keys %v", got)
 	}
 }
 
@@ -211,16 +385,6 @@ func TestPermissionDeniedTurnsActionsOff(t *testing.T) {
 	}
 	r.d.SetTriggerable(gameList) // the stream reconnected
 	expect(t, r.press("a", "v_toggle_landing_system", Tap), true, ViaGame, "")
-}
-
-func TestUncertainErrorNeverPressesTwice(t *testing.T) {
-	r := newRig(t, false)
-	r.live(gameList)
-	r.game.err = context.DeadlineExceeded
-	expect(t, r.press("a", "v_toggle_landing_system", Tap), false, ViaGame, ErrUnknown)
-	if len(r.rec.Events()) != 0 {
-		t.Fatal("keys pressed after a call that may have reached the game")
-	}
 }
 
 func TestKeysPath(t *testing.T) {

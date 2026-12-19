@@ -40,8 +40,16 @@ var (
 	ErrNoPassphrase = errors.New("scfiles: the game has no telemetry passphrase yet")
 	// ErrInvalidPassphrase: only passphrases the game would refuse were found.
 	ErrInvalidPassphrase = errors.New("scfiles: the telemetry passphrase isn't printable ASCII of at most 128 characters")
-	// ErrUserCfgEncoding: user.cfg is UTF-16, which SpoolUp doesn't rewrite.
+	// ErrUserCfgEncoding: user.cfg is UTF-16 (with or without its byte-order
+	// mark) or not text at all, which SpoolUp doesn't rewrite.
 	ErrUserCfgEncoding = errors.New("scfiles: user.cfg is saved as UTF-16; SpoolUp only edits UTF-8 or ASCII")
+	// ErrUserCfgLinked: user.cfg is a link (players link one user.cfg between
+	// the LIVE and PTU folders) or has a second name. SpoolUp writes a new
+	// file and renames it over the old one, which would cut that tie, so it
+	// leaves the file alone and the player adds the lines.
+	ErrUserCfgLinked = errors.New("scfiles: user.cfg is linked to another file, and SpoolUp would break that link by rewriting it, so it left the file alone. " +
+		"To turn live data on, add these three lines to the end of it yourself: " +
+		cvarEnabled + " = 1, " + cvarActions + " = 1, " + cvarDebugInfo + " = 1 (and remove them again to turn it off)")
 	// ErrDamagedBlock: user.cfg has SpoolUp's opening line without its closing line, so
 	// SpoolUp can't tell its lines from the player's.
 	ErrDamagedBlock = errors.New("scfiles: user.cfg has SpoolUp's telemetry lines without their end line; remove them by hand")
@@ -313,8 +321,30 @@ type EnableOptions struct {
 	Now func() time.Time
 }
 
+// checkNotLinked refuses a user.cfg that is a symbolic link, a junction or
+// another reparse point, or a file with more than one name (a hard link).
+func checkNotLinked(path string) error {
+	fi, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		return ErrUserCfgLinked
+	}
+	if n, err := linkCount(path, fi); err == nil && n > 1 {
+		return ErrUserCfgLinked
+	}
+	return nil
+}
+
 // readUserCfg returns user.cfg's bytes (nil when it doesn't exist), its BOM, and its lines.
 func readUserCfg(path string) (raw []byte, exists bool, bom string, lines []cfgLine, err error) {
+	if err := checkNotLinked(path); err != nil {
+		return nil, true, "", nil, err
+	}
 	raw, err = os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, "", nil, nil
@@ -323,6 +353,11 @@ func readUserCfg(path string) (raw []byte, exists bool, bom string, lines []cfgL
 		return nil, false, "", nil, err
 	}
 	if len(raw) >= 2 && ((raw[0] == 0xFF && raw[1] == 0xFE) || (raw[0] == 0xFE && raw[1] == 0xFF)) {
+		return nil, true, "", nil, ErrUserCfgEncoding
+	}
+	// UTF-16 without its mark has a zero byte beside every ASCII letter;
+	// text in UTF-8 never has one.
+	if bytes.IndexByte(raw, 0) >= 0 {
 		return nil, true, "", nil, ErrUserCfgEncoding
 	}
 	body := trimBOM(raw)
@@ -361,13 +396,30 @@ func lineEnding(lines []cfgLine) string {
 // updates its own lines; when user.cfg already turns everything on, it changes nothing
 // (changed is false). Before writing it saves a timestamped copy of user.cfg (backupPath;
 // "" when there was no user.cfg) and then replaces the file in one step. It touches no
-// other game file. A read-only user.cfg is left alone, with an error.
-func EnableTelemetry(in Install, opts EnableOptions) (changed bool, backupPath string, err error) {
+// other game file. A read-only user.cfg is left alone, with an error, and so
+// is one that is a link or has a second name (ErrUserCfgLinked).
+//
+// warning is a sentence for the player when the file already opens the
+// service to the network (grpc.client.server.external = 1): SpoolUp goes
+// ahead, since that setting is the player's, but they should know.
+func EnableTelemetry(in Install, opts EnableOptions) (changed bool, backupPath, warning string, err error) {
 	path := in.userCfgPath()
 	raw, exists, bom, lines, err := readUserCfg(path)
 	if err != nil {
-		return false, "", err
+		return false, "", "", err
 	}
+	if cfgBool(parseCfg(raw)[cvarExternal]) {
+		warning = ExternalWarning
+	}
+	changed, backupPath, err = enableLines(path, raw, exists, bom, lines, opts)
+	return changed, backupPath, warning, err
+}
+
+// ExternalWarning is EnableTelemetry's warning.
+const ExternalWarning = "Your user.cfg sets " + cvarExternal + " = 1, so the game's telemetry service accepts connections from your whole network, not only this PC. " +
+	"Anyone there with the passphrase can read your game data and, with game actions on, press them. Remove that line unless you need it."
+
+func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLine, opts EnableOptions) (changed bool, backupPath string, err error) {
 	begin, end, err := findBlock(lines)
 	if err != nil {
 		return false, "", err
@@ -436,27 +488,39 @@ func EnableTelemetry(in Install, opts EnableOptions) (changed bool, backupPath s
 	return true, backupPath, nil
 }
 
-// DisableTelemetry removes the lines EnableTelemetry added to user.cfg, and only those. It
-// is only ever called when the player clicks the button that asks for it.
+// DisableTelemetry removes the lines EnableTelemetry added to user.cfg, and only those:
+// every SpoolUp block in the file (two copies of a file pasted together have two). It is
+// only ever called when the player clicks the button that asks for it, or by
+// --undo-game-setup.
 func DisableTelemetry(in Install) (changed bool, err error) {
 	path := in.userCfgPath()
 	_, exists, bom, lines, err := readUserCfg(path)
 	if err != nil || !exists {
 		return false, err
 	}
-	begin, end, err := findBlock(lines)
-	if err != nil || begin < 0 {
-		return false, err
+	for {
+		begin, end, err := findBlock(lines)
+		if err != nil {
+			// Nothing is written: SpoolUp can't tell its lines from the player's.
+			return false, err
+		}
+		if begin < 0 {
+			break
+		}
+		next := append(append([]cfgLine(nil), lines[:begin]...), lines[end+1:]...)
+		// EnableTelemetry ended the player's last line to append after it; undo that.
+		if end == len(lines)-1 && lines[end].eol == "" && begin > 0 {
+			next[begin-1].eol = ""
+		}
+		lines, changed = next, true
 	}
-	next := append(append([]cfgLine(nil), lines[:begin]...), lines[end+1:]...)
-	// EnableTelemetry ended the player's last line to append after it; undo that.
-	if end == len(lines)-1 && lines[end].eol == "" && begin > 0 {
-		next[begin-1].eol = ""
+	if !changed {
+		return false, nil
 	}
 	if err := checkWritable(path); err != nil {
 		return false, err
 	}
-	if err := replaceFile(path, joinLines(bom, next)); err != nil {
+	if err := replaceFile(path, joinLines(bom, lines)); err != nil {
 		return false, err
 	}
 	return true, nil

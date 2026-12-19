@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"spoolup/internal/keys"
@@ -44,7 +45,31 @@ type gameWatch struct {
 	// lastTelErr is the last telemetry failure of a client that has gone (or
 	// of the action list), for diagnostics.
 	lastTelErr string
+
+	// The action list: one ask at a time (listing), another right after it
+	// when one was wanted meanwhile (listAgain); listGen ends an old retry
+	// loop when the stream reconnects; body: the last frame had an actor or
+	// a vehicle.
+	listing, listAgain bool
+	listGen            int
+	listCount          int
+	body               bool
+
+	// gameLog follows the running session's Game.log; logFacts is what it
+	// said (zero while the game isn't running).
+	gameLog        *scfiles.GameLog
+	logFacts       scfiles.GameLogFacts
+	externalWarned bool
 }
+
+// actionListRetry: while the stream is live and the game lists no actions
+// (it lists none until the character is in the world), the list is asked
+// for again this often. A var for tests.
+var actionListRetry = 20 * time.Second
+
+// alertEvery: the alert rules run at most this often (about 20 times a
+// second), however many frames arrive.
+const alertEvery = 50 * time.Millisecond
 
 func hex16() string {
 	b := make([]byte, 16)
@@ -126,10 +151,14 @@ func (a *App) checkGame() {
 			a.store.ResetAssumed()
 			a.disp.ReleaseAll("gone")
 		}
+		// A new game session: what the game did with actions last time
+		// (and a pause after an unclear answer) no longer holds.
+		a.disp.NewSession(true)
 		a.refreshInstalls()
 	} else if ok && needPass && passStale {
 		a.readPassphrase()
 	}
+	a.followGameLog(ok)
 
 	// Telemetry runs while the game does, for the demo, or at an address
 	// given on the command line; otherwise nothing is polled.
@@ -148,6 +177,9 @@ func (a *App) checkGame() {
 	a.updateLink()
 }
 
+// telemetryAddr is where the telemetry client connects: always 127.0.0.1,
+// on the port this session's Game.log names, else user.cfg's
+// grpc.client.server.port, else 2942.
 func (a *App) telemetryAddr() string {
 	if a.mock != nil {
 		return a.mock.Addr()
@@ -157,11 +189,64 @@ func (a *App) telemetryAddr() string {
 	}
 	a.game.mu.Lock()
 	port := a.game.tcfg.Port
+	if p := a.game.logFacts.Port; p != 0 {
+		port = p
+	}
 	a.game.mu.Unlock()
 	if port == 0 {
 		return telemetry.DefaultAddr
 	}
 	return "127.0.0.1:" + strconv.Itoa(port)
+}
+
+// followGameLog reads what the running game added to its Game.log (only
+// that: the log is followed, never read again from the start) for the lines
+// about its telemetry service. Nothing is read while the game isn't running.
+func (a *App) followGameLog(running bool) {
+	if a.mock != nil || a.o.NoGameFiles {
+		return
+	}
+	g := &a.game
+	g.mu.Lock()
+	var path string
+	if running && g.active != nil && g.active.Running {
+		path = g.active.GameLogPath()
+	}
+	gl := g.gameLog
+	if gl == nil || gl.Path() != path {
+		gl = nil
+		if path != "" {
+			gl = scfiles.NewGameLog(path)
+		}
+		g.gameLog, g.logFacts, g.externalWarned = gl, scfiles.GameLogFacts{}, false
+	}
+	g.mu.Unlock()
+	if gl == nil {
+		return
+	}
+	// Only this goroutine (the game watcher) uses gl.
+	facts, changed := gl.Poll()
+	if !changed {
+		return
+	}
+	g.mu.Lock()
+	was := g.logFacts
+	g.logFacts = facts
+	warn := facts.External && !g.externalWarned
+	if warn {
+		g.externalWarned = true
+	}
+	g.mu.Unlock()
+	switch {
+	case facts.Service == scfiles.ServiceRunning && (was.Service != facts.Service || was.Port != facts.Port) && facts.Port != 0:
+		a.log.infof("Game.log: the game's telemetry service is running on port %d", facts.Port)
+	case facts.Service == scfiles.ServiceNone && was.Service != facts.Service:
+		a.log.infof("Game.log: this build of the game has no telemetry service")
+	}
+	if warn {
+		a.log.warnf("Game.log: the game's telemetry service accepts connections from the whole network, not only this PC (grpc.client.server.external). Anyone there with the passphrase can read your game data.")
+	}
+	a.bridgeChanged()
 }
 
 // refreshInstalls finds the game's installs (the running one first) and
@@ -332,48 +417,129 @@ func (a *App) onTelemetryStatus(c *telemetry.Client, s telemetry.Status) {
 	if !a.current(c) {
 		return
 	}
-	a.game.mu.Lock()
-	a.game.status = s
-	a.game.mu.Unlock()
+	g := &a.game
+	g.mu.Lock()
+	prev := g.status
+	g.status = s
+	g.mu.Unlock()
 	switch s {
 	case telemetry.Live:
 		a.disp.SetLive(true)
-		// The list of triggerable actions is asked for at every (re)connect:
-		// a game patch or a settings change can change it.
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
-			defer cancel()
-			list, err := c.ListActions(ctx)
-			if !a.current(c) {
-				return
-			}
-			if err != nil {
-				a.log.warnf("telemetry: the game's action list: %v", err)
-				a.game.mu.Lock()
-				a.game.lastTelErr = "the action list: " + err.Error()
-				a.game.mu.Unlock()
-				a.disp.SetTriggerable(nil)
-			} else {
-				a.disp.SetTriggerable(list)
-				a.log.infof("telemetry: live, %d game actions", len(list))
-			}
-			a.updateLink()
-			a.bridgeChanged()
-		}()
+		if prev != telemetry.Stale {
+			// A (re)connect, not a hitch: the game may have restarted or
+			// been patched, so what it did with actions last time is
+			// forgotten and its list is asked for again, until it has one.
+			a.disp.NewSession(false)
+			g.mu.Lock()
+			g.body, g.listCount = false, -1
+			g.listGen++
+			gen := g.listGen
+			g.mu.Unlock()
+			a.refreshActions(c)
+			go a.retryActions(c, gen)
+		}
 	case telemetry.Stale, telemetry.Connecting:
 		// Keep the last values: the game may only have hitched.
 		a.disp.SetLive(false)
-	default: // off, unavailable, denied: nothing we know is current
+	default: // off, unavailable, denied, unsupported: nothing we know is current
+		if s == telemetry.Unsupported {
+			a.log.warnf("telemetry: what answers on %s sent a frame far bigger than the game's; SpoolUp stopped reading it and tries again in a minute", a.telemetryAddr())
+		}
 		a.disp.SetLive(false)
 		a.disp.SetTriggerable(nil)
 		a.store.ClearGame()
-		a.game.mu.Lock()
-		a.game.gameState = telemetry.GameStateUnspecified
-		a.game.mu.Unlock()
+		g.mu.Lock()
+		g.gameState = telemetry.GameStateUnspecified
+		g.mu.Unlock()
 	}
 	a.updateLink()
 	a.nudge(a.alertWake)
 	a.bridgeChanged()
+}
+
+// refreshActions asks the game for its action list (ListTriggerableActions),
+// one ask at a time: asked again meanwhile, it asks once more after.
+func (a *App) refreshActions(c *telemetry.Client) {
+	g := &a.game
+	g.mu.Lock()
+	if g.client != c {
+		g.mu.Unlock()
+		return
+	}
+	if g.listing {
+		g.listAgain = true
+		g.mu.Unlock()
+		return
+	}
+	g.listing = true
+	g.mu.Unlock()
+	go func() {
+		for {
+			ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+			list, err := c.ListActions(ctx)
+			cancel()
+			if !a.current(c) {
+				g.mu.Lock()
+				g.listing, g.listAgain = false, false
+				g.mu.Unlock()
+				return
+			}
+			if err != nil {
+				a.log.warnf("telemetry: the game's action list: %v", err)
+				g.mu.Lock()
+				g.lastTelErr = "the action list: " + err.Error()
+				g.mu.Unlock()
+				a.disp.SetTriggerable(nil)
+			} else {
+				a.disp.SetTriggerable(list)
+			}
+			g.mu.Lock()
+			again := g.listAgain
+			g.listAgain = false
+			g.listing = again
+			n, was := len(list), g.listCount
+			g.listCount = n
+			g.mu.Unlock()
+			if err == nil && n != was {
+				if n == 0 {
+					a.log.infof("telemetry: live; the game lists no actions yet (it does once your character is in the world)")
+				} else {
+					a.log.infof("telemetry: live, %d game actions", n)
+				}
+			}
+			a.updateLink()
+			a.bridgeChanged()
+			if !again {
+				return
+			}
+		}
+	}()
+}
+
+// retryActions asks for the action list every actionListRetry while the
+// stream is live and the list is still empty. It ends once the game lists
+// actions, or when the stream reconnects (which starts a new one).
+func (a *App) retryActions(c *telemetry.Client, gen int) {
+	t := time.NewTicker(actionListRetry)
+	defer t.Stop()
+	g := &a.game
+	for {
+		select {
+		case <-a.ctx.Done():
+			return
+		case <-t.C:
+		}
+		g.mu.Lock()
+		stop := g.client != c || g.listGen != gen
+		live := g.status == telemetry.Live
+		g.mu.Unlock()
+		if stop || a.disp.Triggerable() > 0 {
+			return
+		}
+		if live {
+			a.refreshActions(c)
+		}
+	}
 }
 
 func (a *App) onFrame(c *telemetry.Client, f *telemetry.Frame) {
@@ -381,21 +547,42 @@ func (a *App) onFrame(c *telemetry.Client, f *telemetry.Frame) {
 		return
 	}
 	a.store.ApplyFrame(f)
-	if f.Game != nil {
-		a.game.mu.Lock()
-		changed := a.game.gameState != f.Game.State
-		a.game.gameState = f.Game.State
-		a.game.mu.Unlock()
-		if changed {
-			a.updateLink()
+	// The game lists no actions until the character is in the world: ask
+	// again when it gets there.
+	ask := false
+	if f.Events != nil {
+		for _, e := range f.Events.Events {
+			if e.Type == telemetry.EventSpawn || e.Type == telemetry.EventRespawn {
+				ask = true
+			}
 		}
 	}
-	a.evalAlerts()
+	g := &a.game
+	body := f.Actor != nil || f.Vehicle != nil
+	g.mu.Lock()
+	newBody := body && !g.body
+	g.body = body
+	stateChanged := f.Game != nil && g.gameState != f.Game.State
+	if f.Game != nil {
+		g.gameState = f.Game.State
+	}
+	g.mu.Unlock()
+	if stateChanged {
+		a.updateLink()
+		ask = ask || f.Game.State == telemetry.InGame
+	}
+	if newBody && a.disp.Triggerable() == 0 {
+		ask = true
+	}
+	if ask {
+		a.refreshActions(c)
+	}
+	a.evalAlertsSoon()
 }
 
 var telemetryNames = map[telemetry.Status]string{
 	telemetry.Unavailable: "disabled", telemetry.Denied: "denied", telemetry.Connecting: "connecting",
-	telemetry.Live: "live", telemetry.Stale: "stale",
+	telemetry.Live: "live", telemetry.Stale: "stale", telemetry.Unsupported: "disabled",
 }
 
 var gameStateNames = map[telemetry.GameState]string{
@@ -487,9 +674,47 @@ func (a *App) watchFocus() {
 
 // ---------- alerts ----------
 
+// evalAlertsSoon runs the alert rules now, or, when they ran less than
+// alertEvery ago, once when that has passed: frames can come 60 a second,
+// and the rules need not run that often.
+func (a *App) evalAlertsSoon() {
+	t := &a.alertRate
+	t.mu.Lock()
+	if t.pending {
+		t.mu.Unlock()
+		return
+	}
+	wait := alertEvery - time.Since(t.last)
+	if wait <= 0 {
+		t.mu.Unlock()
+		a.evalAlerts()
+		return
+	}
+	t.pending = true
+	t.mu.Unlock()
+	time.AfterFunc(wait, func() {
+		t.mu.Lock()
+		t.pending = false
+		t.mu.Unlock()
+		a.evalAlerts()
+	})
+}
+
+// alertRate is evalAlertsSoon's state.
+type alertRate struct {
+	mu      sync.Mutex
+	last    time.Time
+	pending bool
+	runs    atomic.Int64
+}
+
 // evalAlerts runs the alert rules over the current tree and sends what
-// changed. Called on every frame and by alertClock.
+// changed. Called for frames (through evalAlertsSoon) and by alertClock.
 func (a *App) evalAlerts() {
+	a.alertRate.mu.Lock()
+	a.alertRate.last = time.Now()
+	a.alertRate.mu.Unlock()
+	a.alertRate.runs.Add(1)
 	a.alertsMu.Lock()
 	defer a.alertsMu.Unlock()
 	var changes []rules.Alert
@@ -595,7 +820,7 @@ func (a *App) alertClock() {
 			case <-a.ctx.Done():
 				return
 			case <-t.C:
-				a.evalAlerts()
+				a.evalAlertsSoon()
 			}
 			continue
 		}

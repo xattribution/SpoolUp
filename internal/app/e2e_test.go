@@ -33,11 +33,18 @@ type core struct {
 
 // startCore runs the whole core with a simulated game, as --demo does, on a
 // free loopback port with a fresh data folder.
-func startCore(t *testing.T, scenario string) *core {
+func startCore(t *testing.T, scenario string) *core { return startCoreWith(t, scenario, nil) }
+
+// startCoreWith is startCore with options changed by more.
+func startCoreWith(t *testing.T, scenario string, more func(*Options)) *core {
 	t.Helper()
 	lb := &logBuf{}
-	a, err := New(Options{Port: -1, Listen: "127.0.0.1", DataDir: t.TempDir(), Demo: scenario,
-		NoDiscovery: true, NoWindow: true, NoGameFiles: true, NoUpdateCheck: true, Log: lb})
+	o := Options{Port: -1, Listen: "127.0.0.1", DataDir: t.TempDir(), Demo: scenario,
+		NoDiscovery: true, NoWindow: true, NoGameFiles: true, NoUpdateCheck: true, Log: lb}
+	if more != nil {
+		more(&o)
+	}
+	a, err := New(o)
 	if err != nil {
 		t.Fatal(err)
 	}

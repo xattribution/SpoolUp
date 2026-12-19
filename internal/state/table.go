@@ -152,8 +152,10 @@ func (t *Table) setBool(leaf int, b bool)  { t.v[leaf] = Value{k: vBool, b: b} }
 func (t *Table) setStr(leaf int, s string) { t.v[leaf] = Value{k: vStr, s: s} }
 func (t *Table) clear(leaf int)            { t.v[leaf] = Value{} }
 func (t *Table) setNum(leaf int, n float64) {
-	// NaN or an infinity can't be written as JSON and means nothing to a deck.
-	if math.IsNaN(n) || math.IsInf(n, 0) {
+	// NaN or an infinity can't be written as JSON and means nothing to a deck,
+	// and the game sends float32's largest number for "can't measure" (radar
+	// altitude far from any ground): all of them are unknown, not readings.
+	if math.IsNaN(n) || math.IsInf(n, 0) || math.Abs(n) >= absurd {
 		t.v[leaf] = Value{}
 		return
 	}

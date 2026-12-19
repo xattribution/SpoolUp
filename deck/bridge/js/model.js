@@ -12,6 +12,9 @@ export function telemetrySupported(st) {
 
 const hostOf = (u) => { try { return new URL(u).host; } catch { return u || ""; } };
 
+// telemetry.detail words that add a sentence to the live-data row ("no-service" has a row of its own).
+const TEL_DETAILS = ["unsupported", "external", "actions-paused", "no-actions-yet"];
+
 /**
  * The devices the player paired. "This PC" (the Stream Deck and local plugins, paired by
  * SpoolUp itself) only counts while something on it is connected, so a fresh install still
@@ -61,10 +64,13 @@ export function steps(st) {
   else if (tel.state === "denied") t = { state: "warn", title: ["st.tel.denied"], text: ["st.tel.denied.d"],
     action: { key: "st.tel.repair", route: "telemetry/enable", body: { channel }, primary: true } };
   else if (sup === false) t = { state: "info", title: ["st.tel.unsupported"], text: ["st.tel.unsupported.d", { version: g.version || cur?.version || "" }] };
+  else if (tel.detail === "no-service") t = { state: "info", title: ["st.tel.noservice"], text: ["st.tel.noservice.d"] };
   else if (tel.enabledInFile) t = { state: g.running ? "info" : "done", title: ["st.tel.on"], text: [g.running ? "st.tel.on.running" : "st.tel.on.idle"],
     undo: { key: "st.tel.undo", route: "telemetry/disable", body: { channel } } };
   else t = { state: "todo", title: ["st.tel.off"], text: ["st.tel.off.d"],
     action: { key: "st.tel.enable", route: "telemetry/enable", body: { channel }, primary: true } };
+  // The core's word for what else is worth knowing (PROTOCOL §8 telemetry.detail).
+  if (found && TEL_DETAILS.includes(tel.detail)) t.note = ["st.tel.x." + tel.detail];
   out.push({ id: "telemetry", icon: "pulse", ...t });
 
   // 3. Keys.

@@ -109,6 +109,10 @@ type Options struct {
 	// the game's installs and binds on this PC (the defaults still apply).
 	Sender      keys.Sender
 	NoGameFiles bool
+	// For tests: rate replaces the acts-a-second limit; demoMock changes the
+	// simulated game's options.
+	rate     int
+	demoMock func(*mockgame.Options)
 }
 
 // ---------- the app ----------
@@ -124,10 +128,11 @@ type App struct {
 	dataFS  fs.FS
 	cat     *catalog.Catalog
 
-	store    *state.Store
-	alertsMu sync.Mutex // serializes the engine and the alert messages
-	engine   *rules.Engine
-	topSev   string
+	store     *state.Store
+	alertsMu  sync.Mutex // serializes the engine and the alert messages
+	engine    *rules.Engine
+	topSev    string
+	alertRate alertRate
 
 	sender   keys.Sender
 	recorder *keys.Recorder
@@ -221,9 +226,15 @@ func New(o Options) (*App, error) {
 
 	a.store = state.NewStore(nil)
 	a.setupKeys()
+	var focusCheck func() bool
+	if !o.DryRun {
+		// The keys path's own check, for the few actions that need Star
+		// Citizen in front even through the game (eject, self-destruct…).
+		focusCheck = keys.GameFocused
+	}
 	a.disp = dispatch.New(dispatch.Options{
-		Catalog: a.cat, Trigger: a.trigger, Presser: a.presser, DryRun: o.DryRun,
-		Focused: a.focused, GameRunning: a.gameRunning, OnPress: a.onPress, Logf: a.log.infof,
+		Catalog: a.cat, Trigger: a.trigger, Presser: a.presser, DryRun: o.DryRun, FocusCheck: focusCheck,
+		Focused: a.focused, GameRunning: a.gameRunning, OnPress: a.onPress, Logf: a.log.infof, Rate: o.rate,
 	})
 	a.disp.SetBinds(a.defaults, nil)
 
@@ -477,8 +488,12 @@ func (a *App) openBridge() {
 
 func (a *App) startDemo(scenario string) error {
 	pass := hex16()
-	srv, err := mockgame.Start("127.0.0.1:0", mockgame.Options{Passphrase: pass, Scenario: scenario, Actions: true,
-		Logf: func(format string, args ...any) { a.log.add("debug", format, args...) }})
+	mo := mockgame.Options{Passphrase: pass, Scenario: scenario, Actions: true,
+		Logf: func(format string, args ...any) { a.log.add("debug", format, args...) }}
+	if a.o.demoMock != nil {
+		a.o.demoMock(&mo)
+	}
+	srv, err := mockgame.Start("127.0.0.1:0", mo)
 	if err != nil {
 		return fmt.Errorf("demo: %w", err)
 	}
@@ -513,10 +528,18 @@ func (a *App) stopDiscovery() {
 	}
 }
 
-// onPress flips the assumed toggle of an action that reached the game.
+// onPress flips the assumed toggle of an action that reached the game, or
+// lets the state it changes show at once (state.ExpectFor).
 func (a *App) onPress(owner string, act *catalog.Action) {
 	s := act.State
-	if s == nil || s.Assumed == "" {
+	if s == nil {
+		return
+	}
+	if s.Path != "" {
+		a.store.Expect(s.Path)
+		return
+	}
+	if s.Assumed == "" {
 		return
 	}
 	if s.Set != nil {
