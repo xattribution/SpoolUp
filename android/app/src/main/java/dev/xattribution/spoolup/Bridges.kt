@@ -75,6 +75,30 @@ class DeckBridge(private val activity: MainActivity, private val session: DeckSe
     fun keepAwake(on: Boolean) {
         if (session.trusted()) activity.runOnUiThread { if (session.alive) activity.keepAwake(on) }
     }
+
+    /**
+     * The deck's background (`rgb(…)`, from MainActivity.STRIP_JS when the theme changes), for
+     * the strip beside a camera cutout, so a light theme doesn't get a dark band.
+     */
+    @JavascriptInterface
+    fun stripColor(css: String?) {
+        val color = parseCssRgb(css) ?: return
+        if (session.trusted()) activity.runOnUiThread { if (session.alive) activity.stripColor(color) }
+    }
+
+    companion object {
+        private val RGB = Regex("""rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([\d.]+)\s*)?\)""")
+
+        /** `rgb(243, 238, 228)` to an opaque ARGB color; null for anything else or a see-through one. */
+        fun parseCssRgb(css: String?): Int? {
+            val m = RGB.matchEntire(css?.trim() ?: return null) ?: return null
+            val (r, g, b) = m.destructured.toList().take(3).map { it.toInt() }
+            if (r > 255 || g > 255 || b > 255) return null
+            val a = m.groupValues[4]
+            if (a.isNotEmpty() && (a.toDoubleOrNull() ?: 0.0) < 1.0) return null
+            return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
 }
 
 /**

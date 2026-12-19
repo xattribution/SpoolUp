@@ -35,7 +35,7 @@ core's pairing and focus checks.
 After that the app goes straight to the last PC when it starts: it looks for it by its id
 (so a PC whose address changed is still found), tries its last known address after 3
 seconds, and shows the list if neither answers (the PC then still opens by itself when it
-turns up). **Try the demo** opens the deck's demo from the app itself, with no PC and no
+turns up: discovery sees it, or its last address answers again, asked quietly every 3 seconds). **Try the demo** opens the deck's demo from the app itself, with no PC and no
 network.
 
 On the deck, the back gesture asks first: **Stay**, **Switch PC** or **Close SpoolUp**. The
@@ -53,7 +53,7 @@ deck's own Switch PC button (`SpoolUpApp.switchPC()`) goes back to the list too.
 | Two WebViews | The launch screen (`app/src/main/assets/launch/index.html`, with `window.SpoolUpLaunch`) and the deck (the PC's page, with `window.SpoolUpApp`) each have their own WebView, so neither page ever sees the other's bridge. The "leave the deck?" sheet is the launch page drawn over the deck. |
 | Home network only | Pages load only from RFC 1918 (10/8, 172.16/12, 192.168/16), link-local (169.254/16) and loopback IPv4 addresses (`PcAddress.isPrivateIpv4`); a typed name (`gaming-pc`, `gaming-pc.local`) is resolved and checked first. Android can't scope cleartext to IP ranges in the network security config (it matches host names), so the check is in code, and the deck's WebView refuses every request to another origin (`shouldInterceptRequest`). Links to other sites open in the browser. |
 | Offline demo | The Gradle task `bundleDeck` copies the repository's `deck/` (and `data/` as `deck/data/`) into the APK's assets at build time, without the Bridge page, fixtures and Node tools (`*.mjs`). `WebViewAssetLoader` serves it at `https://appassets.androidplatform.net/deck/index.html?demo`, so ES modules and `fetch()` work as on a server. |
-| Full screen | Edge to edge and immersive (a swipe from the edge shows the bars for a moment); nothing is drawn under a camera cutout (the strip is the deck's background). Any orientation; rotating doesn't reload the deck (`configChanges`). The window, the splash and both WebViews are the deck's background color, so nothing flashes white. |
+| Full screen | Edge to edge and immersive (a swipe from the edge shows the bars for a moment); nothing is drawn under a camera cutout (the strip takes the deck theme's background, light themes too). Any orientation the player's rotation lock allows (`fullUser`); rotating doesn't reload the deck (`configChanges`). The window, the splash and both WebViews are the deck's background color, so nothing flashes white. |
 | Screen on | `FLAG_KEEP_SCREEN_ON` while a deck shows; the deck can turn it off with `keepAwake(false)`. |
 | Losing the PC | Once a deck is up, going offline and reconnecting are the deck page's to show. Only when the page itself can't load does the app take over: "Waiting for <PC>", looking for the PC by id and at its last address every 2 seconds, and the deck opens again by itself when it answers. |
 | Renderer crash | If a WebView's renderer crashes or is killed for memory, the app makes a new WebView and loads the same page again. |

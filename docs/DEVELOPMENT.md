@@ -113,7 +113,7 @@ Flags (`SpoolUp.exe --help`):
 | `--dev REPO` | serve `deck/` and `data/` from this folder instead of the embedded copies |
 | `--dry-run` | press no keys and trigger nothing; log what would be pressed |
 | `--telemetry HOST:PORT` | the game's telemetry address (default `127.0.0.1` and the port from `user.cfg`, 2942) |
-| `--demo [SCENARIO]` | a simulated game (`idle`, `flight`, `combat`, `onfoot`, `tour`; default `tour`); implies `--dry-run` |
+| `--demo [SCENARIO]` | a simulated game (`idle`, `flight`, `combat`, `onfoot`, `tour`; default `tour`); implies `--dry-run`; writes into the game's folder (live data, the keybind profile) only when one is set in Settings |
 | `--no-discovery` | don't answer DNS-SD |
 | `--no-window`, `--background` | don't open the Bridge at start (`--background` is what Windows starts at sign-in) |
 | `--no-tray` | no tray icon and no single-instance lock (several cores side by side) |

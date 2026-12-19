@@ -48,6 +48,18 @@ func monoSVG(icons render.Icons, name string, size int) string {
 	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">%s</svg>`, size, size, inner)
 }
 
+// dialSVG is a dial's picture at 144: the app shows it in a circle under the
+// touch strip, so it is the icon alone, centered well inside that circle (a
+// key's label at the bottom would be cut off).
+func dialSVG(icons render.Icons, name string) string {
+	inner := strings.ReplaceAll(icons[name], "currentColor", "#ffffff")
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">` +
+		`<defs><radialGradient id="d" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#13223a"/><stop offset="1" stop-color="#04070d"/></radialGradient></defs>` +
+		`<rect width="144" height="144" fill="url(#d)"/>` +
+		`<g transform="translate(42 42) scale(1.25)" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">` +
+		inner + `</g></svg>`
+}
+
 // sized rewrites an SVG's width and height (the viewBox keeps the drawing).
 func sized(svg string, w, h int) string {
 	i := strings.Index(svg, `width="`)

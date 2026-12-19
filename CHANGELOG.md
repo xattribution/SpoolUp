@@ -99,7 +99,8 @@ reports from the real game are welcome.
 - One catalog of 262 actions (`data/actions.json`) is shared by the deck, the
   core and the Stream Deck plugin.
 - `SpoolUp.exe --demo` runs a simulated game for trying SpoolUp out; it
-  presses no keys.
+  presses no keys and leaves Star Citizen's files alone unless you choose a
+  game folder in Settings.
 
 ### Removed
 

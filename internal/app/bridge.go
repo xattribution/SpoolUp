@@ -452,6 +452,22 @@ func (a *App) bridgeRename(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// installToChange is installFor for the routes that write into the game's
+// folder; it answers the request itself when there is nothing to change. The
+// demo plays a simulated game but still finds the real install, so it only
+// changes files in a game folder the player chose in Settings.
+func (a *App) installToChange(w http.ResponseWriter, channel string) (scfiles.Install, bool) {
+	in, ok := a.installFor(channel)
+	switch {
+	case !ok:
+		web.Error(w, http.StatusNotFound, noInstall)
+	case a.o.Demo != "" && a.cfg.Get().GameDir == "":
+		web.Error(w, http.StatusConflict, "The demo leaves Star Citizen's files alone. To try this, choose a game folder in Settings.")
+		return scfiles.Install{}, false
+	}
+	return in, ok
+}
+
 // installFor picks the install a route means: the channel named, or with no
 // channel the active one (the running one, else the first).
 func (a *App) installFor(channel string) (scfiles.Install, bool) {
@@ -483,9 +499,8 @@ func (a *App) bridgeTelemetry(on bool) http.HandlerFunc {
 		if !readBody(w, r, &b) {
 			return
 		}
-		in, ok := a.installFor(b.Channel)
+		in, ok := a.installToChange(w, b.Channel)
 		if !ok {
-			web.Error(w, http.StatusNotFound, noInstall)
 			return
 		}
 		var changed bool

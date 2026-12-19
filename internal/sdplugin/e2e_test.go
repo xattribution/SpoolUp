@@ -86,7 +86,9 @@ func TestEndToEnd(t *testing.T) {
 	exe := coreExe(t)
 	dataDir := t.TempDir()
 	port := freePort(t)
-	coreCmd := exec.Command(exe, "--demo", "combat", "--no-window", "--no-discovery",
+	// --no-tray: no single-instance lock, so a SpoolUp the developer has
+	// running doesn't turn this one away, and no tray icon flashes up
+	coreCmd := exec.Command(exe, "--demo", "combat", "--no-window", "--no-discovery", "--no-tray",
 		"--port", strconv.Itoa(port), "--data-dir", dataDir)
 	var coreLog strings.Builder
 	coreCmd.Stdout, coreCmd.Stderr = &coreLog, &coreLog

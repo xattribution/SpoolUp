@@ -90,7 +90,8 @@ function settingsSheet(body, { onLanguage }) {
   });
 
   const sw = {};
-  const mk = (key) => (sw[key] = toggle(false, { label: key, onChange: (on, el) => { setToggle(el, on); saveSetting({ [key]: on }, () => setToggle(el, !on)); } }));
+  // The switch is named after its row, so a screen reader says "Start with Windows", not "autostart".
+  const mk = (key, label) => (sw[key] = toggle(false, { label, onChange: (on, el) => { setToggle(el, on); saveSetting({ [key]: on }, () => setToggle(el, !on)); } }));
 
   const dir = h("code", { class: "path" });
   const dirErr = h("p", { class: "st-err", hidden: true, role: "alert" });
@@ -107,9 +108,9 @@ function settingsSheet(body, { onLanguage }) {
       row(t("set.lang"), null, seg, "set-row-stack"),
       row(t("set.pc"), t("set.pc.d"), pcForm, "set-row-stack"), pcErr),
     h("div", { class: "set-group" },
-      row(t("set.auto"), t("set.auto.d"), mk("autostart")),
-      row(t("set.disc"), t("set.disc.d"), mk("discoverable")),
-      row(t("set.upd"), t("set.upd.d"), mk("updateCheck"))),
+      row(t("set.auto"), t("set.auto.d"), mk("autostart", t("set.auto"))),
+      row(t("set.disc"), t("set.disc.d"), mk("discoverable", t("set.disc"))),
+      row(t("set.upd"), t("set.upd.d"), mk("updateCheck", t("set.upd")))),
     h("div", { class: "set-group" },
       row(t("set.dir"), null, h("div", { class: "path-row" }, dir, choose), "set-row-stack"), dirInput, dirErr),
     h("div", { class: "set-group" },

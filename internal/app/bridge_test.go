@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"spoolup/internal/scfiles"
 	"spoolup/internal/state"
 )
 
@@ -78,6 +79,34 @@ func TestLightsFollowTheGame(t *testing.T) {
 		case <-deadline:
 			t.Fatalf("the lights never heard of the flight: %v", seen)
 		}
+	}
+}
+
+// TestDemoLeavesGameFilesAlone: without a game folder chosen in Settings, the
+// demo refuses the routes that write into the game's folder, because it
+// would otherwise change the real install it finds.
+func TestDemoLeavesGameFilesAlone(t *testing.T) {
+	c := startCore(t, "idle")
+	// as if the demo had found the player's real install
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "user.cfg")
+	if err := os.WriteFile(cfg, []byte("g_language = english\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in := scfiles.Install{Channel: "LIVE", Dir: dir}
+	c.a.game.mu.Lock()
+	c.a.game.installs, c.a.game.active = []scfiles.Install{in}, &in
+	c.a.game.mu.Unlock()
+	for _, p := range []string{"telemetry/enable", "telemetry/disable", "profile/install", "profile/remove"} {
+		if code, m := c.do(http.MethodPost, "/api/bridge/"+p, map[string]any{}, nil); code != http.StatusConflict {
+			t.Errorf("%s: %d %v, want 409", p, code, m)
+		}
+	}
+	if b, _ := os.ReadFile(cfg); string(b) != "g_language = english\r\n" {
+		t.Errorf("user.cfg changed: %q", b)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("files written next to user.cfg: %d entries", len(left))
 	}
 }
 

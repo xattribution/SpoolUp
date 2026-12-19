@@ -43,7 +43,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="fullSensor"
+            android:screenOrientation="fullUser"
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"

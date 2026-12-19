@@ -185,9 +185,6 @@ func art(icons render.Icons) []actionArt {
 		}
 		return render.Render(icons, f)
 	}
-	plain := func(icon, label string) string {
-		return key(render.Face{Kind: render.KindAction, Icon: icon, Label: label, Ratio: render.NoRatio})
-	}
 	return []actionArt{
 		{"action", "gear", key(render.Face{Kind: render.KindAction, Icon: "gear", Label: "Gear", Look: render.On, Ratio: render.NoRatio})},
 		{"gauge", "speed", key(render.Face{Kind: render.KindGauge, Caption: "Hull", Value: "100", Unit: "%", Ratio: 1000})},
@@ -198,11 +195,11 @@ func art(icons render.Icons) []actionArt {
 		{"info", "location", key(render.Face{Kind: render.KindInfo, Caption: "Location", Text: "Area18", Ratio: render.NoRatio})},
 		{"station", "stations", key(render.Face{Kind: render.KindAction, Icon: "pilot", Label: "Pilot", Look: render.On, Accent: render.Cyan, Ratio: render.NoRatio})},
 		{"status", "link", key(render.Face{Kind: render.KindStatus, Value: "LIVE", Accent: render.Green, Text: "SpoolUp", Ratio: render.NoRatio})},
-		{"instruments", "altitude", plain("altitude", "Instruments")},
-		{"ship", "hull", plain("hull", "Ship")},
-		{"power", "power", plain("power", "Power")},
-		{"quantumdial", "quantum-jump", plain("quantum-jump", "Quantum")},
-		{"opmode", "sliders", plain("sliders", "Op mode")},
+		{"instruments", "altitude", dialSVG(icons, "altitude")},
+		{"ship", "hull", dialSVG(icons, "hull")},
+		{"power", "power", dialSVG(icons, "power")},
+		{"quantumdial", "quantum-jump", dialSVG(icons, "quantum-jump")},
+		{"opmode", "sliders", dialSVG(icons, "sliders")},
 	}
 }
 

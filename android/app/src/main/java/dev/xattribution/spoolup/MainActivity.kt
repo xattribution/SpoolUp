@@ -85,6 +85,9 @@ class MainActivity : ComponentActivity() {
     /** [found], for the worker threads. */
     @Volatile private var foundNow: List<Seen> = emptyList()
     private var lastPushed = ""
+    /** The quiet re-check of the last PC's address ([recheckLast]). */
+    private var lastRecheck = 0L
+    private var rechecking = false
 
     /** Bumped to cancel a connect or wait in flight. */
     @Volatile private var attempt = 0
@@ -268,6 +271,10 @@ class MainActivity : ComponentActivity() {
             s.pageUrl = url
         }
 
+        override fun onPageFinished(view: WebView, url: String) {
+            if (session === s) view.evaluateJavascript(STRIP_JS, null)
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame || session !== s || s.demo) return
             Log.w(TAG, "The deck didn't load: ${error.errorCode} ${error.description}")
@@ -354,8 +361,32 @@ class MainActivity : ComponentActivity() {
                 triedLast = true
                 connect(step.pc, null, step.pc.id.ifEmpty { null }, auto = true, fromLast = true)
             }
-            AutoConnect.Step.Wait -> push()
+            AutoConnect.Step.Wait -> { push(); recheckLast() }
         }
+    }
+
+    /**
+     * Once the last PC's address didn't answer, keeps asking it quietly (no "Connecting" screen
+     * each time), so the PC opens by itself when it's back even where discovery doesn't reach
+     * (a Windows network set to Public, discovery turned off, multicast blocked by the router).
+     */
+    private fun recheckLast() {
+        val last = lastForAuto() ?: return
+        if (!triedLast || rechecking || last.id.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRecheck < RECHECK_MS) return
+        lastRecheck = now
+        rechecking = true
+        val my = attempt
+        Thread({
+            val r = Probe.fetch(last.host, last.port)
+            main.post {
+                rechecking = false
+                if (attempt == my && phase == Phase.SEARCH && lastForAuto()?.id == last.id && r is Probe.Result.Ok && r.info.id == last.id) {
+                    loadDeck(last.copy(name = r.info.name.ifEmpty { last.name }, version = r.info.core), null)
+                }
+            }
+        }, "spoolup-recheck").apply { isDaemon = true }.start()
     }
 
     fun launchStateJson(): String = launchState().toString()
@@ -599,8 +630,14 @@ class MainActivity : ComponentActivity() {
         }, "spoolup-wait").apply { isDaemon = true }.start()
     }
 
+    /** The strip beside a camera cutout takes the deck theme's background. */
+    fun stripColor(color: Int) {
+        if (phase == Phase.DECK && deckWeb != null) root.setBackgroundColor(color)
+    }
+
     private fun closeDeck() {
         leaving = false
+        root.setBackgroundColor(BG)
         session?.alive = false
         session = null
         deckWeb?.let {
@@ -697,7 +734,12 @@ class MainActivity : ComponentActivity() {
         const val CONNECT_WINDOW_MS = 8000L
         const val AUTO_WINDOW_MS = 2500L
         const val LOST_EVERY_MS = 2000L
+        const val RECHECK_MS = 3000L
         const val BACK_JS = "(function(){try{var a=window.spoolUp;return !!(a&&a.back&&a.back())}catch(e){return false}})()"
+        /** Tells DeckBridge.stripColor the page's background now and whenever the theme changes it. */
+        const val STRIP_JS = "(function(){var a=window.SpoolUpApp,d=document.documentElement;if(!a||!a.stripColor||window.__suStrip)return;window.__suStrip=1;" +
+            "var last='';function s(){try{var c=getComputedStyle(d).backgroundColor;if(c&&c!==last){last=c;a.stripColor(c)}}catch(e){}}" +
+            "new MutationObserver(s).observe(d,{attributes:true,attributeFilter:['data-theme','style','class']});s()})()"
 
         val LAUNCH_STRINGS = listOf(
             "tagline" to R.string.l_tagline,

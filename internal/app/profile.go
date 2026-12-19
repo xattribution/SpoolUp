@@ -73,9 +73,8 @@ func (a *App) bridgeProfileInstall(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &b) {
 		return
 	}
-	in, ok := a.installFor(b.Channel)
+	in, ok := a.installToChange(w, b.Channel)
 	if !ok {
-		web.Error(w, http.StatusNotFound, noInstall)
 		return
 	}
 	pin, err := a.profileInput(in)
@@ -110,9 +109,8 @@ func (a *App) bridgeProfileRemove(w http.ResponseWriter, r *http.Request) {
 	if !readBody(w, r, &b) {
 		return
 	}
-	in, ok := a.installFor(b.Channel)
+	in, ok := a.installToChange(w, b.Channel)
 	if !ok {
-		web.Error(w, http.StatusNotFound, noInstall)
 		return
 	}
 	if err := profile.Remove(in.Dir); err != nil {
