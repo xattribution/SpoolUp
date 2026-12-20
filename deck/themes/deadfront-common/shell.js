@@ -35,7 +35,7 @@ const PLAN = {
   fly: [[1, ["preflight", "gear"]], [1.3, ["quantum"]], [1.1, ["instruments", "ifcs"]]],
   fight: [[1.1, ["shields", "countermeasures"]], [1.05, ["weapons", "scanning"]], [1, ["targeting", "power"]]],
   work: [[1, ["instruments", "work"]]],
-  systems: [[1.45, ["power"]], [1.05, ["doors", "actions"]], [0.9, ["emergency", "perf"]]],
+  systems: [[1.45, ["power"]], [1.05, ["doors", "actions"]], [0.9, ["emergency", "actions", "perf"]]],
   foot: [[1.05, ["vitals", "contract", "wallet"]], [0.95, ["actions", "comms"]], [1.2, ["emotes"]]],
 };
 const GROW = { quantum: 3, power: 3, shields: 2.2, work: 4, emotes: 3, vitals: 1.4, contract: 1.6, ifcs: 1.6, doors: 2, actions: 2, targeting: 1, weapons: 1.8, emergency: 2, gear: 1.6, preflight: 1.2, comms: 1.6 };
