@@ -33,6 +33,7 @@ import (
 
 	"spoolup/internal/app"
 	"spoolup/internal/config"
+	"spoolup/internal/hangar"
 	"spoolup/internal/mcp"
 	"spoolup/internal/mockgame"
 	"spoolup/internal/scfiles"
@@ -50,6 +51,7 @@ func run(args []string) int {
 	fs.StringVar(&o.Listen, "listen", "", "the address to listen on (default all interfaces, which decks on the network need; 127.0.0.1 keeps it to this PC)")
 	fs.StringVar(&o.DataDir, "data-dir", "", `folder for settings and paired devices (default %APPDATA%\SpoolUp)`)
 	fs.StringVar(&o.DevDir, "dev", "", "serve deck/ and data/ from this repository folder (front-end work)")
+	fs.StringVar(&o.HangarURL, "hangar-url", "", "with --dev: open the RSI hangar window at this test page on this PC (http://127.0.0.1:…/account/pledges)")
 	fs.BoolVar(&o.DryRun, "dry-run", false, "press no keys: log what would be pressed")
 	fs.StringVar(&o.Telemetry, "telemetry", "", "the game's telemetry address (default 127.0.0.1 and the port in user.cfg, 2942)")
 	fs.StringVar(&o.Demo, "demo", "", "run with a simulated game: "+strings.Join(mockgame.Scenarios(), ", ")+" (default tour); implies --dry-run")
@@ -90,6 +92,11 @@ func run(args []string) int {
 	}
 	if *undo {
 		return runUndo(o.DataDir)
+	}
+	if o.HangarURL != "" && (o.DevDir == "" || !hangar.IsLoopbackURL(o.HangarURL)) {
+		useConsole(false)
+		fmt.Fprintln(os.Stderr, "SpoolUp: --hangar-url needs --dev and an address on this PC (http://127.0.0.1:…)")
+		return 2
 	}
 	if o.Demo != "" && !validScenario(o.Demo) {
 		fmt.Fprintf(os.Stderr, "SpoolUp: no demo scenario %q (have %s)\n", o.Demo, strings.Join(mockgame.Scenarios(), ", "))

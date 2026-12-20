@@ -11,7 +11,8 @@ import (
 )
 
 // The fleet: the player's ships with their cargo capacity. It comes from a
-// file the player exports (Hangar XPLORer, FleetYards), a pasted list, ticks
+// file the player exports (Hangar XPLORer, FleetYards), the RSI hangar page
+// read in SpoolUp's hangar window, a pasted list, ticks
 // in a list of known ships, and the ship they are flying (telemetry). Only
 // model, maker and nickname are kept: pledge names, prices, dates and
 // insurance are dropped on read and never stored.
@@ -169,7 +170,7 @@ var droppedFields = map[string]bool{
 }
 
 // ParseFleet reads an export. format: auto, xplorer-json, xplorer-csv,
-// fleetyards, paste.
+// fleetyards, rsi (the hangar window's read), paste.
 func ParseFleet(format string, data []byte, t *ShipTable) (*FleetImport, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	trim := bytes.TrimSpace(data)
@@ -274,6 +275,22 @@ func ParseFleet(format string, data []byte, t *ShipTable) (*FleetImport, error) 
 			// name stays as written for the player to pick the model.
 			add(rec[si], rec[mi], "", "")
 		}
+	case "rsi":
+		// What the hangar window's page script read (internal/hangar/read.js):
+		// model, maker and the player's own name for each ship, nothing else.
+		var page struct {
+			Ships []struct {
+				Name   string `json:"name"`
+				Maker  string `json:"maker"`
+				Custom string `json:"custom"`
+			} `json:"ships"`
+		}
+		if err := json.Unmarshal(trim, &page); err != nil {
+			return nil, fmt.Errorf("not a hangar read: %w", err)
+		}
+		for _, s := range page.Ships {
+			add(s.Name, s.Maker, s.Custom, "")
+		}
 	case "paste":
 		for _, line := range strings.Split(string(trim), "\n") {
 			line = strings.TrimSpace(line)
@@ -298,6 +315,9 @@ func ParseFleet(format string, data []byte, t *ShipTable) (*FleetImport, error) 
 }
 
 func detectFleet(b []byte) string {
+	if len(b) > 0 && b[0] == '{' && bytes.Contains(b[:min(len(b), 4096)], []byte(`"ships"`)) {
+		return "rsi"
+	}
 	if len(b) > 0 && b[0] == '[' {
 		s := string(b[:min(len(b), 4096)])
 		if strings.Contains(s, `"manufacturer_code"`) || strings.Contains(s, `"entity_type"`) || strings.Contains(s, `"pledge_id"`) {

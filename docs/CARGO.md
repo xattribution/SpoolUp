@@ -193,7 +193,12 @@ fields dropped) and `shiplist.csv` (`Manufacturer, Ship, Lti, Warbond, ID,
 Pledge, Cost, Date`; its Ship is the nickname when there is one); FleetYards
 export (`name`, `slug`, `shipCode`/`ship_code`, `manufacturerName`,
 `shipName`/`customName`; `wanted` entries skipped); a pasted list (one per
-line, `"nickname"` optional). Matching: makers and class prefixes dropped,
+line, `"nickname"` optional); the RSI hangar window (`internal/hangar`, source
+`rsi`): `read.js` reads every page of the pledges list in the signed-in page
+(`.list-items > li`, items `.item` with `.kind` "Ship", `.title`, `.liner`,
+`.custom-name-text`) and returns model, maker and custom name only; a read
+replaces the last read's ships (ids kept for ships listed again) as one
+undoable `import:rsi-…` group, and a read with no ships changes nothing. Matching: makers and class prefixes dropped,
 exact on name, class or alias, else token similarity ≥ 0.85, else kept
 unmatched with an unknown capacity. Importing the same file twice adds
 nothing. The ship the player sits in joins the fleet and selects itself.

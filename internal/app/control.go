@@ -38,6 +38,10 @@ type Control interface {
 	LocateGame() (string, error)
 	ChangeSettings(c SettingsChange) error
 	FixNetwork() error
+	// OpenHangar opens the RSI hangar window (ErrNoWebView2 without the
+	// runtime); UndoHangar takes its last read back out of the fleet.
+	OpenHangar() error
+	UndoHangar() error
 
 	DiscoverLights(ctx context.Context) ([]LightFound, error)
 	SaveLight(c LightConfig) (string, error)

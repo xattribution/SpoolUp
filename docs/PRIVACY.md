@@ -13,12 +13,17 @@ accounts, analytics or tracking.
   telemetry port).
 - Windows: the network name and category, the firewall rule for SpoolUp, and
   which window is in front.
+- Your RSI pledge list, only when you click **RSI hangar**: each ship's model,
+  maker and the name you gave it. Pledge names, values, dates, ids and your
+  account stay on RSI's page.
 
 ## Where it is stored
 
 - On the PC, in `%APPDATA%\SpoolUp`: settings, paired devices (tokens stored
   hashed), lights, and the log in `logs\spoolup.log`. A telemetry passphrase
-  you paste is encrypted for your Windows account.
+  you paste is encrypted for your Windows account. The RSI hangar window's
+  sign-in and cookies stay in its own folder, `browser\`; delete it to sign
+  out.
 - On each device: deck settings and the device's token, in the browser's
   storage or, in the Android app, the Android Keystore.
 - Nothing is stored anywhere else.
@@ -34,6 +39,10 @@ accounts, analytics or tracking.
   latest release version. It sends no data about you. Turn it off in
   **Settings → Check for updates**. SpoolUp doesn't download or install
   updates itself.
+- The RSI hangar window, only while it is open: robertsspaceindustries.com
+  (and the sign-in checks RSI's page loads). The page can't go to other
+  sites. To read your ships it loads the pledge list's pages from RSI, as the
+  list's own pager does, and adds nothing of its own.
 
 There are no other outgoing requests. The deck's fonts are built in.
 

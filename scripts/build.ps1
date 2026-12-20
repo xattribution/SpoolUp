@@ -88,6 +88,7 @@ try {
     foreach ($t in @("rules.test.mjs", "actions.test.mjs", "alerts.test.mjs", "check-models.mjs")) {
       Run node @("--no-warnings", "deck/js/core/$t")
     }
+    Run node @("--no-warnings", "internal/hangar/read.test.mjs")
   }
 
   $env:GOOS = "windows"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"

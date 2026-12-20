@@ -1,6 +1,12 @@
 package cargo
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"sort"
+	"strconv"
 	"time"
 
 	"spoolup/internal/store"
@@ -145,6 +151,110 @@ func (e *Engine) importFleet(format string, data []byte, at int64) (*FleetImport
 	}
 	e.dirty.plan, e.dirty.view = true, true
 	return fi, added, nil
+}
+
+// ErrNoShips: a hangar read with no ship in it. The fleet stays as it was
+// rather than losing the last read's ships.
+var ErrNoShips = errors.New("no ships found")
+
+// RSIImport is what a hangar read changed. Src undoes it (store.UndoImport).
+type RSIImport struct {
+	Src       string       `json:"src"`
+	Read      int          `json:"read"`      // ships the page listed
+	Added     int          `json:"added"`     //
+	Removed   int          `json:"removed"`   // the last read's ships no longer listed
+	Kept      int          `json:"kept"`      // the last read's ships listed again
+	Elsewhere int          `json:"elsewhere"` // already in the fleet from another source
+	Unmatched int          `json:"unmatched"` // not in ships.json: kept with an unknown capacity
+	Import    *FleetImport `json:"import"`
+}
+
+// importRSI makes the fleet's "rsi" ships what the hangar page lists now: the
+// last read's ships listed again keep their ids (and the preferences and
+// selection on them), new ones are added, gone ones removed. A ship the fleet
+// already has from another source isn't added twice. Every change is one
+// event with src "import:rsi-…", removals carrying the ship's fields, so
+// store.UndoImport takes the whole refresh back.
+func (e *Engine) importRSI(data []byte, at int64) (*RSIImport, error) {
+	fi, err := ParseFleet("rsi", data, e.o.Ships)
+	if err != nil {
+		return nil, err
+	}
+	if len(fi.Rows) == 0 {
+		return nil, ErrNoShips
+	}
+	sum := sha256.Sum256(append(strconv.AppendInt(nil, at, 10), data...))
+	out := &RSIImport{Src: "import:rsi-" + hex.EncodeToString(sum[:6]), Read: len(fi.Rows), Import: fi}
+	key := func(name, nick string) string { return Norm(name) + "|" + Norm(nick) }
+	mine := map[string][]store.Entity{} // the last read's ships, by key, oldest first
+	other := map[string]int{}
+	e.st.Each(store.KShip, func(en *store.Entity) bool {
+		k := key(en.Str("name"), en.Str("nickname"))
+		if en.Str("source") == "rsi" {
+			mine[k] = append(mine[k], *en)
+		} else {
+			other[k]++
+		}
+		return true
+	})
+	field := func(v any, t store.Tag, src string) store.Field {
+		b, _ := json.Marshal(v)
+		return store.Field{V: b, T: t, Src: src, At: at}
+	}
+	var evs []store.Event
+	seen := map[string]int{}
+	for _, r := range fi.Rows {
+		name := r.Model
+		if name == "" {
+			name = r.Name
+			out.Unmatched++
+		}
+		k := key(name, r.Nickname)
+		if l := mine[k]; len(l) > 0 {
+			mine[k] = l[1:]
+			out.Kept++
+			continue
+		}
+		seen[k]++
+		if seen[k] <= other[k] {
+			out.Elsewhere++
+			continue
+		}
+		ff := map[string]store.Field{
+			"name": field(name, store.Told, "rsi"), "maker": field(r.Maker, store.Told, "rsi"),
+			"nickname": field(r.Nickname, store.Told, "rsi"), "source": field("rsi", store.Told, "rsi"),
+		}
+		if r.Class != "" {
+			ff["class"] = field(r.Class, store.Told, "rsi")
+		}
+		capTag := store.Est
+		if r.Model == "" {
+			capTag = store.Unknown
+		}
+		ff["cap"] = field(r.Cap, capTag, "ships.json")
+		evs = append(evs, store.Event{K: store.KShip, ID: store.NewID(time.UnixMilli(at)), Op: store.OpMerge, F: "created",
+			Fields: ff, Src: out.Src, At: at})
+		out.Added++
+	}
+	keys := make([]string, 0, len(mine))
+	for k := range mine {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		for _, en := range mine[k] {
+			evs = append(evs, store.Event{K: store.KShip, ID: en.ID, Op: store.OpDel, Prev: en.F, Src: out.Src, At: at})
+			out.Removed++
+		}
+	}
+	if err := e.st.Apply(evs...); err != nil {
+		return nil, err
+	}
+	if len(evs) == 0 {
+		out.Src = "" // nothing changed: nothing to undo
+	}
+	e.dirty.plan, e.dirty.view = true, true
+	return out, nil
 }
 
 // stowOrder puts lines loaded at a place in the plan's stow order (deepest

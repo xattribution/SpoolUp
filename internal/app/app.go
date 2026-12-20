@@ -89,6 +89,9 @@ type Options struct {
 	// DevDir serves deck/ and data/ from this repository folder instead of the
 	// copies built into the executable, so front-end edits show at once.
 	DevDir string
+	// HangarURL opens the RSI hangar window at this page on this PC instead of
+	// RSI's (a test page; only with DevDir).
+	HangarURL string
 	// DryRun presses no keys: the key sender records what it would press.
 	DryRun bool
 	// Telemetry is the game's telemetry address; "" takes the port from the
@@ -183,7 +186,8 @@ type App struct {
 	upd     *update.Checker
 	picking sync.Mutex // one folder picker at a time
 
-	cargo *cargoCore // SpoolUp Cargo, nil when it couldn't start
+	cargo  *cargoCore // SpoolUp Cargo, nil when it couldn't start
+	hangar hangarState
 
 	releaseOnce sync.Once
 	wake        chan struct{} // nudges the game watcher (a setting changed)

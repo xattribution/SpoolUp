@@ -505,6 +505,16 @@ func (e *Engine) fleetOp(c Command, at int64, src string) (any, error) {
 		e.dirty.plan, e.dirty.view = true, true
 		return nil, nil
 	case "import":
+		if c.Format == "rsi" {
+			r, err := e.importRSI([]byte(c.Text), at)
+			if errors.Is(err, ErrNoShips) {
+				return nil, fail("NO SHIPS")
+			}
+			if err != nil {
+				return nil, fail("IMPORT %v", err)
+			}
+			return r, nil
+		}
 		fi, added, err := e.importFleet(c.Format, []byte(c.Text), at)
 		if err != nil {
 			return nil, fail("IMPORT %v", err)

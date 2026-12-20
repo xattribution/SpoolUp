@@ -81,7 +81,7 @@ type Event struct {
 	T      Tag              `json:"t,omitempty"`
 	Src    string           `json:"src,omitempty"`
 	Fields map[string]Field `json:"fields,omitempty"`
-	Prev   map[string]Field `json:"prev,omitempty"` // merge: the fields it replaced ({"v":null} where there was none)
+	Prev   map[string]Field `json:"prev,omitempty"` // merge: the fields it replaced ({"v":null} where there was none); an import's del: the entity's fields
 }
 
 // Change tells subscribers which kinds an Apply touched.

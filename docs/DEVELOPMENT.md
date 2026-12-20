@@ -79,6 +79,7 @@ State only ever flows outward to displays; the only way into the game is
 | `internal/cargo` | SpoolUp Cargo: contracts, lines, runs, payouts, leg book, fleet, preferences, its view ([CARGO.md](CARGO.md)) |
 | `internal/cargo/plan` | the run planner (pickup and delivery with deadlines, capacity and a LIFO hold) |
 | `internal/cargo/uex` | optional community trade data (UEX), off by default |
+| `internal/hangar` | the RSI hangar window (WebView2 over `syscall`, RSI's site only) and `read.js`, which reads the ships from the pledges page (`--dev . --hangar-url` with `testdata/serve.mjs` for a local copy) |
 | `internal/mcp` | the assistant's MCP server (`/mcp`, `SpoolUp.exe --mcp`) with its fixed read-and-propose tools |
 | `internal/gamelog` | the shape of one Game.log entry, shared by the reader and SpoolUp Cargo |
 | `internal/sdplugin/…` | the Stream Deck plugin: its link to the core, rendering, the Stream Deck app protocol |

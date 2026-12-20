@@ -222,3 +222,39 @@ func TestSplitURL(t *testing.T) {
 		t.Error("device icons")
 	}
 }
+
+func TestShipsRow(t *testing.T) {
+	en := newTr("en")
+	st := baseStatus()
+	if r := row(rows(st, en), "ships"); r.ID != "" {
+		t.Errorf("a ships row without SpoolUp Cargo: %+v", r)
+	}
+	st.Fleet.On = true
+	r := row(rows(st, en), "ships")
+	if r.State != "off" || r.Value != "None" || r.Action == nil || r.Action.ID != "hangar.open" || !r.Action.Primary || r.Undo != nil {
+		t.Errorf("no ships: %+v", r)
+	}
+	st.Fleet.HangarOpen = true
+	if r := row(rows(st, en), "ships"); r.State != "wait" || r.Value != "None · Hangar open" {
+		t.Errorf("hangar open: %+v", r)
+	}
+	st.Fleet.HangarOpen, st.Fleet.Ships = false, 12
+	st.Fleet.Last = &app.HangarResult{Read: 9, Added: 9, Src: "import:rsi-0a1b2c3d4e5f"}
+	r = row(rows(st, en), "ships")
+	if r.State != "info" || r.Value != "12 ships · 9 from RSI" || r.Action.Primary || r.Undo == nil || r.Undo.ID != "hangar.undo" {
+		t.Errorf("after a read: %+v", r)
+	}
+	st.Fleet.Last = &app.HangarResult{Err: "noships"}
+	if r := row(rows(st, en), "ships"); r.Value != "12 ships · No ships found" || r.Undo != nil {
+		t.Errorf("no ships found: %+v", r)
+	}
+	left := 0
+	for _, r := range rows(st, en) {
+		if r.State == "todo" || r.State == "warn" {
+			left++
+		}
+	}
+	if left != 1 { // telemetry off; the ships row never asks
+		t.Errorf("%d rows to do", left)
+	}
+}

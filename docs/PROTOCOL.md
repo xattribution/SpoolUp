@@ -513,11 +513,19 @@ unknown id):
   `dry=1` changes nothing. `409` for a bundle from a newer SpoolUp.
 - `POST /api/bridge/cargo/undo {"src"}` takes an import (`"import:<sha>"` from its report) back
   → `{"events"}`.
+- `POST /api/bridge/hangar/open` opens the RSI hangar window (or brings it forward) → `{"ok"}`;
+  `503` without the WebView2 runtime or SpoolUp Cargo. `POST /api/bridge/hangar/undo` takes the
+  last hangar read back out of the fleet; `409` when there is nothing to undo. The status's
+  `fleet` is `{on, ships, hangarOpen, last: {at, err ("noships", "read"), read, added, removed,
+  unmatched, unsure, src}}`.
 
 Routes with a device's token (as the WebSocket):
 
-- `POST /api/cargo/fleet[?format=auto|xplorer-json|xplorer-csv|fleetyards|paste]`, the file as
-  the body (up to 1 MiB) → `{"import": {"format", "rows", "skipped", "dropped"}, "added"}`.
+- `POST /api/cargo/fleet[?format=auto|xplorer-json|xplorer-csv|fleetyards|rsi|paste]`, the file as
+  the body (up to 1 MiB) → `{"import": {"format", "rows", "skipped", "dropped"}, "added"}`; `rsi`
+  (the hangar window's read, `{"ships": [{"name", "maker", "custom"}]}`) replaces the last `rsi`
+  read's ships and answers `{"src", "read", "added", "removed", "kept", "elsewhere", "unmatched",
+  "import"}`.
   Pledge fields are read past and never stored; a ship already in the fleet isn't added twice.
 
 ### Lighting outputs

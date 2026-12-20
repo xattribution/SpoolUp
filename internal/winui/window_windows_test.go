@@ -67,6 +67,8 @@ func (f *fakeCore) RemoveProfile(string) error                               { r
 func (f *fakeCore) LocateGame() (string, error)                              { return "", app.ErrCanceled }
 func (f *fakeCore) ChangeSettings(app.SettingsChange) error                  { f.record("settings"); return nil }
 func (f *fakeCore) FixNetwork() error                                        { return nil }
+func (f *fakeCore) OpenHangar() error                                        { f.record("hangar"); return nil }
+func (f *fakeCore) UndoHangar() error                                        { f.record("hangar undo"); return nil }
 func (f *fakeCore) DiscoverLights(context.Context) ([]app.LightFound, error) { return nil, nil }
 func (f *fakeCore) SaveLight(app.LightConfig) (string, error)                { return "", nil }
 func (f *fakeCore) RemoveLight(string) error                                 { return nil }
@@ -117,6 +119,7 @@ func TestWindowButtonsReachTheCore(t *testing.T) {
 	st := baseStatus()
 	st.Settings.Language = "en"
 	st.Pending = []app.StatusPending{{ID: "p1", Name: "Galaxy Tab", PIN: "4821"}}
+	st.Fleet.On = true
 	f := &fakeCore{st: st, changed: make(chan struct{})}
 	w, err := Start(Options{Core: f, Instance: "unittest"})
 	if err != nil {
@@ -130,6 +133,8 @@ func TestWindowButtonsReachTheCore(t *testing.T) {
 	waitCall(t, f, "approve p1")
 	clickWidget(t, w, "conn.new")
 	waitCall(t, f, "newcode")
+	clickWidget(t, w, "act.hangar.open")
+	waitCall(t, f, "hangar")
 
 	// Esc puts the window away; Show brings it back.
 	pSendMessageW.Call(w.hwnd, wmKeyDown, vkEscape, 0)

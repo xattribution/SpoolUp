@@ -248,7 +248,37 @@ func rows(st *app.Status, t tr) []rowView {
 		}
 	}
 	out = append(out, nr)
+	if st.Fleet.On {
+		out = append(out, shipsRow(st, t))
+	}
 	return out
+}
+
+// shipsRow is SpoolUp Cargo's fleet: the ship count, the last RSI hangar
+// read, the button that opens the hangar window and the read's undo.
+func shipsRow(st *app.Status, t tr) rowView {
+	f := st.Fleet
+	r := rowView{ID: "ships", Icon: "ship", Title: t.T("row.ships"), State: "info", Value: t.T("ships.n", "n", f.Ships)}
+	if f.Ships == 0 {
+		r.State, r.Value = "off", t.T("ships.none")
+	}
+	switch l := f.Last; {
+	case f.HangarOpen:
+		r.State = "wait"
+		r.Value += " · " + t.T("ships.open")
+	case l == nil:
+	case l.Err == "noships":
+		r.Value += " · " + t.T("ships.noships")
+	case l.Err != "":
+		r.Value += " · " + t.T("ships.failed")
+	default:
+		r.Value += " · " + t.T("ships.read", "n", l.Read)
+	}
+	r.Action = &act{"hangar.open", t.T("ships.rsi"), f.Ships == 0}
+	if f.Last != nil && f.Last.Src != "" && !f.HangarOpen {
+		r.Undo = &act{"hangar.undo", t.T("tel.undo"), false}
+	}
+	return r
 }
 
 func hostOf(u string) string {

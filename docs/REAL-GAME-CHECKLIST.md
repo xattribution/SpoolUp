@@ -233,3 +233,24 @@ issue.
 - [ ] Die with cargo aboard: `CARGO ABOARD?`; the run is in recovery.
 - [ ] Check that `game_time_unix_ms` and the `Game.log` timestamps are the
       same clock (the payout window compares them).
+## RSI hangar window
+
+Needs an RSI account. Record what happened, never ship names, pledges or the
+account in an issue.
+
+- [ ] Click **RSI hangar**: a SpoolUp window opens on RSI's pledges page. Not
+      signed in, RSI shows its restricted-area page; sign in from its account
+      icon (two-step code and any captcha included).
+- [ ] Signed in on the pledge list: within a few seconds the window closes and
+      the **Ships** row shows the count and "N from RSI". Compare with the
+      hangar: every ship of every page, packages' ships included, upgrades,
+      paints and gear left out, custom ship names kept.
+- [ ] `logs\spoolup.log`: "N ships read (… unsure)". Unsure above 0 means items
+      with a maker but no kind; check whether any was a ship.
+- [ ] Click **RSI hangar** again: no sign-in, the window closes by itself, the
+      count is the same. Melt or buy something, refresh: the fleet follows.
+- [ ] **Undo** takes the last changing read back.
+- [ ] Try a link off RSI's site in the window (the footer's social links): it
+      doesn't open. Saved passwords, autofill, right-click menu and F12 are
+      off.
+- [ ] Without the WebView2 runtime (a test PC): the button says it's needed.

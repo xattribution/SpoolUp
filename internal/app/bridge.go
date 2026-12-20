@@ -242,6 +242,13 @@ type Status struct {
 			File string `json:"file,omitempty"`
 		} `json:"assistant"`
 	} `json:"settings"`
+	// Fleet: SpoolUp Cargo's ship count and the RSI hangar window.
+	Fleet struct {
+		On         bool          `json:"on"`
+		Ships      int           `json:"ships"`
+		HangarOpen bool          `json:"hangarOpen"`
+		Last       *HangarResult `json:"last,omitempty"`
+	} `json:"fleet"`
 	Update update.Info `json:"update"`
 	Log    []LogLine   `json:"log"`
 }
@@ -348,6 +355,7 @@ func (a *App) status() *Status {
 	if a.upd != nil && cfg.UpdateCheck {
 		s.Update = a.upd.Info()
 	}
+	a.fleetStatus(s)
 	s.Log = a.log.snapshot()
 	return s
 }

@@ -2,6 +2,7 @@ package winui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -372,6 +373,16 @@ func (w *Window) runAct(a *act) {
 		w.do(key, func() (string, error) { return "", core.RemoveProfile(ch) }, nil)
 	case "net.fix":
 		w.do(key, func() (string, error) { return "", core.FixNetwork() }, nil)
+	case "hangar.open":
+		w.do(key, func() (string, error) {
+			err := core.OpenHangar()
+			if errors.Is(err, app.ErrNoWebView2) {
+				err = errors.New(t.T("ships.nowebview"))
+			}
+			return "", err
+		}, nil)
+	case "hangar.undo":
+		w.do(key, func() (string, error) { return t.T("ships.undone"), core.UndoHangar() }, nil)
 	}
 }
 

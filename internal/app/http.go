@@ -65,6 +65,8 @@ func (a *App) routes() http.Handler {
 	b(http.MethodPost, "quit", a.bridgeQuit)
 	b(http.MethodGet, "cargo/export", a.bridgeCargoExport)
 	b(http.MethodPost, "cargo/undo", a.bridgeCargoUndo)
+	b(http.MethodPost, "hangar/open", a.bridgeHangarOpen)
+	b(http.MethodPost, "hangar/undo", a.bridgeHangarUndo)
 	// A bundle is a zip, not JSON: its own checks (loopback, same site, zip).
 	m.Handle(http.MethodPost, "/api/bridge/cargo/import", http.HandlerFunc(a.bridgeCargoImport))
 	return a.guard(m)

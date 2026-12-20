@@ -47,7 +47,9 @@ Developer Terms. Don't change them without the owner's explicit agreement:
   passphrase, never logged or shown), `build_manifest.id`, and the RSI
   Launcher's log (to find installs). Written, only on the player's click:
   SpoolUp's telemetry lines in `user.cfg` (with a backup; undo removes exactly
-  them) and `SpoolUp-Keyboard.xml` in `Controls\Mappings`. Nothing else.
+  them) and `SpoolUp-Keyboard.xml` in `Controls\Mappings`. Nothing else. The
+  RSI hangar window (`internal/hangar`) reads the player's pledge list on RSI's
+  website, never the game, and only after the player's click.
 - **Presses reach only Star Citizen**: through `TriggerGameAction`, or through
   `SendInput` only while Star Citizen is the foreground window. Every new way
   of pressing goes through `internal/dispatch`.
@@ -60,8 +62,13 @@ Developer Terms. Don't change them without the owner's explicit agreement:
   JSON-only. New routes follow the same rules; don't add unauthenticated ones
   beyond the documented probes.
 - **No tracking.** No accounts, analytics or new network calls. The only
-  outgoing request is the update check to GitHub (off with a setting), which
-  never downloads anything. Lights talk only to devices the player adds.
+  outgoing requests are the update check to GitHub (off with a setting), which
+  never downloads anything, and the RSI hangar window: a WebView2 window that
+  opens only on the player's click, lets its page go only to
+  robertsspaceindustries.com (frames anywhere, for sign-in checks), keeps its
+  own profile in `%APPDATA%\SpoolUp\browser`, and takes model, maker and the
+  player's ship names from the page, nothing else. Lights talk only to devices
+  the player adds.
 - **Follow the Star Citizen Developer Terms.** Everything stays free (no fees,
   ads, paywalls, paid features); no automation; the player initiates every
   command; telemetry stays on the player's PC and their own devices on the

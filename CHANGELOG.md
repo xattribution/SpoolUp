@@ -99,6 +99,10 @@ and presses go through the game's API where it offers one.
 - **Copy diagnostics** and `SpoolUp.exe --diagnose`, without addresses, names
   or secrets.
 - **Start with Windows** off by default.
+- **Ships** row with **RSI hangar**: sign in on RSI's pledges page in
+  SpoolUp's own window; SpoolUp reads your ships (model, maker, ship name),
+  adds them to the fleet and closes it. Open it again to refresh; **Undo**
+  takes the last read back. Needs the Microsoft Edge WebView2 runtime.
 - Privacy and Terms in `docs/PRIVACY.md` and `docs/TERMS.md`, linked from
   About, the README and the website.
 - Listens on this PC only until a firewall rule exists; **Fix** adds it.

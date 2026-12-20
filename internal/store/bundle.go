@@ -531,14 +531,16 @@ func unionSamples(mine, theirs json.RawMessage, limit int) (json.RawMessage, boo
 
 // UndoImport takes back every change an import (src "import:<sha>") made,
 // newest first. Entities it created are removed; fields it replaced get
-// their old values back. It reports how many events it wrote.
+// their old values back; entities it removed (a del with their fields in
+// Prev, as a fleet refresh writes) come back. It reports how many events it
+// wrote.
 func (s *Store) UndoImport(src string, at int64) (int, error) {
 	if !strings.HasPrefix(src, "import:") {
 		return 0, errors.New("store: not an import")
 	}
 	var found []Event
 	if err := s.ReadEvents(func(ev Event) bool {
-		if ev.Op == OpMerge && ev.Src == src {
+		if (ev.Op == OpMerge || ev.Op == OpDel && len(ev.Prev) > 0) && ev.Src == src {
 			found = append(found, ev)
 		}
 		return true
@@ -551,6 +553,10 @@ func (s *Store) UndoImport(src string, at int64) (int, error) {
 	var inv []Event
 	for i := len(found) - 1; i >= 0; i-- {
 		ev := found[i]
+		if ev.Op == OpDel {
+			inv = append(inv, Event{K: ev.K, ID: ev.ID, Op: OpMerge, Fields: ev.Prev, Src: "undo:" + src, At: at})
+			continue
+		}
 		if ev.F == "created" {
 			inv = append(inv, Event{K: ev.K, ID: ev.ID, Op: OpDel, Src: "undo:" + src, At: at})
 			continue
