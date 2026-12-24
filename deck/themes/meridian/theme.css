@@ -1044,3 +1044,20 @@ html[data-size="tablet"][data-orient="portrait"] .qb-mm { grid-auto-columns: 3.2
 html[data-size="phone"] .m-vitals { height: auto; }
 .is-row { grid-auto-rows: minmax(3.75rem, 6.5rem); align-content: start; }
 html[data-size="tablet"] .m-vitals.is-strip, html[data-size="tablet"] .m-contract, html[data-size="tablet"] .m-wallet { container-type: inline-size; min-height: min-content !important; }
+
+/* ---- 11 inch tablets ---- */
+/* two keys across a narrow panel: the longest words (UNLOCKED, LightAmp) fit whole */
+html[data-size="tablet"] :is(.pf-row, .dr-grid) .k-big { grid-template-columns: auto minmax(0, 1fr); column-gap: .5rem; padding-inline: .625rem .5rem; }
+html[data-size="tablet"] :is(.pf-row, .dr-grid) .k-big .k-ico { width: 1.5rem; height: 1.5rem; }
+html[data-size="tablet"] :is(.pf-row, .dr-grid) .k-big .k-label { font-size: .9375rem; }
+html[data-size="tablet"] :is(.pf-row, .dr-grid) .k-big .k-state { font-size: .8125rem; letter-spacing: .03em; }
+/* emotes: the reason a key is off goes under its name, not beside it */
+.is-groups .kg .m-key { grid-template-columns: auto minmax(0, 1fr); align-content: center; }
+.is-groups .kg .m-key .k-ico { grid-row: 1 / 3; }
+.is-groups .kg .m-key .k-label:has(+ .k-state:empty) { grid-row: 1 / 3; }
+.is-groups .kg .m-key .k-state { grid-column: 2; grid-row: 2; font-size: .75rem; }
+.is-groups .kg .m-key .k-state:empty { display: none; }
+/* flight assists: DECOUPLED goes under Coupled, not over it */
+html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: .125rem; }
+html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] :is(.k-label, .k-state) { grid-column: 1; }
+html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] .k-state { font-size: .75rem; }

@@ -172,6 +172,7 @@ node tools/catalog/check.js
 node deck/js/core/rules.test.mjs
 node deck/js/core/actions.test.mjs
 node deck/js/core/alerts.test.mjs
+node deck/js/core/stations.test.mjs         # following the game
 node deck/js/core/check-models.mjs
 node tools/copycheck.mjs    # player-facing copy: banned phrases, em dashes, long sentences (warnings)
 ```

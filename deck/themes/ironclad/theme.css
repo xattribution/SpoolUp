@@ -1022,3 +1022,10 @@ html[data-orient="landscape"]:not([data-size="phone"]) .ic-app[data-station="fly
 .ic-quick::-webkit-scrollbar { display: none; }
 html[data-orient="portrait"] .ic-quick .qb-k { flex: 0 0 auto; min-width: 5.6rem; }
 html[data-orient="portrait"] .ic-quick .qb-row { flex: none; display: flex; } html[data-orient="portrait"] .ic-quick .qb-side { flex: none; }
+
+/* ---- 11 inch tablets ---- */
+/* the quick bar's words and "Activate scan" fit whole in a tenth of the width */
+html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-cap { gap: .25rem; padding-inline: .2rem; }
+html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-ico { width: 1rem; height: 1rem; }
+html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-lgd { font-size: .8125rem; letter-spacing: .01em; }
+html[data-size="tablet"] .tl-row .pb-lgd { font-size: .8125rem; letter-spacing: .02em; }

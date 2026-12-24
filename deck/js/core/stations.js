@@ -3,7 +3,8 @@
 // station with the highest prio is what the game suggests. A context with `hold` (ms) keeps
 // counting as matched that long after it stopped holding (FIGHT between two hits). With
 // "follow the game" on, the deck shows the suggestion whenever it CHANGES; a station the
-// player picks by hand sticks until then. A station's `was` lists the ids it replaced, so a
+// player picks by hand sticks until then, and for MANUAL_MS whatever changes, so a hit never
+// takes the deck away from a station just tapped. A station's `was` lists the ids it replaced, so a
 // saved or linked old id lands on it. Following only changes what is shown: it never presses
 // anything.
 import { emitter, kv } from "./util.js";
@@ -11,13 +12,14 @@ import { test } from "./rules.js";
 import { tr } from "./i18n.js";
 
 const SETTLE_MS = 700; // a context must hold this long before the deck follows it
+const MANUAL_MS = 10000; // a station picked by hand stays at least this long
 
 export function createStations({ store, settings, send }) {
   const ev = emitter();
   let list = [];
   let json = {};
   let current = kv.get("station", null);
-  let suggested = null, pending = null, timer = 0, holdTimer = 0;
+  let suggested = null, pending = null, timer = 0, holdTimer = 0, pickedAt = -Infinity;
   const lastTrue = new Map(); // station id → when its context last held (for `hold`)
 
   /** The station an id names: its own, or the one that replaced it. */
@@ -50,12 +52,14 @@ export function createStations({ store, settings, send }) {
       if (pending === suggested) return;
       suggested = pending;
       ev.emit("suggested", suggested);
+      if (Date.now() - pickedAt < MANUAL_MS) return;
       if (suggested && settings.get("follow") && suggested !== current) select(suggested, false);
     }, SETTLE_MS);
   }
 
   function select(id, manual = true, { save = true } = {}) {
     const st = resolve(id);
+    if (st && manual) pickedAt = Date.now();
     if (!st || st.id === current) { if (manual && st) ev.emit("manual", st.id); return; }
     current = st.id;
     if (save) kv.set("station", st.id);

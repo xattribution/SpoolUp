@@ -63,6 +63,9 @@ and presses go through the game's API where it offers one.
 - Stream Deck pages and saved stations from earlier 3.0 builds map to the new
   stations.
 - Themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
+- A station you pick stays for at least 10 seconds before the deck follows the
+  game again.
+- On 11 inch tablets, button names and states show whole in every theme.
 - Device settings: larger text, dim, navigation on the right, reduce motion,
   no flashing, keep screen on, sounds, vibration.
 - First-run cards: live state, stations, theme.

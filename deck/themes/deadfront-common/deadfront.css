@@ -724,3 +724,8 @@ html[data-size="phone"] .sl-keys { grid-auto-columns: 4.9rem; }
 @keyframes df-hl-o { 0%, 45% { outline-color: var(--lit-amber); background-color: color-mix(in srgb, var(--lit-amber) 10%, transparent); } 100% { outline-color: transparent; background-color: transparent; } }
 html.reduce-motion .df-bay.df-hl { animation: none; }
 .dr-all .df-key .ky-l { font-size: .8rem; letter-spacing: 0; }
+
+/* ---- 11 inch tablets ---- */
+/* four door keys across a narrow panel: Close and Unlock stay on one line */
+html[data-size="tablet"] .dr-all .df-key .ky-l { font-size: .6875rem; }
+html[data-size="tablet"] .dr-all .df-key .ky-cap { padding-inline: .1rem; }
