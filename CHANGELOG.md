@@ -63,6 +63,7 @@ and presses go through the game's API where it offers one.
 - Stream Deck pages and saved stations from earlier 3.0 builds map to the new
   stations.
 - Themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
+- **iPhone and iPad app**: finds your PC, scans its QR code, keeps the screen on, and has the demo.
 - A station you pick stays for at least 10 seconds before the deck follows the
   game again.
 - On 11 inch tablets, button names and states show whole in every theme.

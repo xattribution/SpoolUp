@@ -1,0 +1,8 @@
+# Copied from deck/ and data/ by bundle-deck.mjs.
+/Deck/
+DerivedData/
+build/
+xcuserdata/
+*.xcworkspace/
+*.ipa
+*.dSYM.zip

@@ -1,0 +1,103 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A5B000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; }; buildConfigurationList = A5B00000000000000000001E; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, es, fr, de, Base); mainGroup = A5B000000000000000000002; productRefGroup = A5B000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (A5B00000000000000000000A, A5B00000000000000000000B); };
+		A5B000000000000000000002 = {isa = PBXGroup; children = (A5B000000000000000000004, A5B000000000000000000005, A5B000000000000000000006, A5B000000000000000000003); sourceTree = "<group>"; };
+		A5B000000000000000000003 = {isa = PBXGroup; children = (A5B000000000000000000007, A5B000000000000000000008); name = Products; sourceTree = "<group>"; };
+		A5B000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A5B000000000000000000009); path = SpoolUp; sourceTree = "<group>"; };
+		A5B000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = SpoolUpTests; sourceTree = "<group>"; };
+		A5B000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = folder; path = Deck; sourceTree = "<group>"; };
+		A5B000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpoolUp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5B000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SpoolUpTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5B000000000000000000009 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist); target = A5B00000000000000000000A; };
+		A5B00000000000000000000A = {isa = PBXNativeTarget; buildConfigurationList = A5B00000000000000000001F; buildPhases = (A5B00000000000000000000C, A5B00000000000000000000D, A5B00000000000000000000E); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A5B000000000000000000004); name = SpoolUp; productName = SpoolUp; productReference = A5B000000000000000000007; productType = "com.apple.product-type.application"; };
+		A5B00000000000000000000B = {isa = PBXNativeTarget; buildConfigurationList = A5B000000000000000000020; buildPhases = (A5B00000000000000000000F, A5B000000000000000000010, A5B000000000000000000011); buildRules = (); dependencies = (A5B000000000000000000012); fileSystemSynchronizedGroups = (A5B000000000000000000005); name = SpoolUpTests; productName = SpoolUpTests; productReference = A5B000000000000000000008; productType = "com.apple.product-type.bundle.unit-test"; };
+		A5B00000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A5B00000000000000000000D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A5B00000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A5B000000000000000000014); runOnlyForDeploymentPostprocessing = 0; };
+		A5B00000000000000000000F = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A5B000000000000000000010 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A5B000000000000000000011 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A5B000000000000000000012 = {isa = PBXTargetDependency; target = A5B00000000000000000000A; targetProxy = A5B000000000000000000013; };
+		A5B000000000000000000013 = {isa = PBXContainerItemProxy; containerPortal = A5B000000000000000000001; proxyType = 1; remoteGlobalIDString = A5B00000000000000000000A; remoteInfo = SpoolUp; };
+		A5B000000000000000000014 = {isa = PBXBuildFile; fileRef = A5B000000000000000000006; };
+		A5B00000000000000000001E = {isa = XCConfigurationList; buildConfigurations = (A5B000000000000000000028, A5B000000000000000000029); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A5B00000000000000000001F = {isa = XCConfigurationList; buildConfigurations = (A5B00000000000000000002A, A5B00000000000000000002B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A5B000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (A5B00000000000000000002C, A5B00000000000000000002D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A5B000000000000000000028 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MGKT26AU3H;
+				CODE_SIGN_STYLE = Automatic;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MARKETING_VERSION = 3.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			}; };
+		A5B000000000000000000029 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MGKT26AU3H;
+				CODE_SIGN_STYLE = Automatic;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MARKETING_VERSION = 3.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			}; };
+		A5B00000000000000000002A = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				INFOPLIST_FILE = SpoolUp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.xattribution.spoolup;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+			}; };
+		A5B00000000000000000002B = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				INFOPLIST_FILE = SpoolUp/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.xattribution.spoolup;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+			}; };
+		A5B00000000000000000002C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.xattribution.spoolup.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SpoolUp.app/SpoolUp";
+			}; };
+		A5B00000000000000000002D = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.xattribution.spoolup.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SpoolUp.app/SpoolUp";
+			}; };
+	};
+	rootObject = A5B000000000000000000001;
+}

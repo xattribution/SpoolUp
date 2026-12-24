@@ -412,14 +412,19 @@ something is off: SpoolUp's window (its setup checks and **Log**),
 
 ## iOS
 
-There is no iOS app in 3.0: on iPhone and iPad the deck runs in Safari (and
-can be added to the Home Screen). SpoolUp 2 had an unbuilt SwiftUI shell
-(`ios/` at tag `v2.2.1`) around the old deck; a 3.0 shell would be a
-`WKWebView` around the core's deck like the Android app: Bonjour discovery of
-`_spoolup._tcp` (TXT `v=3`, `id`, `name`), the `/api/pair?request=probe`
-check, the `window.SpoolUpApp` bridge (token storage per PC id in the
-Keychain, haptics, keep awake, Switch PC), and the deck bundled for an offline
-demo. It needs a Mac, an Apple developer account and the owner's decision.
+`ios/` is a SwiftUI shell around the deck the PC serves, like the Android app: Bonjour
+discovery of `_spoolup._tcp`, the `/api/pair?request=probe` check before a deck loads, QR
+scanning, `window.SpoolUpApp` (`Bridge.swift`), tokens per PC id in the Keychain, and the
+deck bundled for an offline demo. Bundle ID `dev.xattribution.spoolup`.
+
+```sh
+node ios/bundle-deck.mjs    # before each build: the deck for the demo, into ios/Deck/
+# on a Mac, in ios/:
+xcodebuild test -project SpoolUp.xcodeproj -scheme SpoolUp -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
+```
+
+In a debug build, `simctl launch <device> dev.xattribution.spoolup -open <address or pairing link>`
+opens a PC, and `-open demo` the demo.
 
 ## Future work
 
