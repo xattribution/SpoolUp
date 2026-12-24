@@ -61,11 +61,21 @@ func TestRowsAskOnlyForWhatNeedsDoing(t *testing.T) {
 
 	st = baseStatus()
 	st.Game.Running, st.Telemetry.EnabledInFile, st.Telemetry.NeedPassphrase = true, true, true
-	if r := row(rows(st, en), "telemetry"); !r.Pass || r.State != "warn" {
+	if r := row(rows(st, en), "telemetry"); r.Pass || r.State != "warn" || r.Action == nil || r.Action.ID != "tel.on" {
 		t.Errorf("no passphrase: %+v", r)
 	}
-	if v := link(st, en); v.Game.Value != "Passphrase needed" {
+	if v := link(st, en); v.Game.Value != "Setup not finished" {
 		t.Errorf("game node %+v", v.Game)
+	}
+	// Finish wrote one while the game runs: only a restart is left, even when
+	// the game refuses it until then.
+	st.Telemetry.NeedPassphrase, st.Telemetry.Restart, st.Telemetry.State = false, true, "denied"
+	if r := row(rows(st, en), "telemetry"); r.Pass || r.Action != nil || r.Value != "On · restart Star Citizen" {
+		t.Errorf("restart: %+v", r)
+	}
+	st.Telemetry.Restart = false
+	if r := row(rows(st, en), "telemetry"); !r.Pass || r.State != "warn" {
+		t.Errorf("refused: %+v", r)
 	}
 
 	st = baseStatus()
@@ -76,8 +86,15 @@ func TestRowsAskOnlyForWhatNeedsDoing(t *testing.T) {
 
 	st = baseStatus()
 	st.Network.Public, st.Network.Name = true, "Home Wi-Fi"
-	if r := row(rows(st, en), "network"); r.Action == nil || r.Action.ID != "net.fix" || !strings.Contains(r.Value, "Home Wi-Fi") {
-		t.Errorf("public network: %+v", r)
+	if r := row(rows(st, en), "network"); r.State != "done" || r.Action != nil {
+		t.Errorf("a Public network that lets SpoolUp through: %+v", r)
+	}
+	if v := link(st, en); v.W1.State == stBad || v.Attn {
+		t.Errorf("a Public network blocks the link: %+v", v)
+	}
+	st.Network.Firewall = "blocked"
+	if r := row(rows(st, en), "network"); r.State != "warn" || r.Action == nil || r.Action.ID != "net.fix" {
+		t.Errorf("blocked: %+v", r)
 	}
 }
 

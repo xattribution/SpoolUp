@@ -21,7 +21,9 @@ accounts, analytics or tracking.
 
 - On the PC, in `%APPDATA%\SpoolUp`: settings, paired devices (tokens stored
   hashed), lights, and the log in `logs\spoolup.log`. A telemetry passphrase
-  you paste is encrypted for your Windows account. The RSI hangar window's
+  you paste is encrypted for your Windows account. If the game has none yet,
+  **Turn on** writes a random one to the game's `user.cfg`; **Undo** removes
+  it. The RSI hangar window's
   sign-in and cookies stay in its own folder, `browser\`; delete it to sign
   out.
 - On each device: deck settings and the device's token, in the browser's

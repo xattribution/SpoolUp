@@ -209,7 +209,8 @@ func TestEnableCreatesMissingFile(t *testing.T) {
 		t.Fatalf("Enable = %v %q %v", changed, backup, err)
 	}
 	got := readFile(t, filepath.Join(dir, "user.cfg"))
-	want := blockBegin + "\r\n" + cvarEnabled + " = 1\r\n" + cvarActions + " = 1\r\n" + cvarDebugInfo + " = 1\r\n" + blockEnd + "\r\n"
+	pass, _ := ReadPassphrase(in) // made up by EnableTelemetry
+	want := blockBegin + "\r\n" + cvarEnabled + " = 1\r\n" + cvarActions + " = 1\r\n" + cvarDebugInfo + " = 1\r\n" + cvarPassphrase + " = " + pass + "\r\n" + blockEnd + "\r\n"
 	if got != want {
 		t.Fatalf("new user.cfg:\n%q\nwant\n%q", got, want)
 	}
@@ -254,7 +255,7 @@ func TestEnableUpdatesItsOwnLines(t *testing.T) {
 func TestEnableWhenThePlayerAlreadyDidIt(t *testing.T) {
 	dir := t.TempDir()
 	in := Install{Channel: "LIVE", Dir: dir}
-	original := "server.game.telemetry.enabled = 1\r\nSERVER.GAME.TELEMETRY.TRIGGER.ACTIONS.ENABLED = 1\r\n"
+	original := "server.game.telemetry.enabled = 1\r\nSERVER.GAME.TELEMETRY.TRIGGER.ACTIONS.ENABLED = 1\r\nserver.game.telemetry.passphrase = mine\r\n"
 	path := filepath.Join(dir, "user.cfg")
 	write(t, path, original)
 	changed, backup, _, err := EnableTelemetry(in, EnableOptions{})

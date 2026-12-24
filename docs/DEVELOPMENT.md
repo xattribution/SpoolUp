@@ -95,9 +95,9 @@ State only ever flows outward to displays; the only way into the game is
 game, the RSI Launcher's log, the usual folders on every fixed drive), listens
 on port 8765 on all interfaces, answers DNS-SD, and opens its window.
 Windows may ask whether to allow it on the network; if devices still can't
-reach it, the window shows why (a Public network, or a firewall block) and its
-**Fix it** asks Windows, with an elevation prompt, to remove SpoolUp's inbound
-rules and add one allowing the local subnet on Private and Public networks.
+reach it, the window shows why (a firewall block) and its
+**Allow devices** asks Windows, with an elevation prompt, to remove SpoolUp's inbound
+rules and add one allowing the local subnet on every kind of network.
 Start with Windows is off by default (the setting and the tray item write the
 player's Run key, `"…\SpoolUp.exe" --background`). A second start brings the
 first one's window forward. Closing the window (or Esc) puts it away; SpoolUp

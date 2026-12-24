@@ -8,6 +8,7 @@ import (
 
 	"spoolup/internal/config"
 	"spoolup/internal/scfiles"
+	"spoolup/internal/telemetry"
 )
 
 // The telemetry passphrase the player pasted into SpoolUp's window, for a
@@ -45,6 +46,13 @@ func (a *App) savedPassphrase() string {
 	return a.saved.v.Load().(string)
 }
 
+// refused reports whether the game refused the passphrase in use.
+func (g *gameWatch) refused() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.status == telemetry.Denied
+}
+
 // SavePassphrase keeps the passphrase the player pasted; "" forgets it.
 func (a *App) SavePassphrase(p string) error {
 	p, err := scfiles.CheckPassphrase(p)
@@ -71,6 +79,9 @@ func (a *App) SavePassphrase(p string) error {
 		a.log.infof("telemetry passphrase saved")
 	}
 	a.readPassphrase()
+	if p != "" && a.mock == nil && a.game.refused() {
+		a.pass.Store(p) // the game refused the others: try this one now
+	}
 	a.nudge(a.wake)
 	a.bridgeChanged()
 	return nil

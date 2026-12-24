@@ -60,6 +60,13 @@ type gameWatch struct {
 	gameLog        *scfiles.GameLog
 	logFacts       scfiles.GameLogFacts
 	externalWarned bool
+
+	// restart: SpoolUp changed user.cfg while the game ran; the game reads it
+	// when it starts.
+	restart bool
+
+	// refusals counts the passphrases the game refused since live data last ran.
+	refusals int
 }
 
 // actionListRetry: while the stream is live and the game lists no actions
@@ -137,6 +144,9 @@ func (a *App) checkGame() {
 	g.running, g.pid, g.exe = ok, pid, exe
 	if ok && changed {
 		g.elevated = keys.ProcessElevated(pid) && !keys.SelfElevated()
+	}
+	if changed {
+		g.restart = false
 	}
 	needPass := g.status == telemetry.Denied || g.status == telemetry.Unavailable || a.pass.Load().(string) == ""
 	passStale := time.Since(g.passReadAt) > 10*time.Second
@@ -301,7 +311,25 @@ func (a *App) refreshInstalls() {
 	a.bridgeChanged()
 }
 
-func (a *App) readPassphrase() {
+func (a *App) readPassphrase() { a.choosePassphrase(0) }
+
+// onDenied moves on to the next passphrase it could be.
+func (a *App) onDenied(c *telemetry.Client) {
+	if !a.current(c) {
+		return
+	}
+	a.game.mu.Lock()
+	if a.pass.Load().(string) != "" {
+		a.game.refusals++ // a try with none says nothing about those it could be
+	}
+	n := a.game.refusals
+	a.game.mu.Unlock()
+	a.choosePassphrase(n)
+}
+
+// choosePassphrase reads every passphrase there is and picks one; refusals is
+// how many the game has refused in a row (0 for a plain read).
+func (a *App) choosePassphrase(refusals int) {
 	if a.mock != nil {
 		return
 	}
@@ -310,20 +338,41 @@ func (a *App) readPassphrase() {
 	active := g.active
 	g.passReadAt = time.Now()
 	g.mu.Unlock()
-	var p string
+	var all []string
 	if active != nil {
-		p, _ = scfiles.ReadPassphrase(*active)
+		all, _ = scfiles.ReadPassphrases(*active)
 	}
 	// The game's own files win; the one the player pasted fills in.
-	if p == "" {
-		p = a.savedPassphrase()
+	if p := a.savedPassphrase(); p != "" {
+		all = append(all, p)
 	}
-	if old := a.pass.Load().(string); old != p {
+	old := a.pass.Load().(string)
+	if p := pickPassphrase(all, old, refusals); old != p {
 		a.pass.Store(p)
 		if p != "" {
 			a.log.infof("telemetry passphrase found")
 		}
 	}
+}
+
+// pickPassphrase keeps the passphrase in use while it is still a known one and
+// the game hasn't refused it. A refused one gives way to the next. After each
+// full round it stays put once, so the client's own slow retry spaces the
+// rounds and the game never sees a burst of wrong ones.
+func pickPassphrase(all []string, current string, refusals int) string {
+	if len(all) == 0 {
+		return ""
+	}
+	for i, p := range all {
+		if p != current {
+			continue
+		}
+		if refusals%len(all) == 0 {
+			return p
+		}
+		return all[(i+1)%len(all)]
+	}
+	return all[0]
 }
 
 // loadBinds reads the active install's actionmaps.xml and watches it.
@@ -382,6 +431,7 @@ func (a *App) startTelemetry(addr string) {
 		Addr:       addr,
 		Passphrase: func() string { return a.pass.Load().(string) },
 		OnStatus:   func(s telemetry.Status) { a.onTelemetryStatus(c, s) },
+		OnDenied:   func() { a.onDenied(c) },
 		OnFrame:    func(f *telemetry.Frame) { a.onFrame(c, f) },
 		Logf:       a.log.infof,
 	})
@@ -433,6 +483,9 @@ func (a *App) onTelemetryStatus(c *telemetry.Client, s telemetry.Status) {
 	g.mu.Unlock()
 	switch s {
 	case telemetry.Live:
+		g.mu.Lock()
+		g.refusals = 0
+		g.mu.Unlock()
 		a.disp.SetLive(true)
 		if prev != telemetry.Stale {
 			// A (re)connect, not a hitch: the game may have restarted or

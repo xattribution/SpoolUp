@@ -118,8 +118,8 @@ func ruleList(in []struct {
 }
 
 // fixFirewall asks Windows (one elevation prompt) to drop any rule that
-// blocks SpoolUp and allow it from the local network on Private and Public
-// networks. Only the player's click on the Bridge calls it.
+// blocks SpoolUp and allow it from the local network, whatever Windows calls
+// that network (most home networks are Public). Only the player's click on the Bridge calls it.
 func fixFirewall() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -130,7 +130,7 @@ func fixFirewall() error {
 	}
 	args := `/c netsh advfirewall firewall delete rule name=all dir=in program="` + exe + `" & ` +
 		`netsh advfirewall firewall add rule name="SpoolUp" dir=in action=allow program="` + exe +
-		`" enable=yes profile=private,public remoteip=localsubnet`
+		`" enable=yes profile=any remoteip=localsubnet`
 	return shellExecute("runas", "cmd.exe", args)
 }
 
@@ -147,7 +147,7 @@ func shellExecute(verb, file, args string) error {
 	r, _, _ := procShellExecuteW.Call(0, uintptr(unsafe.Pointer(v)), uintptr(unsafe.Pointer(f)), uintptr(unsafe.Pointer(a)), 0, swHide)
 	if r <= 32 {
 		if r == 5 { // SE_ERR_ACCESSDENIED: the player said no
-			return errors.New("Windows didn't allow the change")
+			return errors.New("Windows didn't allow it. Try again and choose Yes in the Windows prompt")
 		}
 		return errors.New("Windows couldn't run the firewall command")
 	}

@@ -2,6 +2,8 @@ package scfiles
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -48,8 +50,8 @@ var (
 	// file and renames it over the old one, which would cut that tie, so it
 	// leaves the file alone and the player adds the lines.
 	ErrUserCfgLinked = errors.New("scfiles: user.cfg is linked to another file, and SpoolUp would break that link by rewriting it, so it left the file alone. " +
-		"To turn live data on, add these three lines to the end of it yourself: " +
-		cvarEnabled + " = 1, " + cvarActions + " = 1, " + cvarDebugInfo + " = 1 (and remove them again to turn it off)")
+		"To turn live data on, add these four lines to the end of it yourself: " +
+		cvarEnabled + " = 1, " + cvarActions + " = 1, " + cvarDebugInfo + " = 1, " + cvarPassphrase + " = a password you make up (and remove them again to turn it off)")
 	// ErrDamagedBlock: user.cfg has SpoolUp's opening line without its closing line, so
 	// SpoolUp can't tell its lines from the player's.
 	ErrDamagedBlock = errors.New("scfiles: user.cfg has SpoolUp's telemetry lines without their end line; remove them by hand")
@@ -119,6 +121,26 @@ func passphraseIn(raw []byte) (value string, found bool) {
 // (attributes.xml, the newest Client\<n> first, as CIG's StarDeck reads it), else the
 // one user.cfg sets. Never log or show it.
 func ReadPassphrase(in Install) (string, error) {
+	all, err := ReadPassphrases(in)
+	if err != nil {
+		return "", err
+	}
+	return all[0], nil
+}
+
+// ReadPassphrases returns every telemetry passphrase the game's files hold, the likeliest
+// first. The profile and user.cfg can hold different ones, and only the running game knows
+// which it took. Never empty when err is nil.
+func ReadPassphrases(in Install) ([]string, error) {
+	var all []string
+	add := func(p string) {
+		for _, have := range all {
+			if have == p {
+				return
+			}
+		}
+		all = append(all, p)
+	}
 	files := in.attributesFiles()
 	invalid := false
 	for _, f := range files {
@@ -131,7 +153,7 @@ func ReadPassphrase(in Install) (string, error) {
 			if err != nil {
 				invalid = true
 			} else if p != "" {
-				return p, nil
+				add(p)
 			}
 		}
 	}
@@ -139,16 +161,18 @@ func ReadPassphrase(in Install) (string, error) {
 		if p, err := checkPassphrase(parseCfg(raw)[cvarPassphrase]); err != nil {
 			invalid = true
 		} else if p != "" {
-			return p, nil
+			add(p)
 		}
 	}
 	switch {
+	case len(all) > 0:
+		return all, nil
 	case invalid:
-		return "", ErrInvalidPassphrase
+		return nil, ErrInvalidPassphrase
 	case len(files) == 0:
-		return "", ErrNoProfile
+		return nil, ErrNoProfile
 	}
-	return "", ErrNoPassphrase
+	return nil, ErrNoPassphrase
 }
 
 // TelemetryConfig is what the files say about the game's telemetry service. The options
@@ -394,6 +418,9 @@ func lineEnding(lines []cfgLine) string {
 // and server.game.telemetry.debug.displayinfo = 1 with DebugInfo). It is only ever called
 // when the player clicks the button that asks for it.
 //
+// When neither the profile nor user.cfg has a passphrase yet, it adds one it makes up
+// (server.game.telemetry.passphrase), so the player never has to copy the game's.
+//
 // It appends those lines between two SpoolUp comment lines at the end of user.cfg, where
 // they win over any earlier line for the same variable, and changes nothing else: every
 // other line, comment, line ending and the encoding stay byte for byte. Run again, it
@@ -415,7 +442,8 @@ func EnableTelemetry(in Install, opts EnableOptions) (changed bool, backupPath, 
 	if cfgBool(parseCfg(raw)[cvarExternal]) {
 		warning = ExternalWarning
 	}
-	changed, backupPath, err = enableLines(path, raw, exists, bom, lines, opts)
+	_, perr := ReadPassphrase(in)
+	changed, backupPath, err = enableLines(path, raw, exists, bom, lines, opts, perr != nil)
 	return changed, backupPath, warning, err
 }
 
@@ -423,7 +451,7 @@ func EnableTelemetry(in Install, opts EnableOptions) (changed bool, backupPath, 
 const ExternalWarning = "Your user.cfg sets " + cvarExternal + " = 1, so the game's telemetry service accepts connections from your whole network, not only this PC. " +
 	"Anyone there with the passphrase can read your game data and, with game actions on, press them. Remove that line unless you need it."
 
-func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLine, opts EnableOptions) (changed bool, backupPath string, err error) {
+func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLine, opts EnableOptions, needPass bool) (changed bool, backupPath string, err error) {
 	begin, end, err := findBlock(lines)
 	if err != nil {
 		return false, "", err
@@ -431,6 +459,24 @@ func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLi
 	want := []string{cvarEnabled + " = 1", cvarActions + " = 1"}
 	if opts.DebugInfo {
 		want = append(want, cvarDebugInfo+" = 1")
+	}
+	if begin >= 0 && !needPass {
+		// Keep the passphrase line this block already has.
+		for _, l := range lines[begin+1 : end] {
+			if n, v, ok := cfgVar(l.text); ok && n == cvarPassphrase {
+				if p, err := checkPassphrase(v); err == nil && p != "" {
+					want = append(want, cvarPassphrase+" = "+p)
+					break
+				}
+			}
+		}
+	}
+	if needPass {
+		p, err := newPassphrase()
+		if err != nil {
+			return false, "", err
+		}
+		want = append(want, cvarPassphrase+" = "+p)
 	}
 	eol := lineEnding(lines)
 
@@ -450,7 +496,7 @@ func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLi
 		next = append(append(append(next, lines[:begin+1]...), inner...), lines[end:]...)
 	} else {
 		vars := parseCfg(raw)
-		on := true
+		on := !needPass
 		for _, w := range want {
 			name, _, _ := cfgVar(w)
 			on = on && cfgBool(vars[name])
@@ -490,6 +536,15 @@ func enableLines(path string, raw []byte, exists bool, bom string, lines []cfgLi
 		return false, backupPath, err
 	}
 	return true, backupPath, nil
+}
+
+// newPassphrase makes a passphrase the game takes: 32 random hex digits.
+func newPassphrase() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 // DisableTelemetry removes the lines EnableTelemetry added to user.cfg, and only those:

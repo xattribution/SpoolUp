@@ -12,7 +12,7 @@ import (
 // listens on the network and no firewall rule names it. So unless --listen says where, the
 // core listens on the network only when a rule for its executable exists (or the firewall
 // is off); otherwise on this PC only (127.0.0.1, which never asks), until the player uses
-// the window's Network "Fix" (which adds the rule, with elevation) and the core moves to
+// the window's Network "Allow devices" (which adds the rule, with elevation) and the core moves to
 // every interface.
 
 // fwFacts is what the core knows about the firewall for its executable.

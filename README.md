@@ -40,8 +40,9 @@ You need the gaming PC and a tablet or phone on the same home network.
    open the Android app, pick the PC, and click **Allow** in the SpoolUp
    window when the PIN matches.
 
-If the window shows **Paste passphrase**, copy the telemetry passphrase from
-the game's telemetry options and paste it.
+If **Network** says **Blocked**, click **Allow devices**, then **Yes** in Windows.
+Public networks are fine. If **Live data** shows **Finish**, click it and restart
+Star Citizen.
 
 **Start with Windows** is off until you turn it on in **Settings**.
 
@@ -154,9 +155,10 @@ window. The window's API answers only on the PC itself.
 
 | Message | Fix |
 |---|---|
-| Public network / Windows Firewall blocks SpoolUp | Click **Fix** and confirm in Windows. Or set the network to Private. |
+| Network: Blocked | Click **Allow devices**, then **Yes** in Windows. Works on Public and Private networks. |
 | Star Citizen runs as administrator | Start Star Citizen normally, or run SpoolUp as administrator. API presses aren't affected. |
-| Star Citizen refused live data | Click **Repair**, then restart the game. |
+| Live data: One step left | Click **Finish**, then restart Star Citizen. |
+| Live data: Refused by the game | Restart Star Citizen. Still refused: in the game, open Options → Comms, FOIP, VR & Head Tracking, click **Game Telemetry Passphrase** to copy it, paste it in SpoolUp, click **Save**. |
 | Live data stays off | Needs Star Citizen 5.0+, a game restart, and the right **Game folder** in Settings. In game: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry. |
 | Not in this game build | This game version has no telemetry service. SpoolUp uses keybinds. |
 | user.cfg is linked to another file | Add the listed lines to the end of that file yourself. |
@@ -168,7 +170,7 @@ To undo SpoolUp's game changes: `SpoolUp.exe --undo-game-setup`.
 
 To uninstall: click **Undo** for live data, turn off **Start with Windows**,
 quit SpoolUp, delete `SpoolUp.exe` and `%APPDATA%\SpoolUp`. A firewall rule
-added by **Fix** is named "SpoolUp" in Windows Defender Firewall's inbound
+added by **Allow devices** is named "SpoolUp" in Windows Defender Firewall's inbound
 rules.
 
 For anything else: **Log → Copy diagnostics** in the SpoolUp window, then

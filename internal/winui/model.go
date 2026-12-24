@@ -76,13 +76,12 @@ func online(ds []app.StatusDevice) int {
 	return n
 }
 
-// netProblem: "none" (no address), "public", "firewall" or "".
+// netProblem: "none" (no address), "firewall" or "". A Public network is fine
+// once the firewall lets SpoolUp through: most home networks are Public.
 func netProblem(st *app.Status) string {
 	switch {
 	case len(st.URLs) == 0:
 		return "none"
-	case st.Network.Public:
-		return "public"
 	case st.Network.Firewall == "blocked":
 		return "firewall"
 	}
@@ -172,11 +171,15 @@ func rows(st *app.Status, t tr) []rowView {
 		r.State, r.Value = "wait", t.T("tel.connecting")
 	case tel.State == "stale":
 		r.State, r.Value = "wait", t.T("tel.stale")
+	case tel.Restart:
+		r.State, r.Value = "todo", t.T("tel.on.run")
+		r.Undo = &act{"tel.off", t.T("tel.undo"), false}
+	case tel.NeedPassphrase:
+		// SpoolUp makes one and writes it with the other lines
+		r.State, r.Value = "warn", t.T("tel.pass")
+		r.Action = &act{"tel.on", t.T("tel.finish"), true}
 	case tel.State == "denied":
 		r.State, r.Value, r.Pass = "warn", t.T("tel.denied"), true
-		r.Undo = &act{"tel.repair", t.T("tel.repair"), false}
-	case tel.NeedPassphrase:
-		r.State, r.Value, r.Pass = "warn", t.T("tel.pass"), true
 	case known && !sup:
 		r.State, r.Value = "info", t.T("tel.unsup", "version", version)
 	case tel.Detail == "no-service":
@@ -232,12 +235,6 @@ func rows(st *app.Status, t tr) []rowView {
 	switch netProblem(st) {
 	case "none":
 		nr.State, nr.Value = "warn", t.T("net.none")
-	case "public":
-		nr.State, nr.Value = "warn", t.T("net.public.anon")
-		if st.Network.Name != "" {
-			nr.Value = t.T("net.public", "name", st.Network.Name)
-		}
-		nr.Action = &act{"net.fix", t.T("net.fix"), true}
 	case "firewall":
 		nr.State, nr.Value = "warn", t.T("net.fw")
 		nr.Action = &act{"net.fix", t.T("net.fix"), true}
@@ -321,6 +318,10 @@ func link(st *app.Status, t tr) linkView {
 		v.Game = nodeView{Value: t.T("game.notfound"), State: stIdle}
 	case !st.Game.Running:
 		v.Game = nodeView{Value: t.T("game.notrunning"), State: stIdle}
+	case tel.Restart:
+		v.Game, v.W2 = nodeView{Value: t.T("tel.restart"), State: stWait}, wireView{stKeys, t.T("wire.keys")}
+	case tel.NeedPassphrase:
+		v.Game, v.W2 = nodeView{Value: t.T("game.pass"), State: stKeys}, wireView{stKeys, t.T("wire.keys")}
 	case tel.State == "denied":
 		v.Game, v.W2 = nodeView{Value: t.T("game.refused"), State: stBad}, wireView{stBad, t.T("wire.refused")}
 	case st.Keys.AdminMismatch:
@@ -329,8 +330,6 @@ func link(st *app.Status, t tr) linkView {
 		v.Game, v.W2 = nodeView{Value: t.T("game.live"), State: stLive}, wireView{stLive, t.T("wire.live")}
 	case tel.State == "connecting" || tel.State == "stale":
 		v.Game, v.W2 = nodeView{Value: t.T("game.connecting"), State: stWait}, wireView{stWait, t.T("wire.connecting")}
-	case tel.NeedPassphrase:
-		v.Game, v.W2 = nodeView{Value: t.T("game.pass"), State: stKeys}, wireView{stKeys, t.T("wire.keys")}
 	case !tel.EnabledInFile:
 		v.Game, v.W2 = nodeView{Value: t.T("game.off"), State: stKeys}, wireView{stKeys, t.T("wire.keys")}
 	default:

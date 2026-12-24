@@ -70,7 +70,8 @@ On a Prospector, Star Citizen 5.0.
       2950. Remove the line after.
 - [ ] A build with `<GRPC Server> No services configured`: the row shows "Not
       in this game build".
-- [ ] Wrong passphrase: state **Refused**; **Repair** fixes it.
+- [ ] No passphrase yet: **Turn on** (or **Finish**), restart the game: **Live**, nothing pasted.
+- [ ] Different passphrases in the profile and `user.cfg`: **Live** within half a minute.
 
 ## 3. Live state
 
@@ -179,8 +180,8 @@ On a Prospector, Star Citizen 5.0.
 
 ## 13. Network fix
 
-- [ ] Public network: **Fix**, confirm in Windows; devices connect.
-- [ ] Firewall blocking: **Fix** adds the "SpoolUp" inbound rule; SpoolUp
+- [ ] Public network: **Allow devices**, **Yes** in Windows; the row turns green and devices connect.
+- [ ] Firewall blocking: **Allow devices** adds the "SpoolUp" inbound rule; SpoolUp
       listens on the network after.
 
 ## 14. Star Citizen 5.0 control changes

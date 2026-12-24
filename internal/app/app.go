@@ -171,6 +171,8 @@ type App struct {
 	game gameWatch
 	mock *mockgame.Server
 	pass atomic.Value // string: the telemetry passphrase; never logged
+	// netAllowed: the player said yes to the firewall rule in this run.
+	netAllowed atomic.Bool
 	// saved is the passphrase the player pasted (passphrase.go); never logged.
 	saved struct {
 		once sync.Once

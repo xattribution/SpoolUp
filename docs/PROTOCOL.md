@@ -451,7 +451,8 @@ unknown id):
 - `POST /api/bridge/devices/revoke {"id"}` (its open connections close with `4401`),
   `…/devices/rename {"id", "name"}` (1 to 40 characters)
 - `POST /api/bridge/telemetry/enable {"channel"}` adds the documented telemetry lines to that
-  channel's `user.cfg` (only on this click; a backup is kept) → `{"ok", "changed", "backup",
+  channel's `user.cfg`, with a random passphrase when the game's files hold none (only on
+  this click; a backup is kept) → `{"ok", "changed", "backup",
   "warning"}`; `warning` is a sentence (also in the log) when the file already sets
   `grpc.client.server.external = 1`. `…/telemetry/disable {"channel"}` removes every SpoolUp
   block in the file. An empty channel means the active install (the running one, else the
@@ -464,7 +465,9 @@ unknown id):
   signed-in Windows account (DPAPI), never logged or shown, and used only when the game's own
   files give no passphrase. `""` forgets it. A passphrase the game wouldn't take (not printable
   ASCII, over 128 characters) is `400`. `telemetry.needPassphrase` is true while the game runs
-  with telemetry on and no passphrase is known; the window then shows a field for it.
+  with telemetry on and no passphrase is known; `POST /api/bridge/telemetry` then writes one
+  SpoolUp makes up to `user.cfg`. `telemetry.restart` is true while the running game hasn't
+  read a change to `user.cfg` yet.
 - `POST /api/bridge/profile/install {"channel"}` writes the "SpoolUp Keyboard" control profile
   to `<install>\USER\Client\0\Controls\Mappings\SpoolUp-Keyboard.xml`, the folder the game
   imports profiles from, and nowhere else → `{"ok", "path", "added", "kept", "moved":
@@ -493,7 +496,7 @@ unknown id):
   9); turning `assistant.on` on makes a new token in `assistant.json`, off removes it.
 - `POST /api/bridge/network/fix` asks Windows (with an elevation prompt) to allow SpoolUp on
   this network: it removes inbound rules for SpoolUp's executable (a block rule wins over an
-  allow) and adds an allow rule for the local subnet on Private and Public networks
+  allow) and adds an allow rule for the local subnet on every kind of network
 - `POST /api/bridge/lights/discover` → `{"found": [{"kind", "name", "host", "port"}]}`;
   `…/lights/save {"id", "kind", "name", "host", "port", "url", "token", "entities",
   "enabled", "brightness"}` (no `id` adds one) → `{"ok", "id"}`; `…/lights/remove {"id"}`;

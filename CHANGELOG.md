@@ -63,6 +63,10 @@ and presses go through the game's API where it offers one.
 - Stream Deck pages and saved stations from earlier 3.0 builds map to the new
   stations.
 - Themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
+- **Turn on** also gives the game a telemetry passphrase when it has none, so there
+  is nothing to copy. If the game refuses one, SpoolUp tries the others it knows.
+- Public networks work: one click on **Allow devices**, then **Yes** in Windows, and
+  no warning after that.
 - **iPhone and iPad app**: finds your PC, scans its QR code, keeps the screen on, and has the demo.
 - A station you pick stays for at least 10 seconds before the deck follows the
   game again.
@@ -93,13 +97,13 @@ and presses go through the game's API where it offers one.
 - **Turn on** live data: adds the documented telemetry settings to `user.cfg`
   with a backup; **Undo** removes them. Linked and UTF-16 `user.cfg` files are
   left alone and the lines to add are listed.
-- **Paste passphrase** when the game's profile has none SpoolUp can read;
+- Paste the passphrase by hand if the game still refuses;
   stored encrypted for your Windows account.
 - `SpoolUp.exe --undo-game-setup` removes SpoolUp's lines from every
   `user.cfg` and its keybind profile.
 - Pairing by QR code (one-time code) or by approval with a PIN. One token per
   device, listed and removable. The fixed pairing code is gone.
-- **Fix** for a Public network or a blocking firewall rule.
+- **Allow devices** adds the Windows Firewall rule, on Private and Public networks.
 - **Copy diagnostics** and `SpoolUp.exe --diagnose`, without addresses, names
   or secrets.
 - **Start with Windows** off by default.
@@ -109,7 +113,7 @@ and presses go through the game's API where it offers one.
   takes the last read back. Needs the Microsoft Edge WebView2 runtime.
 - Privacy and Terms in `docs/PRIVACY.md` and `docs/TERMS.md`, linked from
   About, the README and the website.
-- Listens on this PC only until a firewall rule exists; **Fix** adds it.
+- Listens on this PC only until a firewall rule exists; **Allow devices** adds it.
 - Settings in `%APPDATA%\SpoolUp`. SpoolUp 2 settings and paired tablets are
   not carried over.
 

@@ -363,7 +363,7 @@ func (w *Window) runAct(a *act) {
 	switch a.ID {
 	case "game.locate":
 		w.do(key, func() (string, error) { _, err := core.LocateGame(); return t.T("saved"), err }, nil)
-	case "tel.on", "tel.repair":
+	case "tel.on":
 		w.do(key, func() (string, error) { _, err := core.SetTelemetry(ch, true); return t.T("tel.turnedon"), err }, nil)
 	case "tel.off":
 		w.do(key, func() (string, error) { _, err := core.SetTelemetry(ch, false); return t.T("tel.turnedoff"), err }, nil)
@@ -407,7 +407,7 @@ func (w *Window) buildSetup(b *builder, area rect) int32 {
 	for _, r := range rs {
 		h := p(54)
 		if r.Pass {
-			h += p(48)
+			h += p(72)
 		}
 		list = append(list, placed{r, y, h})
 		y += h
@@ -504,6 +504,7 @@ func (w *Window) buildSetup(b *builder, area rect) int32 {
 			b.field("pass", fr, "", true, 128, fBody, func() { w.savePass() })
 			b.edits[len(b.edits)-1].cue = t.T("tel.paste")
 			b.button("pass.save", rect{fr.R + p(8), py + p(2), area.R - p(20), py + p(36)}, save, "", kPrimary, fontButtonSm, func() { w.savePass() })
+			b.label("pass.where", rect{tx, py + p(42), area.R - p(20), py + p(62)}, t.T("tel.where"), fSmall, colText2, dtLeft)
 		}
 	}
 	return bottom

@@ -193,7 +193,10 @@ type Status struct {
 		// NeedPassphrase: the game runs with telemetry on, and neither its
 		// files nor the player gave SpoolUp the passphrase.
 		NeedPassphrase bool `json:"needPassphrase"`
-		Triggerable    int  `json:"triggerable"`
+		// Restart: SpoolUp changed the game's settings while it ran; they count
+		// from its next start.
+		Restart     bool `json:"restart"`
+		Triggerable int  `json:"triggerable"`
 		// Detail says more about the state, as a word the Bridge translates:
 		// see telemetryDetail.
 		Detail string `json:"detail"`
@@ -280,6 +283,7 @@ func (a *App) status() *Status {
 	s.Telemetry.HasPassphrase = g.tcfg.HasPassphrase || saved || a.mock != nil
 	tstatus := g.status
 	facts := g.logFacts
+	s.Telemetry.Restart = g.running && g.restart && g.link.Telemetry != "live"
 	external := g.tcfg.External || facts.External
 	s.Keys.Focus = g.focus
 	s.Keys.AdminMismatch = g.running && g.elevated
@@ -420,7 +424,8 @@ func (a *App) checkNetwork() {
 	if a.loopbackOnly() {
 		// Listening on this PC only (a quiet first start): once a rule lets decks in,
 		// move to the network; until then decks can't reach it, whatever the profile.
-		if ns.Firewall == "ok" {
+		// A check that can't tell doesn't undo the player's yes in Windows' prompt.
+		if ns.Firewall == "ok" || (ns.Firewall == "unknown" && a.netAllowed.Load()) {
 			if err := a.listenAll(); err != nil {
 				a.log.warnf("network: %v", err)
 			}
@@ -642,6 +647,9 @@ func (a *App) SetTelemetry(channel string, on bool) (TelemetryResult, error) {
 		return res, fail(http.StatusInternalServerError, "SpoolUp couldn't change Star Citizen's user.cfg: "+plainErr(err))
 	}
 	if res.Changed {
+		a.game.mu.Lock()
+		a.game.restart = on && a.game.running
+		a.game.mu.Unlock()
 		verb := map[bool]string{true: "turned on", false: "turned off"}[on]
 		a.log.infof("game telemetry %s in %s's user.cfg; the game reads it when it starts", verb, in.Channel)
 	}
@@ -840,8 +848,12 @@ func (a *App) FixNetwork() error {
 		return fail(http.StatusInternalServerError, sentence(err))
 	}
 	a.log.infof("network: asked Windows to allow SpoolUp on this network")
+	a.netAllowed.Store(true)
+	if exe, err := os.Executable(); err == nil {
+		a.rememberRule(exe)
+	}
 	go func() {
-		for _, d := range []time.Duration{5 * time.Second, 15 * time.Second} {
+		for _, d := range []time.Duration{time.Second, 4 * time.Second, 15 * time.Second} {
 			select {
 			case <-a.ctx.Done():
 				return

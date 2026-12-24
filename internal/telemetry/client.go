@@ -109,6 +109,9 @@ type Options struct {
 	Passphrase func() string
 	// OnStatus is called on every change, one call at a time.
 	OnStatus func(Status)
+	// OnDenied is called after every refusal, before the wait for the next
+	// try: a new Passphrase by then is tried as soon as the game allows.
+	OnDenied func()
 	// OnFrame is called for frames with a new sequence number, one call at a
 	// time, at most 60 a second: a frame that comes sooner after the last one
 	// is held back and only the newest held one is delivered, carrying the
@@ -269,6 +272,9 @@ func (c *Client) Run(ctx context.Context) {
 		case code == CodeUnauthenticated:
 			c.setStatus(Denied)
 			denied, refused, deniedAt = true, pass, time.Now()
+			if c.opt.OnDenied != nil {
+				c.opt.OnDenied()
+			}
 			continue
 		case code == CodeUnavailable:
 			c.setStatus(Unavailable)
