@@ -8,6 +8,10 @@ import (
 	"spoolup/internal/telemetry"
 )
 
+// AliveAfter is how long the character must look alive before a death or a
+// fall is over without the game's spawn event, which may never come.
+const AliveAfter = 3 * time.Second
+
 // SubFrameGrace is how long a part of the frame (game, actor, vehicle,
 // weapons) may be missing before what it said becomes unknown. Recordings of
 // real sessions show single frames without a part the next frame has again;
@@ -28,12 +32,13 @@ const (
 // Normalizer turns telemetry frames into the tree. It remembers what a single
 // frame can't say: the tracked contract's details (the game sends them only
 // when the contract's revision changes), death (an event, latched until the
-// player spawns again) and when each part of the frame was last seen.
+// player spawns, sits down or is healthy again) and when each part of the frame was last seen.
 type Normalizer struct {
 	contractRev  uint32
 	haveContract bool
 	contract     contractDetails
 	dead, downed bool
+	aliveSince   time.Time // healthy again since, while dead or downed
 
 	seen [numParts]time.Time
 	// forced has a bit per part the last frame cleared on purpose (an event,
@@ -72,17 +77,18 @@ func (n *Normalizer) FromFrameAt(f *telemetry.Frame, t *Table, now time.Time) {
 		for _, e := range f.Events.Events {
 			switch e.Type {
 			case telemetry.EventDead:
-				n.dead, n.downed = true, false
+				n.dead, n.downed, n.aliveSince = true, false, time.Time{}
 				gone = true
 			case telemetry.EventDowned:
-				n.downed = true
-			case telemetry.EventSpawn, telemetry.EventRespawn:
+				n.downed, n.aliveSince = true, time.Time{}
+			case telemetry.EventSpawn, telemetry.EventRespawn, telemetry.EventEnterSeat:
 				n.dead, n.downed = false, false
 			case telemetry.EventLeaveSeat:
 				gone = true
 			}
 		}
 	}
+	n.revive(f.Actor, now)
 	if n.keep(partGame, f.Game != nil, false, now) {
 		n.game(f.Game, t)
 	}
@@ -108,6 +114,32 @@ func (n *Normalizer) FromFrameAt(f *telemetry.Frame, t *Table, now time.Time) {
 	}
 	if n.keep(partWeapons, f.Weapons != nil, gone, now) {
 		n.weapons(f.Weapons, t)
+	}
+}
+
+// revive ends a death or a fall once the character's health has been back for
+// AliveAfter: any health after a death, a fair share of it after a fall (a
+// downed character still has a little).
+func (n *Normalizer) revive(a *telemetry.ActorFrame, now time.Time) {
+	if !n.dead && !n.downed || now.IsZero() || a == nil || a.Vitals == nil || a.Vitals.Health == nil {
+		return
+	}
+	h := a.Vitals.Health
+	top, need := float64(h.Max), 0.0
+	if !(top > 0) || !sane(top) {
+		top = 100
+	}
+	if n.downed {
+		need = 0.45
+	}
+	hp := float64(h.Current) / top
+	switch {
+	case !sane(hp) || hp <= need:
+		n.aliveSince = time.Time{}
+	case n.aliveSince.IsZero():
+		n.aliveSince = now
+	case now.Sub(n.aliveSince) >= AliveAfter:
+		n.dead, n.downed, n.aliveSince = false, false, time.Time{}
 	}
 }
 

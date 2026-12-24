@@ -135,7 +135,7 @@ func (a *App) checkGame() {
 	var pid uint32
 	var exe string
 	var ok bool
-	if a.o.Demo == "" {
+	if a.o.Demo == "" && !a.o.NoGameFiles {
 		pid, exe, ok = keys.FindGame()
 	}
 	g.mu.Lock()

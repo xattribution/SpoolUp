@@ -68,7 +68,7 @@ Star Citizen.
   inbound, taking fire, shields low, hull critical, fuel low, gear up low and
   slow, gear down at speed, armistice zone, CrimeStat, oxygen, health, hunger,
   thirst, unbreathable air, radiation, quantum ready, arrived, contract ending,
-  death, incapacitated, system faults, poor connection.
+  system faults, poor connection.
 - Four themes: Meridian, Ironclad, Deadfront Steel, Deadfront Brass.
 - English, Spanish, French and German.
 - Demo with a simulated game: `SpoolUp.exe --demo` (presses no keys), or the

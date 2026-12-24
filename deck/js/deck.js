@@ -153,19 +153,16 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
     els[0].scrollIntoView && els[0].scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     for (const el of els) { el.classList.remove("su-hl"); void el.offsetWidth; el.classList.add("su-hl"); clearTimeout(el.__hl); el.__hl = setTimeout(() => el.classList.remove("su-hl"), 1900); }
   }
-  // Station-level empty states
+  // The only page that covers a station: the game isn't being played. In game nothing ever
+  // covers the controls, whatever happens to the player or the ship.
   function updateEmpty(force) {
     const link = store.get("link") || {};
-    const me = store.get("me"), ship = store.get("ship");
-    let k = null;
-    if (link.game && link.game !== "ingame") k = "waiting";
-    else if (me && me.dead) k = "dead";
-    else if (link.telemetry === "live" && me && !ship && shown && shown !== "foot" && me.role !== "gunner") k = "noship";
+    const k = link.game && link.game !== "ingame" ? "waiting" : null;
     if (k === emptyKind && !force) return;
     emptyKind = k;
     shell.showEmpty && shell.showEmpty(k, k ? emptyState(k, api) : null);
   }
-  for (const p of ["link", "me.dead", "ship"]) store.on(p, () => updateEmpty(false));
+  store.on("link", () => updateEmpty(false));
 
   stations.on("change", () => { render(); ev.emit("station", stations.current); });
   stations.on("suggested", () => ev.emit("following"));

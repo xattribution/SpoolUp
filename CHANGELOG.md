@@ -82,9 +82,10 @@ and presses go through the game's API where it offers one.
 - Missile inbound, taking fire, shields low, hull critical, fuel low, gear up
   low and slow, gear down at speed, armistice in and out, CrimeStat, oxygen,
   health, hunger, thirst, unbreathable air, radiation, quantum ready, arrived,
-  contract ending, death, incapacitated, system faults, poor connection.
+  contract ending, system faults, poor connection.
 - Show, sound and vibrate per severity, per device.
-- Alerts don't cover controls and press nothing.
+- Alerts don't cover controls and press nothing. In game no page or message
+  covers the deck: dying or leaving the ship leaves every control in place.
 - Low-level alerts wait two seconds.
 
 ### Setup

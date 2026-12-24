@@ -117,7 +117,8 @@ type Options struct {
 	Log io.Writer
 
 	// For tests: Sender replaces the key sender; NoGameFiles skips looking for
-	// the game's installs and binds on this PC (the defaults still apply).
+	// the game's installs and binds on this PC (the defaults still apply) and
+	// for a running game, so playing doesn't change what a test sees.
 	Sender      keys.Sender
 	NoGameFiles bool
 	// For tests: rate replaces the acts-a-second limit; demoMock changes the

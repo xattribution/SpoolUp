@@ -126,14 +126,6 @@
       "i18n": { "es": "EL CONTRATO TERMINA PRONTO", "fr": "LE CONTRAT EXPIRE BIENTÔT", "de": "AUFTRAG LÄUFT BALD AB" },
       "when": { "path": "me.contract.ends", "op": "soon", "value": 300000 } },
 
-    { "key": "dead", "sev": "critical", "text": "YOU DIED", "ttl": 8000,
-      "i18n": { "es": "HAS MUERTO", "fr": "VOUS ÊTES MORT", "de": "DU BIST GESTORBEN" },
-      "when": { "path": "me.dead", "op": "truthy" } },
-
-    { "key": "downed", "sev": "critical", "text": "INCAPACITATED",
-      "i18n": { "es": "INCAPACITADO", "fr": "NEUTRALISÉ", "de": "KAMPFUNFÄHIG" },
-      "when": { "all": [ { "path": "me.downed", "op": "truthy" }, { "path": "me.dead", "op": "falsy" } ] } },
-
     { "id": "ann-pwr", "key": "ann-major", "sev": "warning", "text": "POWER FAULT", "for": 500,
       "i18n": { "es": "FALLO DE ENERGÍA", "fr": "PANNE D'ÉNERGIE", "de": "ENERGIESTÖRUNG" },
       "when": { "path": "ship.ann.pwr", "op": "ge", "value": 4 } },

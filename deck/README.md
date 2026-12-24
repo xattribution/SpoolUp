@@ -119,8 +119,8 @@ A theme is a folder `themes/<id>/` with `theme.js` and `theme.css`, added to
   showStation(station, items),  // required. items: [{spec, model, el}] in station order.
                                  // Place each el. Called on every station change and when the
                                  // size class changes (phone ↔ tablet, portrait ↔ landscape).
-  showEmpty(kind, el),           // optional. kind: "waiting" (no game) | "noship" (on foot on a
-                                 // ship station) | "dead" | null; el is a ready-made base view
+  showEmpty(kind, el),           // optional. kind: "waiting" (the game isn't being
+                                 // played) | null; in game nothing covers a station. el is a ready-made base view
                                  // you may show or replace.
   destroy(),                     // optional
 }

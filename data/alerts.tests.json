@@ -505,23 +505,13 @@
         { "t": 4300, "state": { "game": { "ping": 40, "loss": 6 } }, "expect": [] },
         { "t": 7300, "same": true, "expect": [ { "id": "net-poor", "on": true } ] } ] },
 
-    { "name": "alerts.json: dead shows 8 s, latched until alive",
+    { "name": "alerts.json: dying raises nothing and ends the health alert",
       "ruleset": "alerts",
       "steps": [
-        { "t": 1000, "state": { "me": { "dead": true, "downed": false } }, "expect": [ { "id": "dead", "on": true, "sev": "critical", "text": "YOU DIED", "ttl": 8000 } ] },
-        { "t": 9000, "same": true, "expect": [ { "id": "dead", "on": false } ] },
-        { "t": 9100, "same": true, "expect": [] },
-        { "t": 9200, "state": { "me": { "dead": false } }, "expect": [] },
-        { "t": 9300, "state": { "me": { "dead": true } }, "expect": [ { "id": "dead", "on": true, "at": 9300 } ] } ] },
-
-    { "name": "alerts.json: downed, then dead",
-      "ruleset": "alerts",
-      "steps": [
-        { "t": 1000, "state": { "me": { "hp": 0.08, "downed": true, "dead": false } },
-          "expect": [ { "id": "downed", "on": true, "text": "INCAPACITATED" } ] },
+        { "t": 1000, "state": { "me": { "hp": 0.08, "downed": true, "dead": false } }, "expect": [] },
         { "t": 3000, "same": true, "expect": [ { "id": "health-low", "on": true } ] },
-        { "t": 3100, "state": { "me": { "hp": 0, "downed": false, "dead": true } },
-          "expect": [ { "id": "health-low", "on": false }, { "id": "dead", "on": true }, { "id": "downed", "on": false } ] } ] },
+        { "t": 3100, "state": { "me": { "hp": 0, "downed": false, "dead": true } }, "expect": [ { "id": "health-low", "on": false } ] },
+        { "t": 9000, "same": true, "expect": [] } ] },
 
     { "name": "alerts.json: crimestat with its level",
       "ruleset": "alerts",

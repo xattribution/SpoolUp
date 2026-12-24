@@ -896,3 +896,47 @@ func TestContractIDAndRevision(t *testing.T) {
 		t.Errorf("rev %v", v)
 	}
 }
+
+// The game may never send a respawn (a revive has no event of its own): health
+// that is back, or taking a seat, ends a death or a fall.
+func TestDeathEndsWithoutRespawn(t *testing.T) {
+	clk := newClock()
+	var n Normalizer
+	tb := NewTable()
+	step := func(hp float32, dead, downed bool, evs ...telemetry.GameEventType) {
+		t.Helper()
+		clk.add(time.Second)
+		f := &telemetry.Frame{Actor: &telemetry.ActorFrame{State: &telemetry.ActorState{},
+			Vitals: &telemetry.ActorVitals{Health: &telemetry.Gauge{Current: hp, Max: 100}}}, Events: &telemetry.EventsFrame{}}
+		for _, e := range evs {
+			f.Events.Events = append(f.Events.Events, telemetry.GameEvent{Type: e})
+		}
+		n.FromFrameAt(f, tb, clk.now())
+		d, _ := tb.Get(MeDead).Bool()
+		w, _ := tb.Get(MeDowned).Bool()
+		if d != dead || w != downed {
+			t.Fatalf("hp %v: dead %v downed %v, want %v %v", hp, d, w, dead, downed)
+		}
+	}
+	step(0, true, false, telemetry.EventDead)
+	for i := 0; i < 10; i++ {
+		step(0, true, false)
+	}
+	step(100, true, false)
+	step(100, true, false)
+	step(0, true, false) // an odd reading starts the wait again
+	step(100, true, false)
+	step(100, true, false)
+	step(100, true, false)
+	step(100, false, false)
+	step(8, false, true, telemetry.EventDowned)
+	for i := 0; i < 10; i++ {
+		step(8, false, true)
+	}
+	for i := 0; i < 3; i++ {
+		step(60, false, true)
+	}
+	step(60, false, false)
+	step(0, true, false, telemetry.EventDead)
+	step(0, false, false, telemetry.EventEnterSeat)
+}

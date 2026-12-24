@@ -96,7 +96,6 @@ function vitalsStrip(model, api) {
     bpm.set(fmt.bpm(v.bpm), v.bpm > 140 ? "caution" : null);
     temp.set(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
     setData(b.el, "unknown", v.has ? null : "1");
-    b.tag(v.dead ? t("empty.dead") : v.downed ? tx(api, "downed") : "", "danger");
   });
   return b.el;
 }
@@ -126,7 +125,6 @@ export function vitals(model, api) {
     air.set(v.env.air == null ? "unknown" : v.env.air ? "green" : "red", v.env.air === false);
     rad.set(v.env.rad == null ? "unknown" : v.env.rad > 0.2 ? "red" : v.env.rad > 0.05 ? "amber" : "off");
     setData(b.el, "unknown", v.has ? null : "1");
-    b.tag(v.dead ? t("empty.dead") : v.downed ? tx(api, "downed") : "", "danger");
   });
   return b.el;
 }

@@ -140,7 +140,8 @@ How the core fills the tree:
   `DEMO`.
 - `me.role`, `me.seat` and `me.op` are `""` out of a seat. `me.dead` and
   `me.downed` follow the game's events and stay set until the player spawns
-  again. The contract's details are kept from the frame that last carried
+  or takes a seat, or their health has been back for 3 s (above 0 after a
+  death, above 45% after a fall). The contract's details are kept from the frame that last carried
   them until a new contract's details arrive. `me.contract.id` is the
   contract's definition id (repeat accepts of one contract share it);
   `me.contract.rev` is the game's revision counter, which changes whenever
@@ -295,7 +296,7 @@ The core watches the state and raises alerts. An alert never presses anything.
 `hull-critical`, `fuel-low`, `qfuel-low`, `boost-critical`, `gear-up-low`,
 `gear-down-fast`, `armistice-in`, `armistice-out`, `crime`, `o2-low`,
 `health-low`, `hunger`, `thirst`, `no-air`, `radiation`, `q-ready`,
-`q-arrive`, `contract-time`, `dead`, `downed`, `ann-major`, `net-poor`).
+`q-arrive`, `contract-time`, `ann-major`, `net-poor`).
 `ttl` is how long a momentary alert shows, in ms; `0` means until `on: false`.
 Clients choose how an alert looks, sounds and vibrates; lighting outputs follow
 the highest active severity.

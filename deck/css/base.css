@@ -199,7 +199,6 @@ html[data-size="phone"][data-orient="landscape"] .su-co-themes { grid-template-c
 .su-b-empty h2 { font: 600 32px var(--font-num); color: var(--text); }
 .su-b-empty p { max-width: 440px; font-size: 18px; line-height: 1.45; }
 .su-b-empty-ico { width: 72px; height: 72px; color: var(--accent); stroke-width: 2; }
-.su-b-go { min-width: 220px; justify-content: center; }
 
 /* Reduce motion: the system's setting or the deck's own (html.reduce-motion) */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }

@@ -105,7 +105,6 @@ function vitalsStrip(model, api) {
     food.n.update(fmt.percent(v.food), levelTone(v.food, 0.15, 0.3)); water.n.update(fmt.percent(v.water), levelTone(v.water, 0.15, 0.3));
     bpm.n.update(fmt.bpm(v.bpm), v.bpm > 140 ? "caution" : null);
     temp.n.update(fmt.temp(v.temp), v.temp != null && (v.temp > 38.5 || v.temp < 35) ? "caution" : null);
-    p.tag(v.dead ? api.t("empty.dead") : v.downed ? tx(api, "downed") : "", "danger");
   });
   return p.el;
 }
@@ -140,7 +139,6 @@ export function vitals(model, api) {
     rad.set(v.env.rad == null ? "unknown" : v.env.rad > 0.2 ? "danger" : v.env.rad > 0.05 ? "caution" : "off");
     api.setText(radN, v.env.rad ? v.env.rad.toFixed(2) : "");
     setData(p.el, "unknown", v.has ? null : "1");
-    p.tag(v.dead ? api.t("empty.dead") : v.downed ? tx(api, "downed") : "", "danger");
   });
   return p.el;
 }
