@@ -196,7 +196,7 @@ and `text(x)` to join.
 |---|---|---|
 | `tap` | `onFire(e, {tap})` on pointer **down**, once per touch | `scrollable: true`: fires on pointer **up** instead, only if the pointer stayed within ~10 px and the scroller under it didn't scroll (for controls inside a native scroller; elsewhere keep the default) |
 | `hold` | `onDown` at the touch, `onUp(end)` at release/cancel (always once) | |
-| `arm` | `onFire` after `ms` held inside the element; early release or sliding off cancels | `ms`, `onProgress(0..1)`, `onArmStart`, `onCancel(end)`, `onDone(end)` |
+| `arm` | `onFire` after `ms` held inside the element; early release or sliding off cancels. With `release: true` it fires when the finger lifts after the fill, and a 64 px slide any way cancels; the deck shows a small cue over the control | `ms`, `release`, `onReady`, `onProgress(0..1)`, `onArmStart`, `onCancel(end)`, `onDone(end)` |
 | `slide` | `onFire(e, {dir})` once after dragging `dist` px in `dir` | `dir: "right" \| "left" \| "up" \| "down" \| "both-x" \| "both-y"` (`both-*` locks to the way the finger first goes and reports it), `dist`, `onProgress(0..1, dir)`, `onCancel(end)`, `onDone(end)`. (`axis: "x"\|"y"` with a signed `dist` still works.) |
 | `flick` | `onFire(e, {tap: false, dir})` on a quick stroke of `dist` px along `axis` in direction `dir` (−1 up/left, or a word) | `axis`, `dist`, `dir`, `onProgress`; `tap: true`: a short still touch also fires, as `onFire(null, {tap: true})` |
 | `radial` | `onOpen({x, y})` at the touch, `onMove({x, y, angle, dist, dx, dy})` while moving, then exactly one of `onChoose(end)` (released) or `onCancel(end)` (pointercancel, blur, page hidden, `cancel()`, or released inside `minDist`) | `minDist`; `angle` is degrees from up, clockwise |
@@ -207,7 +207,7 @@ deliberate touch, and binding an element again replaces its old binding (a contr
 mode). `api.bind` also takes `sound: false | "name"` and `haptic: false | "name"`: the feedback
 for presses made by that control (`false` when the theme plays its own).
 
-Use `arm` (or `slide`) for anything with `tone: "danger"` (`model.actions[k].guard` says so).
+Use `arm` with `release: true` (or `slide`) for anything with `tone: "danger"` (`model.actions[k].guard` says so).
 
 **Confirm-style gestures and how long a press is.** A catalog action with `mode: "hold"` is
 sent to the game as one trigger held for as long as `down`..`up` lasted (PROTOCOL §5); a bare

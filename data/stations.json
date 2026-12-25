@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "about": "The deck's stations: ordered widget lists, theme-independent, one per thing the player is doing (fly, fight, work, systems, on foot). size: s | m | l | xl (how much room the widget wants); prio: 1 most important (compact layouts keep these first and largest); group: widgets with the same group stay together where the theme has room for columns. context: when this matches the game state (rules.js conditions), a deck that follows the game shows this station; the highest prio wins; hold (ms) keeps a station suggested that long after its context stops holding (a hit or a missile lamp keeps FIGHT up between hits). was: the ids this station replaced (decks and Stream Decks that saved one of them land here). quickbar: the actions every station shows in its quick bar, seated and on foot. shortcuts: what each warning lamp of the status strip opens (a station and the widget kinds to highlight); a shortcut only changes what is shown. Following and shortcuts never press anything.",
+  "about": "The deck's stations: ordered widget lists, theme-independent, one per thing the player is doing (fly, fight, work, systems, on foot). size: s | m | l | xl (how much room the widget wants); prio: 1 most important (compact layouts keep these first and largest); group: widgets with the same group stay together where the theme has room for columns. context: when this matches the game state (rules.js conditions), a deck that follows the game shows this station; the highest prio wins; hold (ms) keeps a station suggested that long after its context stops holding. was: the ids this station replaced (decks and Stream Decks that saved one of them land here). quickbar: the actions every station shows in its quick bar, seated and on foot. shortcuts: what each warning lamp of the status strip opens (a station and the widget kinds to highlight); a shortcut only changes what is shown. Following and shortcuts never press anything.",
   "quickbar": {
     "seat": ["mobiglas", "v_starmap", "toggle_chat", "toggle_contact", "thirdperson", "v_lights", "v_atc_request", "foip_pushtotalk"],
     "foot": ["mobiglas", "v_starmap", "toggle_chat", "toggle_contact", "thirdperson", "toggle_flashlight", "toggleEquipHelmet", "pc_pit_inventory", "foip_pushtotalk"]
@@ -33,8 +33,7 @@
     {
       "id": "fight", "label": "Fight", "icon": "gunner", "was": ["combat"],
       "i18n": { "es": "Combate", "fr": "Combat", "de": "Kampf" },
-      "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "in", "value": ["combat", "missile", "turret"] },
-        { "path": "ship.ann.hit", "op": "ge", "value": 2 }, { "path": "ship.ann.misl", "op": "ge", "value": 2 } ] }, "prio": 20, "hold": 20000,
+      "context": { "any": [ { "path": "me.role", "op": "eq", "value": "gunner" }, { "path": "me.op", "op": "eq", "value": "turret" } ] }, "prio": 20,
       "widgets": [
         { "kind": "shields", "size": "l", "prio": 1, "group": 1 },
         { "kind": "countermeasures", "size": "m", "prio": 1, "group": 1 },

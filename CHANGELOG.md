@@ -48,8 +48,8 @@ and presses go through the game's API where it offers one.
   flight assists, instruments), **FIGHT** (shields, countermeasures, weapons,
   power, targeting, scan), **WORK** (mining, salvage, scanning by operator
   mode), **SYSTEMS** (power, doors, crew, emergency, camera) and **ON FOOT**
-  (vitals, contract, wallet, comms, emotes). FIGHT opens when you're hit or a
-  missile is inbound.
+  (vitals, contract, wallet, comms, emotes). In the pilot seat the
+  deck stays on FLY; FIGHT opens by itself only in a gunner seat or a turret.
 - Quick bar on every station: mobiGlas, Star Map, chat, contacts, third
   person, lights, ATC, push-to-talk, operator mode, master mode; on foot
   flashlight, helmet, inventory.
@@ -87,6 +87,12 @@ and presses go through the game's API where it offers one.
 - Alerts don't cover controls and press nothing. In game no page or message
   covers the deck: dying or leaving the ship leaves every control in place.
 - Low-level alerts wait two seconds.
+
+### Buttons that need care
+
+- No covers. Eject, Panic, Jettison, Self-Destruct and the like fill while you
+  hold them and act when you let go. Slide off to cancel. Deadfront's emergency
+  handles are one pull.
 
 ### Setup
 

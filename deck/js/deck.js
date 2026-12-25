@@ -2,6 +2,7 @@
 // widgets (a model per widget, a view from the theme or the base views). Theme-independent.
 import { h, s, setText, setAttr, setData, setStyle, toggle, clamp, smooth, arcPath, polar, isNum, emitter, reducedMotion, calm } from "./core/util.js";
 import { bindPress, bindSwipe } from "./core/input.js";
+import { withCue } from "./core/cue.js";
 import { t, tr, tns, getLang } from "./core/i18n.js";
 import * as fmt from "./core/format.js";
 import { icon } from "./core/icons.js";
@@ -42,7 +43,7 @@ export function createDeck({ root, theme, themeId, store, settings, actions, ale
     action: (id) => actions.get(id),
     actionState: (id) => actions.state(id),
     label: (id) => actions.label(id),
-    bind(el, opts) { const hd = bindPress(el, opts); keep(hd.unbind); return hd; },
+    bind(el, opts) { const hd = bindPress(el, opts.mode === "arm" && opts.release ? withCue(el, opts, t) : opts); keep(hd.unbind); return hd; },
     swipe: (el, fn) => keep(bindSwipe(el, fn)),
     onAck(id, fn) {
       if (typeof id === "function") return keep(actions.on("ack", id));

@@ -1,6 +1,6 @@
 // Deadfront views: countermeasures, weapons, vitals, location, contract, wallet, the key banks
 // (actions, emotes, comms, targeting), the tools (mining, salvage, scanning) and WORK's tabs.
-import { bay, cap, lamp, dot, key, fader, readout, meter, guard, levelTone, tx, isLive, shown, fit } from "./parts.js";
+import { bay, cap, lamp, dot, key, fader, readout, meter, levelTone, tx, isLive, shown, fit } from "./parts.js";
 
 export function countermeasures(model, api) {
   const { h, t, fmt, setData } = api;
@@ -13,7 +13,7 @@ export function countermeasures(model, api) {
   const d = col("decoy", t("cm.decoy")), n = col("noise", t("cm.noise"));
   const panic = key(api, model, "panic", { label: t("cm.panic"), cls: "ky-wide", arm: 450 });
   const misl = lamp(api, tx(api, "missile"), "cm-ml");
-  b.body.append(h("div", { class: "cm-cols" }, d.el, n.el), h("div", { class: "cm-foot" }, misl.el, panic && guard(api, panic.el, { cls: "gd-wide" }).el));
+  b.body.append(h("div", { class: "cm-cols" }, d.el, n.el), h("div", { class: "cm-foot" }, misl.el, panic && panic.el));
   model.on((v0) => {
     const v = isLive(v0) ? v0 : { ...v0, decoy: null, noise: null, missile: false, has: false };
     d.n.set(fmt.count(v.decoy), v.decoy === 0 ? "danger" : v.decoy != null && v.decoy < 5 ? "caution" : null);
@@ -224,7 +224,7 @@ export function bank(model, api) {
     if (!a) return null;
     const x = key(api, model, k, { label: a.short && a.short.length <= 16 ? a.short : a.label });
     if (!x) return null;
-    grid.append(a.tone === "danger" ? guard(api, x.el).el : x.el);
+    grid.append(x.el);
     return [k, x];
   }).filter(Boolean);
   setData(grid, "n", String(ks.length));
@@ -301,7 +301,7 @@ export function tool(model, api) {
     const x = key(api, model, k);
     if (!x) continue;
     x.k = k;
-    rest.append(model.actions[k].tone === "danger" ? guard(api, x.el, { cls: "gd-stripes" }).el : x.el); ks.push(x);
+    rest.append(x.el); ks.push(x);
   }
   setData(prim, "n", String(prim.children.length));
   setData(rest, "n", String(rest.children.length));

@@ -35,8 +35,8 @@ The deck is organized by what the player is doing. Five stations:
 
 | station | when | what |
 |---|---|---|
-| **FLY** | in the pilot seat (the default seated) | preflight (main power, flight ready, doors, locks), landing gear and VTOL, the quantum drive, the flight assists and a slim instrument strip |
-| **FIGHT** | weapons hot, in a turret, or a hit or missile lamp (held 20 s after it goes dark) | shields by face, countermeasures, weapons with guns or missiles, power assignment, targeting and a quick scan |
+| **FLY** | in the pilot seat, guns out or under fire too | preflight (main power, flight ready, doors, locks), landing gear and VTOL, the quantum drive, the flight assists and a slim instrument strip |
+| **FIGHT** | in a gunner seat or a turret; by hand for a pilot | shields by face, countermeasures, weapons with guns or missiles, power assignment, targeting and a quick scan |
 | **WORK** | the mining, salvage or scan operator mode | the instrument strip and the three tools as tabs that follow the mode |
 | **SYSTEMS** | by hand | power switches and assignment, doors and locks, crew, emergency, performance, and a small camera group (cycle view, freelook, zoom, a saved view, reset) |
 | **ON FOOT** | on foot or in EVA | vitals in one band, the contract large, the wallet, comms and emotes in groups |
@@ -67,7 +67,7 @@ one cyan accent, white numerals in Saira; color only where it means something
 (green go, amber caution, red danger). Short quiet sounds; warnings are the
 only loud ones. Other surfaces use its colors and type.
 
-**Ironclad**: an engineering console. Gunmetal plates, guarded toggle
+**Ironclad**: an engineering console. Gunmetal plates, toggle
 switches, rotary selectors, analog dials, seven-segment readouts (DSEG7) and
 lamps (Barlow Condensed).
 
@@ -75,7 +75,7 @@ lamps (Barlow Condensed).
 faint print until its lamp lights it (dark is nominal, amber and red are
 faults, a dashed frame is assumed, a hatched window with "?" is unknown).
 Illuminated pushbuttons, spring-return faders that send one step per stroke, a
-panel-bus dial and legend plate for the stations, a guarded pull handle for
+row of station buttons along the bottom, pull handles for
 emergencies. White and ice blue light (Barlow Condensed, Big Shoulders
 numerals). Warnings light a glass window in the top band and the lamp they
 belong to; a critical one turns the edges steady red. Electronic tones.

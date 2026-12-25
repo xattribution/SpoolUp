@@ -5,15 +5,13 @@
 //   bays   the station's instruments and controls, set into one continuous surface
 //   sill   the quick bar: what is used all the time, seated or on foot, the operator mode and
 //          master mode, one row of pushbuttons under the bays (it scrolls sideways on a phone)
-//   wing   the panel bus: the current station's window, the AUTO lamp, a legend plate with
-//          every station and the bus dial (turn it, or tap where you want it); link lamps,
-//          settings and the demo. On a phone the wing is a drawer opened from the dock at the
-//          bottom (thumb reach); on a portrait tablet it is a strip along the bottom.
-// The bus only changes what is shown: it presses nothing. Swipes page too, and press nothing.
+//   nav    one row along the bottom: AUTO, a button for every station, the link lamps, the demo
+//          and settings. The same row on a phone (without the lamps), in thumb reach.
+// Stations only change what is shown: they press nothing. Swipes page too, and press nothing.
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
 import * as misc from "./views-misc.js";
-import { rotary, lamp, key, tx, fit, fitLater } from "./parts.js";
+import { lamp, key, tx, fit, fitLater } from "./parts.js";
 import { ART } from "./art.js";
 import { SK } from "./skin.js";
 
@@ -33,9 +31,9 @@ export const views = {
 // relative widths. The annunciators always go to the brow.
 const PLAN = {
   fly: [[1, ["preflight", "gear"]], [1.3, ["quantum"]], [1.1, ["instruments", "ifcs"]]],
-  fight: [[1.1, ["shields", "countermeasures"]], [1.05, ["weapons", "scanning"]], [1, ["targeting", "power"]]],
+  fight: [[1, ["shields", "scanning"]], [0.95, ["weapons"]], [1.2, ["countermeasures", "power"]], [0.7, ["targeting"]]],
   work: [[1, ["instruments", "work"]]],
-  systems: [[1.45, ["power"]], [1.05, ["doors", "actions"]], [0.9, ["emergency", "actions", "perf"]]],
+  systems: [[1.3, ["power"]], [1, ["doors", "actions"]], [0.85, ["actions"]], [0.85, ["emergency", "perf"]]],
   foot: [[1.05, ["vitals", "contract", "wallet"]], [0.95, ["actions", "comms"]], [1.2, ["emotes"]]],
 };
 const GROW = { quantum: 3, power: 3, shields: 2.2, work: 4, emotes: 3, vitals: 1.4, contract: 1.6, ifcs: 1.6, doors: 2, actions: 2, targeting: 1, weapons: 1.8, emergency: 2, gear: 1.6, preflight: 1.2, comms: 1.6 };
@@ -120,72 +118,42 @@ export function mountShell(root, api) {
   const bays = h("main", { class: "df-bays" }, cols, emptyHost);
   api.swipe(bays, (d) => { api.sound("nav"); api.stations.step(d); });
 
-  // ---- wing: the panel bus ----
-  const list = api.stations.list;
-  const stName = h("b", { class: "wg-name" }), stSub = h("span", { class: "wg-sub" });
+  // ---- nav: AUTO, the stations, the link lamps, settings ----
   const autoBtn = h("button", { class: "df-auto", type: "button", "aria-label": t("set.follow") }, h("i", { class: "au-l" }), h("b", { text: "AUTO" }));
   api.bind(autoBtn, { mode: "tap", sound: false, onFire() { api.sound("detent"); api.settings.set("follow", !api.settings.get("follow")); } });
-  const stWin = h("div", { class: "wg-st" }, h("span", { class: "wg-sw" }, h("span", { class: "wg-cap", text: tx(api, "bus") }), stName, stSub), autoBtn);
-  const plate = h("div", { class: "wg-plate", role: "tablist" });
+  const plate = h("div", { class: "nv-tabs", role: "tablist" });
   const legends = new Map();
-  list.forEach((st, i) => {
-    const b = h("button", { class: "wg-k", type: "button", role: "tab", "aria-label": st.name, data: { id: st.id } },
-      h("i", { class: "wk-n", text: String(i + 1) }), fit(h("b", { class: "wk-l", text: st.shortName }), 8), h("i", { class: "wk-bar" }), h("i", { class: "wk-sug" }));
-    fitLater(b.querySelector(".wk-l"));
+  for (const st of api.stations.list) {
+    const b = h("button", { class: "nv-k", type: "button", role: "tab", "aria-label": st.name, data: { id: st.id } },
+      api.icon(st.icon, "nk-i"), fit(h("b", { class: "nk-l", text: st.shortName }), 8), h("i", { class: "nk-bar" }), h("i", { class: "nk-sug" }));
+    fitLater(b.querySelector(".nk-l"));
     api.bind(b, { mode: "tap", sound: false, onFire() { pick(st.id); } });
     legends.set(st.id, b); plate.append(b);
-  });
-  const n = list.length, ANG = list.map((_, i) => (n === 1 ? 0 : -150 + (300 * i) / (n - 1)));
-  const dial = rotary(api, list.map((st, i) => ({ key: st.id, label: String(i + 1) })), ANG, (id) => pick(id), { cls: "ro-bus", label: tx(api, "bus"), center: true });
-  const sugDot = h("i", { class: "wg-sugdot" });
-  const dialWrap = h("div", { class: "wg-dial" }, dial.el);
-  const lLink = lamp(api, tx(api, "lnk"), "wg-l"), lData = lamp(api, tx(api, "data"), "wg-l"), lFocus = lamp(api, tx(api, "focus"), "wg-l");
+  }
+  const lLink = lamp(api, tx(api, "lnk"), "nv-l"), lData = lamp(api, tx(api, "data"), "nv-l"), lFocus = lamp(api, tx(api, "focus"), "nv-l");
   const setBtn = h("button", { class: "df-setk", type: "button", "aria-label": t("settings") }, api.icon("settings", "sk-i"), h("b", { text: tx(api, "setShort") }));
-  api.bind(setBtn, { mode: "tap", sound: false, onFire() { api.sound("nav"); closeSheet(); api.openSettings(); } });
-  const foot = h("div", { class: "wg-foot" }, h("div", { class: "wg-lamps" }, lLink.el, lData.el, lFocus.el), h("div", { class: "wg-btns" }, api.demo ? demoControl(api) : null, setBtn));
-  const wing = h("aside", { class: "df-wing" }, h("header", { class: "wg-sheeth" }, h("b", { text: tx(api, "bus") }), h("button", { class: "wg-close", type: "button", "aria-label": t("close"), text: "×" })), stWin, plate, dialWrap, foot);
-  wing.querySelector(".wg-close").addEventListener("click", () => closeSheet());
-
-  // ---- phone dock: previous, the bus window (opens the wing), next ----
-  const dockName = h("b", { class: "dk-name" }), dockN = h("span", { class: "dk-n" });
-  const dockMini = h("span", { class: "dk-mini" }, h("i", { class: "dk-ptr" }));
-  const dockWin = h("button", { class: "dk-win", type: "button", "aria-label": tx(api, "bus") }, dockMini, h("span", { class: "dk-tw" }, dockName, dockN), h("i", { class: "dk-auto" }));
-  const prev = h("button", { class: "dk-step", type: "button", "aria-label": "◀", text: "◀" }), next = h("button", { class: "dk-step", type: "button", "aria-label": "▶", text: "▶" });
-  api.bind(prev, { mode: "tap", sound: false, onFire() { api.sound("nav"); api.haptic("nav"); api.stations.step(-1); } });
-  api.bind(next, { mode: "tap", sound: false, onFire() { api.sound("nav"); api.haptic("nav"); api.stations.step(1); } });
-  api.bind(dockWin, { mode: "tap", sound: false, onFire() { api.sound("detent"); setData(app, "sheet", app.dataset.sheet ? null : "1"); } });
-  const dock = h("nav", { class: "df-dock" }, prev, dockWin, next);
-  const scrim = h("div", { class: "df-scrim" });
-  scrim.addEventListener("click", () => closeSheet());
-  const closeSheet = () => setData(app, "sheet", null);
+  api.bind(setBtn, { mode: "tap", sound: false, onFire() { api.sound("nav"); api.openSettings(); } });
+  const nav = h("nav", { class: "df-nav" }, autoBtn, plate, h("div", { class: "nv-lamps" }, lLink.el, lData.el, lFocus.el), api.demo ? demoControl(api) : null, setBtn);
 
   const sill = quickSill(api);
   const wash = h("div", { class: "df-wash", "aria-hidden": "true" });
-  const app = h("div", { class: "df-app df-" + SK.id[0], data: { skin: SK.id } }, brow, bays, sill.el, wing, dock, scrim, wash);
+  const app = h("div", { class: "df-app df-" + SK.id[0], data: { skin: SK.id } }, brow, bays, sill.el, nav, wash);
   root.append(app);
 
   function pick(id) {
     api.sound("detent"); api.haptic("detent");
     if (id !== (api.stations.current && api.stations.current.id)) api.stations.select(id, true);
-    else updateBus();
+    else updateNav();
   }
-  function updateBus() {
+  function updateNav() {
     const cur = api.stations.current, sug = api.stations.suggested;
-    const i = Math.max(0, list.findIndex((s) => s.id === (cur && cur.id)));
-    dial.set(cur && cur.id, null);
-    for (const [id, b] of legends) { setAttr(b, "aria-selected", String(cur && id === cur.id)); setData(b, "sug", id === sug && (!cur || id !== cur.id) ? "1" : null); }
-    setText(stName, cur ? cur.name : "—");
+    for (const [id, b] of legends) { setAttr(b, "aria-selected", String(!!cur && id === cur.id)); setData(b, "sug", id === sug && (!cur || id !== cur.id) ? "1" : null); }
     const follow = !!api.settings.get("follow");
-    setText(stSub, follow ? (api.stations.following ? t("following") : t("manual")) : t("manual"));
     setData(autoBtn, "on", follow ? (api.stations.following ? "live" : "1") : null);
     setAttr(autoBtn, "aria-pressed", String(follow));
-    setText(dockName, cur ? cur.name : "—"); setText(dockN, `${i + 1}/${n}`);
-    api.setStyle(dockMini, "--a", ANG[i] + "deg");
-    setData(dockWin, "auto", follow ? (api.stations.following ? "live" : "1") : null);
-    setData(dockWin, "sug", sug && cur && sug !== cur.id ? "1" : null);
   }
-  api.on("station", () => { updateBus(); closeSheet(); });
-  api.on("following", updateBus);
+  api.on("station", updateNav);
+  api.on("following", updateNav);
   api.on("size", applyScale);
 
   function updateStatus() {
@@ -215,7 +183,7 @@ export function mountShell(root, api) {
   }
   for (const p of ["link", "deck", "me.loc", "me.loco", "me.crime", "ship.name", "ship.q.state", "ship"]) api.store.on(p, updateStatus);
   updateStatus();
-  updateBus();
+  updateNav();
 
   let current = null, layoutToken = 0;
   return {
@@ -279,7 +247,7 @@ export function mountShell(root, api) {
       requestAnimationFrame(() => { if (token === layoutToken) for (const c of cols.children) setData(c, "over", c.scrollHeight > c.clientHeight + 2 ? "1" : null); });
       if (current !== station.id) { bays.classList.remove("in"); void bays.offsetWidth; bays.classList.add("in"); bays.scrollTop = 0; }
       current = station.id;
-      updateBus();
+      updateNav();
     },
     showEmpty(kind, el) {
       emptyHost.textContent = "";
@@ -292,7 +260,7 @@ export function mountShell(root, api) {
 
 /**
  * The sill: the quick bar as a row of pushbuttons under the bays. The operator mode key shows the
- * mode the game reports and opens the selector (a rotary, one press per choice); NAV and SCM are
+ * mode the game reports and opens the selector (a button per mode); NAV and SCM are
  * interlocked pushbuttons, lit by the mode the game reports.
  */
 function quickSill(api) {

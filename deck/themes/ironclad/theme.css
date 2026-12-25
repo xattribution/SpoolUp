@@ -282,27 +282,12 @@ html:not([data-size="phone"]) .ic-panel { flex-shrink: 0; }
 .pb-big { min-height: 5.2rem; }
 .pb-big .pb-lgd { font-size: 1.05rem; }
 
-/* ---------------- guard cover ---------------- */
-.ic-guard { position: relative; display: grid; perspective: 34rem; }
-.ic-guarded { display: flex; flex-direction: column; align-items: stretch; gap: .75rem; }
-.gd-lbl.is-long, .tg-lbl.is-long, .pb-lgd.is-long, .rk-lbl.is-long { letter-spacing: .02em; }
-.tg-lbl.is-long, .gd-lbl.is-long { font-size: .875rem; }
-.gd-lbl.is-long { padding: .25rem .3rem; }
-.gd-lbl { max-width: 100%; text-align: center; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; align-self: center; font: 700 .9375rem/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--legend); text-shadow: var(--engrave); padding: .25rem .5rem; border-radius: .15rem; box-shadow: inset 0 0 0 1px rgba(236, 230, 210, .2), 1px 1px 0 rgba(0, 0, 0, .5); }
-.gd-in { grid-area: 1 / 1; display: grid; }
-.gd-in > * { width: 100%; }
-.ic-guard:not([data-open]) .gd-in { pointer-events: none; }
-.gd-cover { grid-area: 1 / 1; position: relative; z-index: 4; margin: -.32rem; display: grid; place-items: center; border-radius: .45rem; cursor: pointer; transform-origin: 50% 0;
-  background: linear-gradient(172deg, #d8371f, #a51c0c 55%, #7c1307);
-  box-shadow: inset 0 1px 0 rgba(255, 220, 200, .35), inset 0 -.25rem .4rem rgba(0, 0, 0, .3), inset .25rem 0 .3rem rgba(255, 255, 255, .06), 0 .35rem .6rem rgba(0, 0, 0, .55);
-  transition: transform .32s cubic-bezier(.3, 1.35, .5, 1); backface-visibility: visible; }
-.gd-cover::before { content: ""; position: absolute; left: .5rem; right: .5rem; bottom: .35rem; height: .4rem; border-radius: .2rem; background: rgba(0, 0, 0, .18); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .15); }
-.gd-cover b { font: 700 .875rem/1 var(--font); letter-spacing: .24em; text-transform: uppercase; color: rgba(255, 238, 228, .9); text-shadow: 0 -1px 0 rgba(0, 0, 0, .35); padding: .2rem .5rem; }
-.gd-hinge { position: absolute; top: -.3rem; left: 18%; right: 18%; height: .55rem; border-radius: .28rem; background: linear-gradient(180deg, #bfc0b9, #6b6d66 55%, #33352f); box-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
-.is-stripes .gd-cover { background: repeating-linear-gradient(-45deg, #e1ad12 0 .7rem, #191813 .7rem 1.4rem); box-shadow: inset 0 0 0 .3rem #a51c0c, inset 0 1px 0 .3rem rgba(255, 200, 180, .3), 0 .35rem .6rem rgba(0, 0, 0, .55); }
-.is-stripes .gd-cover b { background: #a51c0c; border-radius: .15rem; }
-.ic-guard[data-open] .gd-cover { transform: rotateX(-118deg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .4), 0 -.2rem .5rem rgba(0, 0, 0, .4); }
-.ic-guard[data-open] .gd-cover b { opacity: 0; }
+.tg-lbl.is-long, .pb-lgd.is-long, .rk-lbl.is-long { letter-spacing: .02em; }
+.tg-lbl.is-long { font-size: .875rem; }
+/* hold and release: full, and waiting for the finger to lift */
+.is-arm[data-ready] .pb-fill { background: rgba(255, 65, 48, .72); }
+.rk-bez { position: relative; }
+.pb-em.is-stripes { background: repeating-linear-gradient(-45deg, #e1ad12 0 .7rem, #191813 .7rem 1.4rem); }
 
 /* ---------------- rotary selector ---------------- */
 .ic-rot { --R: 4.9rem; position: relative; width: calc(var(--R) * 2 + 6.6rem); height: calc(var(--R) * 2 + 3.2rem); margin: 0 auto; }
@@ -551,8 +536,6 @@ html:not([data-size="phone"]) .ic-instruments.is-compact .in-dials .ic-dial { wi
 /* power */
 .ic-power .ic-body { container-type: inline-size; }
 .pw-sys { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: .6rem; justify-items: center; align-items: end; }
-.pw-mb .ic-guarded { gap: .55rem; }
-.pw-mb .ic-guard { margin: 0 .35rem; }
 .ic-power > .ic-body > .ic-pb { min-height: 3.8rem; }
 .pw-as { padding-top: 1.2rem; }
 .pa-rows { display: grid; gap: .5rem; }
@@ -635,8 +618,6 @@ html:not([data-size="phone"]) .ic-instruments.is-compact .in-dials .ic-dial { wi
 .pb-fire .pb-cap { background: linear-gradient(172deg, #2a2216, #15110a); }
 .cm-foot { display: flex; align-items: center; gap: 1rem; }
 .cm-ml { display: flex; align-items: center; gap: .5rem; flex: none; }
-.cm-foot .ic-guarded { flex: 1; flex-direction: row; align-items: center; }
-.cm-foot .ic-guard { flex: 1; }
 .ic-countermeasures[data-missile] .cm-ml .ic-lamp { width: 1.3rem; height: 1.3rem; }
 
 /* weapons */
@@ -992,7 +973,6 @@ html:not([data-size="phone"]) .pa-row .pb-mini { min-width: 3.2rem; }
 .ic-panel.is-slim:not([data-open]) { flex: none !important; }
 html:not([data-size="phone"]) .ic-shields .ic-body { gap: .3rem; justify-content: flex-start; }
 html:not([data-size="phone"]) .ic-shields .sh-f-front .ic-lad, html:not([data-size="phone"]) .ic-shields .sh-f-back .ic-lad { height: .95rem; }
-html:not([data-size="phone"]) .ic-countermeasures .cm-foot .ic-guarded { flex-direction: row; }
 html:not([data-size="phone"]) .ic-countermeasures .ic-ph { margin-bottom: .3rem; }
 html:not([data-size="phone"]) .ic-assign, html:not([data-size="phone"]) .is-assign .ic-ph { margin-bottom: .25rem; }
 

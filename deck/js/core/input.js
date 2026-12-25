@@ -11,6 +11,8 @@
 //   hold   onDown at touch, onUp at release/cancel/loss of capture (always exactly once)
 //   arm    hold-to-confirm: fires once after `ms` of holding inside the element;
 //          lifting or sliding off early cancels. onProgress(0..1) drives the fill.
+//          With `release: true` a full fill only makes it ready (onReady): it fires when the
+//          finger lifts, and sliding EXIT px any way, before or after the fill, cancels.
 //   slide  drag `dist` px in `dir` (right left up down both-x both-y) to confirm, once;
 //          onProgress(0..1, dir). Reports the direction it went.
 //   flick  a quick stroke along `axis` (sign of `dir`) longer than `dist` px fires once; with
@@ -28,6 +30,7 @@
 // Enter/Space work for keyboards (tap, hold, arm, flick with tap, radial opens latched by the theme).
 
 const SLOP = 28;        // arm: how far off the element a finger may wander before it cancels
+const EXIT = 64;        // arm with release: a slide this long is the way out
 const TAP_SLOP = 10;    // scrollable tap and flick-tap: a touch that moved more is not a tap
 const FLICK_TAP_MS = 550;
 
@@ -62,7 +65,7 @@ export function bindPress(el, opts = {}) {
   if (scrollable) el.dataset.scrollable = "1"; else delete el.dataset.scrollable;
   if (!el.hasAttribute("tabindex") && el.tagName !== "BUTTON") el.tabIndex = 0;
   let active = null; // pointer id, or "key"
-  let t0 = 0, x0 = 0, y0 = 0, lx = 0, ly = 0, raf = 0, fired = false, rect = null, moved = 0;
+  let t0 = 0, x0 = 0, y0 = 0, lx = 0, ly = 0, raf = 0, fired = false, ready = false, rect = null, moved = 0;
   let sdir = null;           // slide: the direction it locked to
   let sc = null, sx = 0, sy = 0; // scrollable tap: the scroller and where it was
   let ended = null;          // the end function registered in `live`
@@ -89,7 +92,7 @@ export function bindPress(el, opts = {}) {
   };
 
   function start(e) {
-    fired = false; t0 = performance.now(); moved = 0; sdir = null;
+    fired = ready = false; t0 = performance.now(); moved = 0; sdir = null;
     x0 = lx = e ? e.clientX : 0; y0 = ly = e ? e.clientY : 0;
     rect = el.getBoundingClientRect();
     ended = (c) => end(c);
@@ -105,7 +108,11 @@ export function bindPress(el, opts = {}) {
       const tick = () => {
         const p = Math.min(1, (performance.now() - t0) / ms);
         progress(p);
-        if (p >= 1) { fired = true; raf = 0; call("onFire", e); return; }
+        if (p >= 1) {
+          raf = 0;
+          if (opts.release) { ready = true; call("onReady"); } else { fired = true; call("onFire", e); }
+          return;
+        }
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -123,6 +130,7 @@ export function bindPress(el, opts = {}) {
     } else if (mode === "flick" && !fired && !cancel && opts.tap && moved < TAP_SLOP + 4 && performance.now() - t0 < FLICK_TAP_MS) {
       fired = true; call("onFire", null, { tap: true, dir: null });
     }
+    if (mode === "arm" && ready && !fired && !cancel) { fired = true; call("onFire", null); }
     let i;
     if (mode === "radial") {
       const r = radialInfo();
@@ -156,7 +164,8 @@ export function bindPress(el, opts = {}) {
     const dx = lx - x0, dy = ly - y0;
     moved = Math.max(moved, Math.hypot(dx, dy));
     if (mode === "arm" && !fired) {
-      const out = lx < rect.left - SLOP || lx > rect.right + SLOP || ly < rect.top - SLOP || ly > rect.bottom + SLOP;
+      const out = lx < rect.left - SLOP || lx > rect.right + SLOP || ly < rect.top - SLOP || ly > rect.bottom + SLOP
+        || (opts.release && moved > EXIT);
       if (out) end(true);
     } else if (mode === "slide" && !fired) {
       const want = slideDir();

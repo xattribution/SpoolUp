@@ -8,7 +8,7 @@
 @font-face { font-family: "Cormorant Garamond"; src: url("fonts/cormorant-garamond-700.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
 @font-face { font-family: "Jost"; src: url("fonts/jost-500.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
-html[data-theme="deadfront-brass"] { --wing: 15.4rem;
+html[data-theme="deadfront-brass"] {
   --f-legend: "Jost", "Saira", sans-serif; --f-title: "Cinzel", Georgia, serif; --f-msg: "Cinzel", Georgia, serif; --num-fs: 1.7rem; --mg-fs: 1.02rem; --f-small: "Jost", "Saira", sans-serif; --f-num: "Cormorant Garamond", Georgia, serif;
   --legend-w: 500; --track: .07em; --num-w: 700; --title-w: 600; --title-track: .2em;
   /* enamel and ink (the night block below swaps these) */
@@ -41,8 +41,8 @@ html[data-theme="deadfront-brass"][data-df-night] {
 }
 html[data-theme="deadfront-brass"][data-df-night] .su-night-dim { opacity: calc(var(--night, 0) * .4); }
 
-/* gold rails round the brow, the wing, the dock */
-.df-b :is(.df-brow, .df-wing, .df-dock, .df-sill) { background: var(--surface); border-radius: 1.1rem;
+/* gold rails round the brow, the sill, the nav */
+.df-b :is(.df-brow, .df-nav, .df-sill) { background: var(--surface); border-radius: 1.1rem;
   box-shadow: 0 0 0 .12rem var(--gold-lo), 0 0 0 .3rem var(--gold), 0 0 0 .38rem var(--gold-lo), 0 .5rem 1rem rgba(60, 40, 10, .3), inset 0 0 0 .22rem var(--surface-gap, transparent), inset 0 0 0 .32rem rgba(176, 138, 68, .55); }
 .df-b .df-brow { --brow-pad: .55rem .7rem; margin: .2rem; }
 
@@ -115,9 +115,10 @@ html[data-df-night] .df-b .df-num .ro-w { background: radial-gradient(120% 120% 
 .df-b .df-meter .df-num .ro-v { font-size: 1.2rem; letter-spacing: 0; }
 .df-b .df-meter .df-num .ro-u { font-size: .65rem; }
 .df-b .st-row { gap: .7rem; }
-.df-b :is(.wg-name, .mg-a, .q-dest, .lc-here, .ct-t, .st-name, .wp-pre, .em-l, .dk-name) { font-family: var(--f-title); font-weight: 600; letter-spacing: .05em; }
+.df-b :is(.mg-a, .q-dest, .lc-here, .ct-t, .st-name, .wp-pre, .em-l) { font-family: var(--f-title); font-weight: 600; letter-spacing: .05em; }
 .df-b .df-lamp:is([data-s="white"], [data-s="amber"]) .lp-l { color: #2a1d05; text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
-.df-b .wk-l { margin-right: 1.2rem; letter-spacing: .03em; }
+.df-b .nk-l { letter-spacing: .03em; }
+html[data-size="tablet"][data-orient="landscape"] .df-b .nk-l { margin-right: 1.2rem; }
 .df-b :is(.df-key, .df-qe, .df-lamp) { --ink: #f3e6c6; --ink-2: #cdb98f; }
 .df-b .df-bh .df-tag { position: absolute; right: 1.1rem; bottom: -.55rem; padding: .2rem .45rem; }
 .df-b .df-num .ro-u { color: var(--face-dim); font-family: var(--f-small); }
@@ -139,72 +140,36 @@ html[data-df-night] .df-b .df-num .ro-w { background: radial-gradient(120% 120% 
 .df-b .fd-sg { color: var(--engr); font-family: var(--f-num); font-size: 1.2rem; }
 .df-b .df-fader[data-step="up"] .fd-p, .df-b .df-fader[data-step="down"] .fd-m { color: var(--num-ok); text-shadow: none; }
 
-/* rotary: an ivory knob in a knurled gold crown, a blued pointer */
-.df-b .ro-skirt { background: var(--turned); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 .3rem .6rem rgba(60, 40, 10, .35); }
-.df-b .ro-knurl { background: var(--knurl); box-shadow: 0 0 0 .08rem #5d4416, 0 .35rem .7rem rgba(40, 25, 5, .5); }
-.df-b .ro-face { inset: 12%; background: radial-gradient(circle at 40% 30%, #fffdf6, #ece3d0 55%, #cfc4ad); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .2rem var(--gold), inset 0 -.2rem .4rem rgba(0, 0, 0, .15); }
-.df-b .ro-ptr { background: linear-gradient(180deg, #2a4f8f, #12264a); width: .4rem; margin-left: -.2rem; top: 10%; height: 34%; clip-path: polygon(50% 0, 100% 22%, 100% 100%, 0 100%, 0 22%); z-index: 1; }
-.df-b .ro-pos b { color: var(--ink); font-size: .84rem; }
-.df-b .ro-pos[data-cur] b { color: var(--num-ok); text-shadow: none; }
-.df-b .ro-pos[data-pend] b { color: var(--num-amber); }
-.df-b .ro-tk { background: var(--gold-lo); }
-/* the bus dial: Brass's black chapter ring carries the station numbers in gold */
-.df-b .ro-bus .ro-skirt { width: calc(var(--R) * 2 + 1.9rem); height: calc(var(--R) * 2 + 1.9rem); margin: calc(var(--R) * -1 - .95rem) 0 0 calc(var(--R) * -1 - .95rem);
-  background: radial-gradient(circle, transparent 0 56%, #111 56.5%, #1d1a16 80%, #0c0b09 93%), var(--turned); box-shadow: 0 0 0 .14rem var(--gold), 0 0 0 .22rem var(--gold-lo), 0 .4rem .8rem rgba(40, 25, 5, .4); }
-.df-b .ro-bus .ro-pos { z-index: 1; }
-.df-b .ro-bus .ro-pos b { color: #e8cf8f; font-family: var(--f-title); font-size: .95rem; }
-.df-b .ro-bus .ro-pos[data-cur] b { color: #7ff2c2; text-shadow: 0 0 .4em rgba(63, 224, 160, .6); }
-.df-b .ro-bus .ro-tk { display: none; }
 
 /* drums: an odometer of ivory drums with black figures */
 .df-b .df-drum { border-radius: .35rem; color: #16130e; font-size: 1.9rem;
   background: linear-gradient(180deg, #9c917c 0%, #f6f0e2 25%, #fffdf6 50%, #f6f0e2 75%, #9c917c 100%); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .2rem var(--gold), inset 0 0 .4rem rgba(0, 0, 0, .25); }
 .df-b .dr-c + .dr-c { box-shadow: inset 1px 0 0 rgba(60, 40, 10, .35); }
 
-/* the guard: a hinged cover of smoked glass in a gold frame, the oxblood handle seen through it */
-.df-b .gd-cover { color: #fff0dc; border-radius: .9rem;
-  background: linear-gradient(104deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .08) 30%, rgba(255, 255, 255, .32) 40%, rgba(255, 255, 255, .06) 50%, rgba(255, 255, 255, .04)), rgba(26, 14, 10, .42);
-  box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .22rem var(--gold), 0 .3rem .5rem rgba(40, 20, 5, .4), inset 0 0 1rem rgba(0, 0, 0, .3); }
-.df-b .gd-cover b { background: rgba(20, 10, 6, .75); padding: .2rem .4rem; border-radius: .25rem; }
-.df-b .df-guard:not([data-open]) .gd-in { opacity: .85; }
-.df-b .gd-hinge { background: var(--goldbar); }
-.df-b .gd-stripes .gd-cover { background: repeating-linear-gradient(135deg, #1b1712 0 .5rem, #c99a45 .5rem 1rem); color: #fff3d8; }
-.df-b .gd-stripes .gd-cover b { background: #1b1712; padding: .2rem .35rem; border-radius: .2rem; }
 .df-b .ph-slot { background: #1a1410; box-shadow: 0 0 0 .1rem var(--gold), 0 0 0 .16rem var(--gold-lo); }
 .df-b .ph-grip { border-radius: 1.4rem; color: #fff0dc;
   background: radial-gradient(ellipse 80% 45% at 50% 15%, rgba(255, 255, 255, .4), transparent 60%), linear-gradient(180deg, #a9281d, #6c120c);
   box-shadow: 0 0 0 .12rem var(--gold), 0 0 0 .2rem var(--gold-lo), 0 .35rem .6rem rgba(40, 20, 5, .45); }
 
-/* the wing */
-.df-b .wg-sw { border-radius: .6rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .24rem var(--gold), inset 0 .2rem .4rem rgba(60, 40, 10, .3); }
-html[data-df-night] .df-b .wg-sw { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
-.df-b .wg-name { color: var(--face-ink); font-size: 1.05rem; }
-.df-b .wg-cap, .df-b .wg-sub { color: var(--face-dim); }
-.df-b :is(.df-auto, .df-setk, .dm-btn, .dk-step, .wg-close) { border-radius: 1rem; background: var(--turned); color: var(--ink); box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .2rem .35rem rgba(60, 40, 10, .35); }
-.df-b :is(.df-auto, .df-setk, .dk-step) b, .df-b .dk-step { color: #2a200e; }
+/* the nav */
+.df-b :is(.df-auto, .df-setk, .dm-btn) { border-radius: 1rem; background: var(--turned); color: var(--ink); box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .2rem .35rem rgba(60, 40, 10, .35); }
+.df-b :is(.df-auto, .df-setk) b { color: #2a200e; }
 .df-b .df-auto[data-on] b { color: #0d3d27; }
 .df-b .dm-k { color: #7a3d00; }
-.df-b .dm-btn { padding: 0 .9rem; }
 .df-b .dm-scene { color: #2a200e; }
-.df-b .wg-k { border-radius: .55rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .18rem var(--gold), 0 .15rem .3rem rgba(60, 40, 10, .25); }
-html[data-df-night] .df-b .wg-k { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
-.df-b .wk-l { color: var(--face-ink); font-size: .8rem; }
-.df-b .wk-n { color: var(--engr); font-family: var(--f-legend); }
-.df-b .wk-bar { left: auto; right: .35rem; top: 50%; bottom: auto; width: .6rem; height: .6rem; margin-top: -.3rem; border-radius: 50%; background: var(--dot-off); box-shadow: var(--dot-ring); }
-.df-b .wg-k[aria-selected="true"] .wk-l { color: #0d5a37; text-shadow: none; }
-html[data-df-night] .df-b .wg-k[aria-selected="true"] .wk-l { color: #7ff2c2; }
-.df-b .wg-k[aria-selected="true"] .wk-bar { background: radial-gradient(circle at 38% 32%, #fff 0 14%, var(--lit-green) 45%, #0b5a36); box-shadow: var(--dot-ring), 0 0 .5rem var(--lit-green); }
-.df-b .wk-sug { right: 1.5rem; }
-.df-b .wg-lamps .df-lamp { padding: .1rem .3rem; }
-.df-b .wg-lamps .lp-l { font-size: .7rem; }
+.df-b .nv-k { border-radius: .55rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .18rem var(--gold), 0 .15rem .3rem rgba(60, 40, 10, .25); }
+html[data-df-night] .df-b .nv-k { background: radial-gradient(130% 100% at 50% 0%, #4a2420, var(--face) 70%); }
+.df-b .nk-l { color: var(--face-ink); font-size: .85rem; }
+.df-b .nk-i { color: var(--engr); }
+html[data-size="tablet"][data-orient="landscape"] .df-b .nk-bar { left: auto; right: .35rem; top: 50%; bottom: auto; width: .6rem; height: .6rem; margin-top: -.3rem; border-radius: 50%; background: var(--dot-off); box-shadow: var(--dot-ring); }
+.df-b .nv-k[aria-selected="true"] :is(.nk-l, .nk-i) { color: #0d5a37; text-shadow: none; }
+html[data-df-night] .df-b .nv-k[aria-selected="true"] :is(.nk-l, .nk-i) { color: #7ff2c2; }
+.df-b .nv-k[aria-selected="true"] .nk-bar { background: radial-gradient(circle at 38% 32%, #fff 0 14%, var(--lit-green) 45%, #0b5a36); box-shadow: var(--dot-ring), 0 0 .5rem var(--lit-green); }
+.df-b .nk-sug { right: .4rem; }
+.df-b .nv-lamps .df-lamp { padding: .1rem .3rem; }
+.df-b .nv-lamps .lp-l { font-size: .7rem; }
 .df-b .dm-menu { background: var(--enamel); box-shadow: 0 0 0 .1rem var(--gold-lo), 0 0 0 .22rem var(--gold), 0 1rem 2rem rgba(40, 25, 5, .4); }
 .df-b .dm-item { color: var(--ink); font-family: var(--f-small); }
-.df-b .dk-win { border-radius: 1rem; background: radial-gradient(130% 100% at 50% 0%, #fffaf0, var(--face) 70%); box-shadow: 0 0 0 .08rem var(--gold-lo), 0 0 0 .2rem var(--gold); }
-.df-b .dk-name { color: var(--face-ink); font-size: .95rem; }
-.df-b .dk-mini { background: var(--knurl); box-shadow: 0 0 0 .12rem var(--gold-lo); }
-.df-b .dk-mini::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fffdf6, #e2d8c3); }
-.df-b .dk-ptr { background: #1c3a6e; z-index: 1; }
-html[data-size="phone"] .df-b .df-wing { box-shadow: 0 -1rem 2rem rgba(40, 25, 5, .45), 0 0 0 .2rem var(--gold); }
 
 /* the chronograph */
 .df-b .pr-bezel { position: absolute; left: 50%; top: 50%; width: var(--d, 0); height: var(--d, 0); transform: translate(-50%, -50%); border-radius: 50%; padding: 5.5%;
@@ -293,3 +258,5 @@ html[data-df-night] .df-b .pr-ndl.tg path { fill: #e8cf8f; }
 .df-b .lc-here { font-size: 1.3rem; }
 .df-b .df-wash { --wash: rgba(190, 30, 18, .55); }
 .df-app.df-b[data-cold] .df-key .ky-l { opacity: .55; }
+/* keys and tags set into a frame's edge need room, or the column cuts them */
+.df-b .df-col { padding-block: .35rem .55rem; }

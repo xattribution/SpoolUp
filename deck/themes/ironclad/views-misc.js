@@ -1,6 +1,6 @@
 // Ironclad views: countermeasures, weapons, vitals, location, contract, wallet, and the
 // pushbutton banks (actions, emotes, comms, targeting, mining, salvage, scanning).
-import { panel, box, seg, lamp, lcd, ladder, toggle, push, guard, rotary, levelTone, tx, isLive, shown } from "./parts.js";
+import { panel, box, seg, lamp, lcd, ladder, toggle, push, rotary, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function countermeasures(model, api) {
   const { h, t, fmt, setData } = api;
@@ -14,7 +14,7 @@ export function countermeasures(model, api) {
   const panic = push(api, model, "panic", { label: t("cm.panic"), cls: "pb-wide pb-panic", arm: 450 });
   const misl = lamp(api);
   p.body.append(h("div", { class: "cm-cols" }, d.el, n.el),
-    h("div", { class: "cm-foot" }, h("span", { class: "cm-ml" }, misl.el, h("b", { text: tx(api, "missile") })), panic && guard(api, panic.el, { cls: "gd-wide", label: t("cm.panic") })));
+    h("div", { class: "cm-foot" }, h("span", { class: "cm-ml" }, misl.el, h("b", { text: tx(api, "missile") })), panic && panic.el));
   model.on((v0) => {
     const v = isLive(v0) ? v0 : { ...v0, decoy: null, noise: null, missile: false, has: false };
     d.n.update(fmt.count(v.decoy), v.decoy === 0 ? "danger" : v.decoy != null && v.decoy < 5 ? "caution" : null);
@@ -242,7 +242,7 @@ export function bank(model, api) {
     if (!a) return null;
     const x = push(api, model, k, { label: a.short && a.short.length <= 14 ? a.short : a.label, icon: true });
     if (!x) return null;
-    grid.append(a.tone === "danger" ? guard(api, x.el, { label: a.short }) : x.el);
+    grid.append(x.el);
     return [k, x];
   }).filter(Boolean);
   setData(grid, "n", String(ks.length));
@@ -312,7 +312,7 @@ export function tool(model, api) {
     const x = push(api, model, k, { icon: true });
     if (!x) continue;
     x.k = k;
-    rest.append(model.actions[k].tone === "danger" ? guard(api, x.el, { stripes: true, label: model.actions[k].short }) : x.el); ks.push(x);
+    rest.append(x.el); ks.push(x);
   }
   setData(prim, "n", String(model.value.primary.length));
   setData(rest, "n", String(model.value.items.length));

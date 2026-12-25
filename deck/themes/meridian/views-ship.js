@@ -238,7 +238,7 @@ export function emergency(model, api) {
   const p = panel(api, model, "m-danger");
   const row = h("div", { class: "em-row" });
   for (const k of ["exit", "eject", "destruct"]) {
-    const x = key(api, model, k, { guard: { mode: "arm", ms: k === "destruct" ? 2000 : 1400 }, cls: "k-em" });
+    const x = key(api, model, k, { guard: { ms: k === "destruct" ? 1200 : 700 }, cls: "k-em" });
     if (x) { x.update(null, t("hold")); row.append(x.el); }
   }
   p.body.append(row);

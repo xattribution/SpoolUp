@@ -1,7 +1,7 @@
 // Deadfront views: quantum (the telegraph and its drums, hold-to-commit), power (system switches
-// and spring-return assignment faders), shields (the plan and face keys), doors, opmode (a rotary
-// selector), emergency (guarded pull handles), perf.
-import { bay, cap, lamp, key, fader, rotary, readout, meter, drum, guard, pullHandle, levelTone, tx, isLive, shown, fit, ackFx } from "./parts.js";
+// and spring-return assignment faders), shields (the plan and face keys), doors, opmode (a button per
+// mode), emergency (pull handles), perf.
+import { bay, cap, lamp, key, fader, readout, meter, drum, pullHandle, levelTone, tx, isLive, shown, fit, ackFx } from "./parts.js";
 import { telegraph, shieldPlan } from "./art.js";
 import { SK } from "./skin.js";
 
@@ -175,28 +175,17 @@ export function doors(model, api) {
   return b.el;
 }
 
-/** Operator mode: a rotary selector; tap a legend or turn the knob to it (one press per choice). */
+/** Operator mode: a button per mode, lit by the mode the game reports (one press per tap). */
 export function opmode(model, api) {
-  const { h, t, setData } = api;
+  const { h, t } = api;
   const b = bay(api, model, "df-op");
-  const modes = model.value.modes.filter((m) => model.actions[m.key]);
-  const n = modes.length;
-  const angles = modes.map((_, i) => (n === 1 ? 0 : -120 + (240 * i) / (n - 1)));
-  let cur = null, pend = null, timer = 0;
-  const rot = rotary(api, modes.map((m) => ({ key: m.key, label: m.label })), angles, (k) => {
-    // a set action: the position it already shows still presses (the deck may be behind the game)
-    if (k !== cur) { pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; rot.set(cur, null); }, 2400); }
-    api.sound("detent"); api.haptic("detent"); model.press(k); rot.set(cur, pend);
-  }, { cls: "ro-op", label: model.title });
-  setData(rot.el, "n", String(n));
-  for (const m of modes) api.onAck(model.actions[m.key].id, (r) => { if (!r.ok && pend === m.key) { pend = null; rot.set(cur, null); } });
+  const keys = model.value.modes.filter((m) => model.actions[m.key]).map((m) => ({ mode: m.key, k: key(api, model, m.key, { label: m.label }) })).filter((x) => x.k);
   const next = key(api, model, "next", { label: tx(api, "cycle"), cls: "ky-s" });
   const seat = h("b", { class: "op-seat" });
-  b.body.append(h("div", { class: "op-wrap" }, rot.el), h("div", { class: "op-foot" }, seat, next && next.el));
+  b.body.append(h("div", { class: "df-kgrid op-keys" }, keys.map((x) => x.k.el)), h("div", { class: "op-foot" }, seat, next && next.el));
   model.on((v) => {
-    cur = isLive(v) ? v.op : null;
-    if (pend && cur === pend) { pend = null; clearTimeout(timer); }
-    rot.set(cur, pend);
+    const cur = isLive(v) ? v.op : null;
+    for (const { mode, k } of keys) k.update({ on: mode === cur, known: cur != null, trans: false }, mode === cur ? t("on") : "");
     next && next.update({ stateless: true }, "");
     api.setText(seat, v.seat || "");
     b.tag(cur || isLive(v) ? "" : t("unknown"));
@@ -204,7 +193,7 @@ export function opmode(model, api) {
   return b.el;
 }
 
-/** Emergency: each handle sits under its own guard. Lift the guard, then pull the handle down. */
+/** Emergency: pull a handle down its slot; letting go early springs it back. */
 export function emergency(model, api) {
   const { h } = api;
   const b = bay(api, model, "df-em");
@@ -212,8 +201,7 @@ export function emergency(model, api) {
   for (const k of ["exit", "eject", "destruct"]) {
     const p = pullHandle(api, model, k);
     if (!p) continue;
-    const g = guard(api, p.el, { cls: k === "destruct" ? "gd-stripes" : "" });
-    row.append(h("div", { class: "em-c" }, g.el, fit(h("b", { class: "em-l", text: model.actions[k].short }), 8)));
+    row.append(h("div", { class: "em-c", data: { k } }, p.el, fit(h("b", { class: "em-l", text: model.actions[k].short }), 8)));
   }
   b.body.append(row);
   return b.el;

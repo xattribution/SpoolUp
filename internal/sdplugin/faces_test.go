@@ -307,8 +307,9 @@ func TestDialFaces(t *testing.T) {
 
 func TestFollowContext(t *testing.T) {
 	cases := map[string]map[string]any{
-		"fly":   {"ship.ann.hit": 0, "ship.ann.misl": 0},
-		"fight": {"me.op": "combat"},
+		// a pilot stays on FLY, guns out or under fire
+		"fly":   {"me.op": "combat", "ship.ann.hit": 3, "ship.ann.misl": 3},
+		"fight": {"me.role": "gunner", "me.op": "turret"},
 		"work":  {"me.op": "mining"},
 		"foot":  {"me.loco": "foot", "me.role": "", "me.op": ""},
 		"":      {"me": nil, "ship": nil},

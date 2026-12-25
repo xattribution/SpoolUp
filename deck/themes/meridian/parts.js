@@ -18,7 +18,7 @@ export function panel(api, model, cls = "") {
 const stale = (el) => !!el.closest(".m-panel[data-stale]");
 
 /**
- * A key: one control. opts: {label, icon, big, guard: {mode:"arm", ms}, hold, onFire, cls}
+ * A key: one control. opts: {label, icon, big, guard: {ms} (hold until full, then release), hold, onFire, cls}
  * update(st, text, tone) lights it from the action state; text/tone override the state words.
  */
 export function key(api, model, k, opts = {}) {
@@ -38,10 +38,11 @@ export function key(api, model, k, opts = {}) {
     const fire = () => (opts.onFire ? opts.onFire() : model.commit(k));
     el.classList.add("is-guarded");
     api.bind(el, {
-      mode: "arm", ms: guard.ms || 1400, sound: false, haptic: false,
+      mode: "arm", ms: guard.ms || 700, release: true, sound: false, haptic: false,
       onArmStart: () => { api.haptic("arm"); api.sound("arm"); },
       onProgress: (p) => setStyle(fill, "transform", `scaleX(${p})`),
-      onFire: () => { api.haptic("armed"); api.sound("armed"); fire(); },
+      onReady: () => { api.haptic("armed"); api.sound("armed"); },
+      onFire: fire,
       onDone: () => setTimeout(() => setStyle(fill, "transform", "scaleX(0)"), 250),
     });
   } else if (opts.hold || a.mode === "hold") {

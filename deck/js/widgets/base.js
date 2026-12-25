@@ -45,7 +45,7 @@ export function createModel(kind, spec, ctx) {
     handles[key] = {
       key, id, label: tr(a, "label"), short: tr(a, "short") || tr(a, "label"), icon: a.icon || "dot",
       tone: a.tone || "neutral", mode: a.mode || "tap", ms: a.ms || 0, keys: a.keys || "", missing: !!a.missing,
-      guard: a.tone === "danger" ? { mode: "arm", ms: 1400 } : null,
+      guard: a.tone === "danger" ? { mode: "arm", ms: 700, release: true } : null,
     };
   }
   const model = {

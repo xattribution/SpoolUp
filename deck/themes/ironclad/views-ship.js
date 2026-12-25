@@ -1,6 +1,6 @@
 // Ironclad views: quantum (spool gauge, drum counter, T-handle), power (rockers, assignment),
-// shields (LED ladders round a ship plate), doors, opmode (rotary), emergency (guards), perf.
-import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, guard, rotary, levelTone, tx, isLive, shown } from "./parts.js";
+// shields (LED ladders round a ship plate), doors, opmode (rotary), emergency, perf.
+import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, rotary, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function quantum(model, api) {
   const { h, t, fmt, setData, setStyle, setText, setAttr } = api;
@@ -106,9 +106,9 @@ export function power(model, api) {
   }
   const { h, t, setData } = api;
   const p = panel(api, model);
-  const master = rocker(api, model, "all", { label: tx(api, "master"), cls: "rk-big" });
+  const master = rocker(api, model, "all", { label: t("pw.all"), cls: "rk-big", arm: 700 });
   const ready = push(api, model, "ready", { label: t("pw.ready"), cls: "pb-wide" });
-  const sysRow = h("div", { class: "pw-sys" }, master && h("div", { class: "pw-mb" }, guard(api, master.el, { label: t("pw.all") })));
+  const sysRow = h("div", { class: "pw-sys" }, master && h("div", { class: "pw-mb" }, master.el));
   const sys = model.value.systems.map((x) => { const r = rocker(api, model, x.key, { label: x.label }); if (r) sysRow.append(r.el); return [x.key, r]; }).filter(([, r]) => r);
   const ab = assignBox(model, api);
   const assign = box(api, t("pw.assign"), "pw-as", ab.rows, h("div", { class: "pa-foot" }, ab.reset && ab.reset.el));
@@ -241,10 +241,10 @@ export function emergency(model, api) {
   const p = panel(api, model, "ic-danger");
   const row = h("div", { class: "em-row" });
   for (const k of ["exit", "eject", "destruct"]) {
-    const x = push(api, model, k, { arm: k === "destruct" ? 900 : 600, cls: "pb-em" });
+    const x = push(api, model, k, { arm: k === "destruct" ? 1200 : 700, cls: "pb-em" + (k === "destruct" ? " is-stripes" : "") });
     if (!x) continue;
     x.update({ stateless: true }, api.t("hold"));
-    row.append(guard(api, x.el, { stripes: k === "destruct", label: model.actions[k].short }));
+    row.append(x.el);
   }
   p.body.append(row);
   return p.el;

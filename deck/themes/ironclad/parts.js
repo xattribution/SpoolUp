@@ -1,5 +1,5 @@
 // Ironclad building blocks: panels, seven-segment windows, lamps, and the physical controls
-// (bat-handle toggles, rockers, illuminated pushbuttons, guard covers, rotary selectors, dials,
+// (bat-handle toggles, rockers, illuminated pushbuttons, rotary selectors, dials,
 // edgewise meters, LED ladders, drum counters). Every update writes only what changed.
 
 // Legends Ironclad adds to the deck's own strings live in theme.js (`strings`).
@@ -198,7 +198,18 @@ export function rocker(api, model, k, o = {}) {
     h("span", { class: "rk-bez" }, h("span", { class: "rk-sw" }, h("i", { class: "rk-a", text: "I" }), h("i", { class: "rk-b", text: "O" }))),
     h("span", { class: "rk-foot" }, lp.el, fit(h("b", { class: "rk-lbl", text: o.label || a.short }))));
   const sw = switchState(api, model, k, el, (pos, ls) => { setData(el, "pos", pos); setAttr(api, el, pos); lp.set(ls, ls === "caution"); });
-  api.bind(el, { mode: "tap", sound: false, haptic: false, onFire() { sw.throwTo(sw.pos() !== "up"); api.sound("rocker"); api.haptic("toggle"); model.press(k); } });
+  const onFire = () => { sw.throwTo(sw.pos() !== "up"); api.sound("rocker"); api.haptic("toggle"); model.press(k); };
+  if (o.arm) {
+    const fill = h("i", { class: "pb-fill" });
+    const set = (p) => api.setStyle(fill, "transform", `scaleY(${p.toFixed(3)})`);
+    el.classList.add("is-arm");
+    el.firstChild.append(fill);
+    api.bind(el, {
+      mode: "arm", ms: o.arm, release: true, sound: false, haptic: false, onProgress: set, onFire,
+      onArmStart: () => { api.haptic("arm"); api.sound("arm"); }, onReady: () => { api.haptic("armed"); api.sound("armed"); },
+      onDone: () => setTimeout(() => set(0), 260),
+    });
+  } else api.bind(el, { mode: "tap", sound: false, haptic: false, onFire });
   return { el, update: (st) => sw.update(st) };
 }
 
@@ -217,15 +228,16 @@ export function push(api, model, k, o = {}) {
     h("span", { class: "pb-cap" }, o.icon ? api.icon(o.icon === true ? a.icon : o.icon, "pb-ico") : null, fit(h("b", { class: "pb-lgd", text: o.label || a.short }), 11), ind), fill);
   setData(el, "tone", a.tone !== "neutral" ? a.tone : null);
   const arm = o.arm || (a.guard ? a.guard.ms : 0);
-  // hold-to-fill is a confirm-style gesture: one commit (a `hold` action gets its duration)
+  // hold until full, then release: a confirm-style gesture, one commit (a `hold` action gets its duration)
   const fire = () => (o.onFire ? o.onFire() : arm ? model.commit(k) : model.press(k));
   if (arm) {
     el.classList.add("is-arm");
     api.bind(el, {
-      mode: "arm", ms: arm, sound: false, haptic: false,
+      mode: "arm", ms: arm, release: true, sound: false, haptic: false,
       onArmStart: () => { api.haptic("arm"); api.sound("arm"); },
       onProgress: (p) => setStyle(fill, "transform", `scaleY(${p.toFixed(3)})`),
-      onFire: () => { api.haptic("armed"); api.sound("armed"); fire(); },
+      onReady: () => { api.haptic("armed"); api.sound("armed"); },
+      onFire: fire,
       onDone: () => setTimeout(() => setStyle(fill, "transform", "scaleY(0)"), 260),
     });
   } else if (o.hold || a.mode === "hold") {
@@ -249,31 +261,6 @@ export function push(api, model, k, o = {}) {
       setText(ind, st.why ? st.why : word != null ? word : known ? api.t(st.on ? "on" : "off") : "");
     },
   };
-}
-
-/**
- * A red hinged guard cover over a control. Tap the cover to lift it (that presses nothing);
- * it drops again after `ms` unless the control under it is being held. o: {stripes, ms}
- */
-export function guard(api, inner, o = {}) {
-  const { h, setData } = api;
-  const cover = h("span", { class: "gd-cover", role: "button", "aria-label": tx(api, "lift") }, h("i", { class: "gd-hinge" }), h("b", { text: tx(api, "lift") }));
-  const el = h("div", { class: "ic-guard" + (o.stripes ? " is-stripes" : "") + (o.cls ? " " + o.cls : "") }, h("div", { class: "gd-in" }, inner), cover);
-  let timer = 0;
-  const close = () => {
-    if (inner.classList.contains("is-down")) { timer = setTimeout(close, 800); return; }
-    setData(el, "open", null); api.sound("cover"); api.haptic("cover");
-  };
-  api.bind(cover, {
-    mode: "tap",
-    onFire() {
-      clearTimeout(timer);
-      if (el.dataset.open) { close(); return; }
-      setData(el, "open", "1"); api.sound("cover"); api.haptic("cover");
-      timer = setTimeout(close, o.ms || 5000);
-    },
-  });
-  return o.label ? h("div", { class: "ic-guarded" }, fit(h("b", { class: "gd-lbl", text: o.label }), 7), el) : el;
 }
 
 /**

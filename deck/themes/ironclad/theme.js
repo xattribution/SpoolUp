@@ -1,6 +1,6 @@
 // Ironclad — the engineering console of a warship, built by people who distrust touchscreens.
 // Physical hardware rendered with restraint: powder-coated plates, bat-handle toggles under
-// guard covers, rotary selectors, round dials, seven-segment windows and a master caution /
+// rotary selectors, round dials, seven-segment windows and a master caution /
 // master warning pair. Implements the theme contract in deck/README.md.
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
@@ -9,15 +9,15 @@ import { tx, push, seg, ladder } from "./parts.js";
 
 // Legends Ironclad adds to the deck's own strings, in the deck's four languages (api.tt).
 export const strings = {
-  en: { mc: "Master caution", mw: "Master warning", more: "More", lift: "Lift", engage: "Engage", spool: "Spool", cancel: "Cancel", slide: "Slide", transit: "Transit", nose: "Nose", left: "Left", right: "Right", drag: "Drag", noData: "No data", raise: "Raise", fire: "Fire", cycle: "Cycle", hit: "Hit", fault: "Fault", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Shield gen", master: "Master", levels: "Levels not reported", navFirst: "NAV first", ready: "Ready", travel: "In QT", cool: "Cool", stations: "Stations", lampTest: "Lamp test", refused: "Refused", dist: "Dist", eta: "ETA", qt: "QT fuel", safe: "Safe", cold: "Cold", air: "Air", noAir: "No air", rad: "Rad", aUEC: "aUEC", ack: "Press to silence", h2: "Hydrogen", qtFuel: "QT fuel", boost: "Boost", setShort: "Settings" },
-  es: { mc: "Precaución general", mw: "Alarma general", more: "Más", lift: "Alzar", engage: "Activar", spool: "Cargar", cancel: "Cancelar", slide: "Deslizar", transit: "Tránsito", nose: "Morro", left: "Izq.", right: "Der.", drag: "Arrastrar", noData: "Sin datos", raise: "Subir", fire: "Disparo", cycle: "Ciclar", hit: "Impacto", fault: "Fallo", missile: "Misil", flagOff: "Off", maxG: "Máx", gen: "Gen. escudo", master: "General", levels: "Niveles no informados", navFirst: "NAV antes", ready: "Listo", travel: "En QT", cool: "Enfriar", stations: "Estaciones", lampTest: "Prueba", refused: "Rechazado", dist: "Dist", eta: "Llegada", qt: "Comb. QT", safe: "Seguro", cold: "Frío", air: "Aire", noAir: "Sin aire", rad: "Rad", aUEC: "aUEC", ack: "Pulsa para silenciar", h2: "Hidróg.", qtFuel: "Comb. QT", boost: "Impulso", setShort: "Ajustes" },
-  fr: { mc: "Alerte générale", mw: "Alarme générale", more: "Plus", lift: "Lever", engage: "Engager", spool: "Charger", cancel: "Annuler", slide: "Glisser", transit: "Transit", nose: "Nez", left: "Gauche", right: "Droite", drag: "Tirer", noData: "Sans données", raise: "Renforcer", fire: "Tir", cycle: "Cycler", hit: "Impact", fault: "Panne", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Gén. bouclier", master: "Général", levels: "Niveaux non transmis", navFirst: "NAV d'abord", ready: "Prêt", travel: "En QT", cool: "Refroid.", stations: "Postes", lampTest: "Test", refused: "Refusé", dist: "Dist", eta: "Arrivée", qt: "Carb. QT", safe: "Sûreté", cold: "Froid", air: "Air", noAir: "Sans air", rad: "Rad", aUEC: "aUEC", ack: "Appuyer pour couper", h2: "Hydrog.", qtFuel: "Carb. QT", boost: "Post-comb.", setShort: "Réglages" },
-  de: { mc: "Hauptvorsicht", mw: "Hauptwarnung", more: "Mehr", lift: "Heben", engage: "Starten", spool: "Laden", cancel: "Abbruch", slide: "Schieben", transit: "Fährt", nose: "Bug", left: "Links", right: "Rechts", drag: "Ziehen", noData: "Keine Daten", raise: "Stärken", fire: "Feuer", cycle: "Weiter", hit: "Treffer", fault: "Defekt", missile: "Rakete", flagOff: "Aus", maxG: "Max", gen: "Schildgen.", master: "Haupt", levels: "Stufen nicht gemeldet", navFirst: "Erst NAV", ready: "Bereit", travel: "Im QT", cool: "Kühlt", stations: "Stationen", lampTest: "Test", refused: "Abgelehnt", dist: "Dist", eta: "Ankunft", qt: "QT-Treibst.", safe: "Gesichert", cold: "Kalt", air: "Luft", noAir: "Keine Luft", rad: "Strahl.", aUEC: "aUEC", ack: "Drücken zum Quittieren", h2: "Wasserst.", qtFuel: "QT-Treibst.", boost: "Boost", setShort: "Einstell." },
+  en: { mc: "Master caution", mw: "Master warning", more: "More", engage: "Engage", spool: "Spool", cancel: "Cancel", slide: "Slide", transit: "Transit", nose: "Nose", left: "Left", right: "Right", drag: "Drag", noData: "No data", raise: "Raise", fire: "Fire", cycle: "Cycle", hit: "Hit", fault: "Fault", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Shield gen", master: "Master", levels: "Levels not reported", navFirst: "NAV first", ready: "Ready", travel: "In QT", cool: "Cool", stations: "Stations", lampTest: "Lamp test", refused: "Refused", dist: "Dist", eta: "ETA", qt: "QT fuel", safe: "Safe", cold: "Cold", air: "Air", noAir: "No air", rad: "Rad", aUEC: "aUEC", ack: "Press to silence", h2: "Hydrogen", qtFuel: "QT fuel", boost: "Boost", setShort: "Settings" },
+  es: { mc: "Precaución general", mw: "Alarma general", more: "Más", engage: "Activar", spool: "Cargar", cancel: "Cancelar", slide: "Deslizar", transit: "Tránsito", nose: "Morro", left: "Izq.", right: "Der.", drag: "Arrastrar", noData: "Sin datos", raise: "Subir", fire: "Disparo", cycle: "Ciclar", hit: "Impacto", fault: "Fallo", missile: "Misil", flagOff: "Off", maxG: "Máx", gen: "Gen. escudo", master: "General", levels: "Niveles no informados", navFirst: "NAV antes", ready: "Listo", travel: "En QT", cool: "Enfriar", stations: "Estaciones", lampTest: "Prueba", refused: "Rechazado", dist: "Dist", eta: "Llegada", qt: "Comb. QT", safe: "Seguro", cold: "Frío", air: "Aire", noAir: "Sin aire", rad: "Rad", aUEC: "aUEC", ack: "Pulsa para silenciar", h2: "Hidróg.", qtFuel: "Comb. QT", boost: "Impulso", setShort: "Ajustes" },
+  fr: { mc: "Alerte générale", mw: "Alarme générale", more: "Plus", engage: "Engager", spool: "Charger", cancel: "Annuler", slide: "Glisser", transit: "Transit", nose: "Nez", left: "Gauche", right: "Droite", drag: "Tirer", noData: "Sans données", raise: "Renforcer", fire: "Tir", cycle: "Cycler", hit: "Impact", fault: "Panne", missile: "Missile", flagOff: "Off", maxG: "Max", gen: "Gén. bouclier", master: "Général", levels: "Niveaux non transmis", navFirst: "NAV d'abord", ready: "Prêt", travel: "En QT", cool: "Refroid.", stations: "Postes", lampTest: "Test", refused: "Refusé", dist: "Dist", eta: "Arrivée", qt: "Carb. QT", safe: "Sûreté", cold: "Froid", air: "Air", noAir: "Sans air", rad: "Rad", aUEC: "aUEC", ack: "Appuyer pour couper", h2: "Hydrog.", qtFuel: "Carb. QT", boost: "Post-comb.", setShort: "Réglages" },
+  de: { mc: "Hauptvorsicht", mw: "Hauptwarnung", more: "Mehr", engage: "Starten", spool: "Laden", cancel: "Abbruch", slide: "Schieben", transit: "Fährt", nose: "Bug", left: "Links", right: "Rechts", drag: "Ziehen", noData: "Keine Daten", raise: "Stärken", fire: "Feuer", cycle: "Weiter", hit: "Treffer", fault: "Defekt", missile: "Rakete", flagOff: "Aus", maxG: "Max", gen: "Schildgen.", master: "Haupt", levels: "Stufen nicht gemeldet", navFirst: "Erst NAV", ready: "Bereit", travel: "Im QT", cool: "Kühlt", stations: "Stationen", lampTest: "Test", refused: "Abgelehnt", dist: "Dist", eta: "Ankunft", qt: "QT-Treibst.", safe: "Gesichert", cold: "Kalt", air: "Luft", noAir: "Keine Luft", rad: "Strahl.", aUEC: "aUEC", ack: "Drücken zum Quittieren", h2: "Wasserst.", qtFuel: "QT-Treibst.", boost: "Boost", setShort: "Einstell." },
 };
 
 export const meta = {
   id: "ironclad", name: "Ironclad", version: 1, by: "SpoolUp",
-  description: "A warship's engineering console: gunmetal plates, toggle switches under guard covers, rotary selectors, analog dials and lamps.",
+  description: "A warship's engineering console: gunmetal plates, toggle switches, rotary selectors, analog dials and lamps.",
 };
 
 const BC = '"Barlow Condensed", "Saira SC", system-ui, sans-serif';
@@ -39,7 +39,6 @@ export const sounds = {
   throw: [...click(0, 2600, 120), ...click(0.042, 3400, 220, 0.45)],
   rocker: [...click(0, 1500, 110), { wave: "triangle", f: [90, 60], len: 0.07, level: 0.18, at: 0.01 }],
   detent: [...click(0, 1100, 180, 0.7), ...click(0.03, 1300, 200, 0.4)],
-  cover: [{ wave: "triangle", f: [150, 80], len: 0.1, level: 0.32 }, { wave: "sawtooth", f: [500, 1100], len: 0.14, level: 0.025, lp: 1400, at: 0.015 }],
   lever: [...click(0, 1800, 160, 0.6), ...click(0.06, 1800, 160, 0.6), ...click(0.12, 1800, 160, 0.6), { wave: "triangle", f: [110, 55], len: 0.14, level: 0.42, at: 0.17 }],
   refused: [{ wave: "square", f: 98, len: 0.24, level: 0.14, lp: 900 }, { wave: "square", f: 93, len: 0.24, level: 0.09, lp: 700 }],
   arm: [{ wave: "sawtooth", f: [70, 170], len: 0.6, level: 0.06, lp: [300, 1100], attack: 0.08 }],
@@ -60,7 +59,7 @@ export const sounds = {
   offline: [{ wave: "sine", f: [700, 260], len: 0.35, level: 0.15 }, ...click(0.36, 900, 100)],
 };
 export const haptics = {
-  tap: [10], toggle: [14, 26, 9], cover: [22], lever: [8, 34, 8, 34, 28], refused: [40, 50, 40], arm: [6], armed: [30], nav: [8], ack: [14],
+  tap: [10], toggle: [14, 26, 9], lever: [8, 34, 8, 34, 28], refused: [40, 50, 40], arm: [6], armed: [30], nav: [8], ack: [14],
   info: [20], caution: [60], warning: [120, 80, 120], critical: [420, 120, 420, 120, 420],
 };
 

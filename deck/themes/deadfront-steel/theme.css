@@ -30,7 +30,7 @@ html[data-theme="deadfront-steel"] {
 html[data-theme="deadfront-steel"][data-df-night] { --key-mom: rgba(218, 236, 252, .62); --steel: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #5b646d, #4a525a 60%, #545d66); --steel-dk: var(--brush) 0 0 / 220px 220px, linear-gradient(180deg, #353d45, #2a3138); }
 
 /* a machined plate with countersunk screws in its corners */
-.df-s :is(.df-brow, .df-wing, .df-dock, .df-sill) {
+.df-s :is(.df-brow, .df-nav, .df-sill) {
   background: radial-gradient(circle at .75rem .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
     radial-gradient(circle at calc(100% - .75rem) .75rem, #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
     radial-gradient(circle at .75rem calc(100% - .75rem), #e3e9ee 0 .14rem, #5f6a74 .2rem .32rem, transparent .38rem) no-repeat,
@@ -104,41 +104,21 @@ html.calm-alerts .df-s .df-msg .mg-glass { animation: none !important; }
   box-shadow: 0 0 0 1px #20262c, 0 .35rem .5rem rgba(0, 0, 0, .65), inset 0 1px 0 #fff; }
 .df-s .fd-grip { background: var(--lit-blue); box-shadow: 0 0 .5rem var(--lit-blue); }
 
-/* rotary: a spun-aluminum knob with a blue index */
-.df-s .ro-skirt { background: conic-gradient(from 0deg, #59636c, #2a3036, #59636c, #2a3036, #59636c); box-shadow: 0 0 0 1px #05070a, inset 0 0 0 .2rem rgba(0, 0, 0, .4); }
-.df-s .ro-knurl { background: repeating-conic-gradient(#7d8892 0 2deg, #343b42 2deg 4deg); box-shadow: 0 .4rem .8rem rgba(0, 0, 0, .7), 0 0 0 1px #0a0d10; }
-.df-s .ro-face { background: conic-gradient(from 20deg, #f2f5f8, #8e99a3 12%, #dfe5ea 25%, #7c8791 38%, #eef2f5 50%, #8a959f 63%, #dde3e8 76%, #7d8892 88%, #f2f5f8); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .4); }
-.df-s .ro-ptr { background: var(--lit-blue); box-shadow: 0 0 .4rem var(--lit-blue); z-index: 1; }
 
 /* drums: white figures on black drums */
 .df-s .df-drum { border-radius: .2rem; color: #eef7ff; background: linear-gradient(180deg, #000 0%, #10161c 30%, #10161c 70%, #000 100%); box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2); }
 .df-s .dr-c + .dr-c { box-shadow: inset 1px 0 0 rgba(0, 0, 0, .8); }
 
-/* the guard: clear acrylic, with a red hinge */
-.df-s .gd-cover { background: linear-gradient(104deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .06) 30%, rgba(255, 255, 255, .22) 42%, rgba(255, 255, 255, .06) 52%, rgba(255, 255, 255, .04)), rgba(255, 70, 70, .1);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 0 1rem rgba(255, 80, 80, .16); color: #ffd2cf; }
-.df-s .gd-hinge { background: linear-gradient(180deg, #e04a47, #8c1816); }
-.df-s .gd-stripes .gd-cover { background: repeating-linear-gradient(135deg, rgba(255, 180, 60, .32) 0 .55rem, rgba(0, 0, 0, .25) .55rem 1.1rem), rgba(255, 70, 70, .1); }
 .df-s .ph-slot { background: #010203; box-shadow: inset 0 0 0 1px rgba(150, 190, 225, .2); }
 .df-s .ph-grip { background: linear-gradient(180deg, #e2534f, #a3201d 60%, #7d1513); box-shadow: 0 0 0 1px #2a0505, 0 .35rem .6rem rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .4); color: #fff0ee; }
 .df-s .df-pull[data-pulled] .ph-grip { box-shadow: 0 0 0 1px #2a0505, 0 0 1rem rgba(255, 76, 79, .8); }
 
-/* the wing */
-.df-s .wg-sw { background: var(--glass); border-radius: .25rem; box-shadow: 0 0 0 .12rem #2c343c, 0 0 0 .2rem #a7b3be, inset 0 .25rem .45rem rgba(0, 0, 0, .9); }
-.df-s .wg-name { text-shadow: 0 0 .4em rgba(79, 179, 255, .6); }
-.df-s :is(.df-auto, .wg-k, .df-setk, .dm-btn, .dk-step, .dk-win, .wg-close) { border-radius: .3rem; background: linear-gradient(180deg, #232a31, #0f1318); box-shadow: 0 0 0 1px #05070a, 0 .14rem 0 #030406, inset 0 1px 0 rgba(255, 255, 255, .14); color: var(--ink); }
-.df-s :is(.df-auto, .wg-k, .df-setk, .dk-step, .dk-win).is-down { transform: translateY(.08rem); box-shadow: 0 0 0 1px #05070a, inset 0 1px 0 rgba(255, 255, 255, .06); }
-.df-s .wg-cap, .df-s .wg-sub { color: #8ea4b8; }
-.df-s .wg-k[aria-selected="true"] { background: linear-gradient(180deg, #13202c, #091019); }
-.df-s .wg-dial { border-radius: 50%; }
-.df-s .ro-bus .ro-pos b { color: #1c2329; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
-.df-s .ro-bus .ro-pos[data-cur] b { color: #0a4d82; text-shadow: none; }
-.df-s .ro-bus .ro-tk { background: #1c2329; }
+/* the nav */
+.df-s :is(.df-auto, .nv-k, .df-setk, .dm-btn) { border-radius: .3rem; background: linear-gradient(180deg, #232a31, #0f1318); box-shadow: 0 0 0 1px #05070a, 0 .14rem 0 #030406, inset 0 1px 0 rgba(255, 255, 255, .14); color: var(--ink); }
+.df-s :is(.df-auto, .nv-k, .df-setk).is-down { transform: translateY(.08rem); box-shadow: 0 0 0 1px #05070a, inset 0 1px 0 rgba(255, 255, 255, .06); }
+.df-s .nv-k[aria-selected="true"] { background: linear-gradient(180deg, #13202c, #091019); }
 .df-s .dm-menu { background: #11161c; box-shadow: 0 0 0 1px #000, 0 1rem 2rem rgba(0, 0, 0, .6); }
 .df-s .dm-item { color: var(--ink); }
-.df-s .dk-mini { background: conic-gradient(from 20deg, #f2f5f8, #8e99a3 25%, #dfe5ea 50%, #7c8791 75%, #f2f5f8); box-shadow: 0 0 0 .2rem #2a3036; }
-.df-s .dk-ptr { background: var(--lit-blue); }
-html[data-size="phone"] .df-s .df-wing { background: var(--steel-dk); box-shadow: 0 -1rem 2rem rgba(0, 0, 0, .6); }
 
 /* instrument art */
 .df-s .tp-bg { fill: #020406; }

@@ -1,6 +1,6 @@
 {
   "en": {
-    "set.calm": "No flashing", "set.reduce": "Reduce motion", "set.current": "In use", "coach.skip": "Skip", "coach.next": "Next", "coach.done": "Done", "coach.step": "{n} of {total}", "coach.liveTitle": "Live game state", "coach.liveSub": "Dashed or hatched: not reported by the game.", "coach.stTitle": "Stations", "coach.stSub": "Follow the game, or tap one to pick it.", "coach.lookTitle": "Theme", "coach.lookSub": "Also in Settings.",
+    "cue.hold": "Hold", "cue.release": "Release", "cue.exit": "Slide off to cancel", "set.calm": "No flashing", "set.reduce": "Reduce motion", "set.current": "In use", "coach.skip": "Skip", "coach.next": "Next", "coach.done": "Done", "coach.step": "{n} of {total}", "coach.liveTitle": "Live game state", "coach.liveSub": "Dashed or hatched: not reported by the game.", "coach.stTitle": "Stations", "coach.stSub": "Follow the game, or tap one to pick it.", "coach.lookTitle": "Theme", "coach.lookSub": "Also in Settings.",
     "w.gear": "Landing", "w.mastermode": "Master mode", "w.instruments": "Flight", "w.ifcs": "Flight assists", "w.status": "Ship status",
     "w.annunciators": "Warning panel", "w.quantum": "Quantum drive", "w.power": "Power", "w.shields": "Shields", "w.doors": "Doors",
     "w.opmode": "Operator mode", "w.emergency": "Emergency", "w.perf": "Performance", "w.weapons": "Weapons", "w.countermeasures": "Countermeasures",
@@ -61,7 +61,7 @@
     "cm.launch": "Launch", "space": "Space", "atc": "ATC", "dock": "Dock"
   },
   "es": {
-    "set.calm": "Sin parpadeo", "set.reduce": "Reducir movimiento", "set.current": "En uso", "coach.skip": "Omitir", "coach.next": "Siguiente", "coach.done": "Listo", "coach.step": "{n} de {total}", "coach.liveTitle": "Estado del juego en vivo", "coach.liveSub": "Punteado o rayado: el juego no lo informa.", "coach.stTitle": "Estaciones", "coach.stSub": "Siguen al juego, o toca una para elegirla.", "coach.lookTitle": "Tema", "coach.lookSub": "También en Ajustes.",
+    "cue.hold": "Mantén", "cue.release": "Suelta", "cue.exit": "Desliza para cancelar", "set.calm": "Sin parpadeo", "set.reduce": "Reducir movimiento", "set.current": "En uso", "coach.skip": "Omitir", "coach.next": "Siguiente", "coach.done": "Listo", "coach.step": "{n} de {total}", "coach.liveTitle": "Estado del juego en vivo", "coach.liveSub": "Punteado o rayado: el juego no lo informa.", "coach.stTitle": "Estaciones", "coach.stSub": "Siguen al juego, o toca una para elegirla.", "coach.lookTitle": "Tema", "coach.lookSub": "También en Ajustes.",
     "w.gear": "Aterrizaje", "w.mastermode": "Modo maestro", "w.instruments": "Vuelo", "w.ifcs": "Asistencias de vuelo", "w.status": "Estado de la nave",
     "w.annunciators": "Panel de avisos", "w.quantum": "Motor cuántico", "w.power": "Energía", "w.shields": "Escudos", "w.doors": "Puertas",
     "w.opmode": "Modo de operador", "w.emergency": "Emergencia", "w.perf": "Rendimiento", "w.weapons": "Armas", "w.countermeasures": "Contramedidas",
@@ -121,7 +121,7 @@
     "cm.launch": "Lanzar", "space": "Espacio", "atc": "ATC", "dock": "Atracar"
   },
   "fr": {
-    "set.calm": "Sans clignotement", "set.reduce": "Réduire les animations", "set.current": "Actuel", "coach.skip": "Passer", "coach.next": "Suivant", "coach.done": "Terminé", "coach.step": "{n} sur {total}", "coach.liveTitle": "État du jeu en direct", "coach.liveSub": "Pointillé ou hachuré : non transmis par le jeu.", "coach.stTitle": "Postes", "coach.stSub": "Suivent le jeu, ou touchez-en un pour le choisir.", "coach.lookTitle": "Thème", "coach.lookSub": "Aussi dans les Réglages.",
+    "cue.hold": "Maintenir", "cue.release": "Relâcher", "cue.exit": "Glisser pour annuler", "set.calm": "Sans clignotement", "set.reduce": "Réduire les animations", "set.current": "Actuel", "coach.skip": "Passer", "coach.next": "Suivant", "coach.done": "Terminé", "coach.step": "{n} sur {total}", "coach.liveTitle": "État du jeu en direct", "coach.liveSub": "Pointillé ou hachuré : non transmis par le jeu.", "coach.stTitle": "Postes", "coach.stSub": "Suivent le jeu, ou touchez-en un pour le choisir.", "coach.lookTitle": "Thème", "coach.lookSub": "Aussi dans les Réglages.",
     "w.gear": "Atterrissage", "w.mastermode": "Mode maître", "w.instruments": "Vol", "w.ifcs": "Assistances de vol", "w.status": "État du vaisseau",
     "w.annunciators": "Panneau d'alertes", "w.quantum": "Moteur quantique", "w.power": "Énergie", "w.shields": "Boucliers", "w.doors": "Portes",
     "w.opmode": "Mode opérateur", "w.emergency": "Urgence", "w.perf": "Performances", "w.weapons": "Armes", "w.countermeasures": "Contre-mesures",
@@ -181,7 +181,7 @@
     "cm.launch": "Lancer", "space": "Espace", "atc": "ATC", "dock": "Amarrer"
   },
   "de": {
-    "set.calm": "Kein Blinken", "set.reduce": "Bewegung reduzieren", "set.current": "Aktiv", "coach.skip": "Überspringen", "coach.next": "Weiter", "coach.done": "Fertig", "coach.step": "{n} von {total}", "coach.liveTitle": "Spielstatus live", "coach.liveSub": "Gestrichelt oder schraffiert: vom Spiel nicht gemeldet.", "coach.stTitle": "Stationen", "coach.stSub": "Folgen dem Spiel, oder tippe eine an.", "coach.lookTitle": "Design", "coach.lookSub": "Auch in den Einstellungen.",
+    "cue.hold": "Halten", "cue.release": "Loslassen", "cue.exit": "Wegziehen zum Abbrechen", "set.calm": "Kein Blinken", "set.reduce": "Bewegung reduzieren", "set.current": "Aktiv", "coach.skip": "Überspringen", "coach.next": "Weiter", "coach.done": "Fertig", "coach.step": "{n} von {total}", "coach.liveTitle": "Spielstatus live", "coach.liveSub": "Gestrichelt oder schraffiert: vom Spiel nicht gemeldet.", "coach.stTitle": "Stationen", "coach.stSub": "Folgen dem Spiel, oder tippe eine an.", "coach.lookTitle": "Design", "coach.lookSub": "Auch in den Einstellungen.",
     "w.gear": "Landung", "w.mastermode": "Master-Modus", "w.instruments": "Flug", "w.ifcs": "Flugassistenz", "w.status": "Schiffsstatus",
     "w.annunciators": "Warnfeld", "w.quantum": "Quantenantrieb", "w.power": "Energie", "w.shields": "Schilde", "w.doors": "Türen",
     "w.opmode": "Bedienmodus", "w.emergency": "Notfall", "w.perf": "Leistung", "w.weapons": "Waffen", "w.countermeasures": "Gegenmaßnahmen",

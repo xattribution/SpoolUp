@@ -17,7 +17,7 @@ export function actionButton(api, model, key, { cls = "su-b-btn", label, icon = 
   const g = guard || a.guard;
   const press = () => model.press(key);
   if (g && g.mode === "arm") {
-    api.bind(el, { mode: "arm", ms: g.ms || 1400, onProgress: (p) => setStyle(fill, "transform", `scaleX(${p})`), onArmStart: () => api.haptic("arm"), onFire: () => { api.haptic("armed"); press(); }, onDone: () => setStyle(fill, "transform", "scaleX(0)") });
+    api.bind(el, { mode: "arm", ms: g.ms || 700, release: g.release, onProgress: (p) => setStyle(fill, "transform", `scaleX(${p})`), onArmStart: () => api.haptic("arm"), onReady: () => api.haptic("armed"), onFire: () => model.commit(key), onDone: () => setStyle(fill, "transform", "scaleX(0)") });
   } else if ((mode || a.mode) === "hold") {
     let release = null;
     api.bind(el, { mode: "hold", onDown: () => { release = model.hold(key); }, onUp: () => { release && release(); release = null; } });
@@ -79,7 +79,7 @@ export function baseView(model, api) {
     if (keys.length) {
       const box = h("div", { class: "su-b-btns" });
       for (const k of keys) {
-        const b = actionButton(api, model, k, d.guarded && d.guarded.includes(k) ? { guard: { mode: "arm", ms: 1500 } } : {});
+        const b = actionButton(api, model, k, d.guarded && d.guarded.includes(k) ? { guard: { mode: "arm", ms: 700, release: true } } : {});
         if (b) { b.key = k; b.toggle = (d.toggles || []).includes(k); parts.btns.push(b); box.append(b.el); }
       }
       body.append(box);

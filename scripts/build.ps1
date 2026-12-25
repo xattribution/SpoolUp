@@ -85,7 +85,7 @@ try {
     Run go @("vet", "./...")
     Run go @("test", "./...")
     Run node @("tools/catalog/check.js")
-    foreach ($t in @("rules.test.mjs", "actions.test.mjs", "alerts.test.mjs", "stations.test.mjs", "check-models.mjs")) {
+    foreach ($t in @("rules.test.mjs", "actions.test.mjs", "input.test.mjs", "alerts.test.mjs", "stations.test.mjs", "check-models.mjs")) {
       Run node @("--no-warnings", "deck/js/core/$t")
     }
     Run node @("--no-warnings", "internal/hangar/read.test.mjs")

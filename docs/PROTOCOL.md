@@ -275,8 +275,8 @@ SYSTEMS, ON FOOT) as ordered lists of widgets. A widget names a kind
 it uses; each deck theme decides how that widget looks and is operated. A
 station's `was` lists the ids it replaced (`pilot`, `combat`, …): a saved
 station, a Stream Deck page or a link with an old id opens the new one. A
-station's `context` says when following picks it (FIGHT also follows a `hit`
-or `missile` lamp and holds 20 s after it goes dark). `quickbar` lists the
+station's `context` says when following picks it (a pilot stays on FLY; FIGHT
+comes up by itself only in a gunner seat or a turret). `quickbar` lists the
 actions on the quick bar every station shows, `seat` and `foot`; the bar adds
 the operator mode selector and master mode when the ship has them.
 `shortcuts` maps each warning lamp (`pwr`, `wpn`, … `misl`) to the station and

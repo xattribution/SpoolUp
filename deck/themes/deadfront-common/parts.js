@@ -1,7 +1,7 @@
 // Deadfront building blocks, shared by Deadfront Steel and Deadfront Brass: bays let into the
 // console, dead-front lamps (a legend you can barely see until its lamp lights it), illuminated
-// pushbutton switches (press the legend itself), spring-return detent faders, rotary selectors,
-// slot meters, readout windows, rolling drums and the guard over a pull handle. The two skins
+// pushbutton switches (press the legend itself), spring-return detent faders,
+// slot meters, readout windows, rolling drums and pull handles. The two skins
 // differ in material, type and instrument art (CSS and the skin's `art`), not in behavior.
 // Every update writes only what changed (api.set*).
 
@@ -126,15 +126,16 @@ export function key(api, model, k, o = {}) {
   setData(el, "tone", a.tone !== "neutral" ? a.tone : null);
   setData(el, "s", "mom");
   const arm = o.arm || (a.guard ? a.guard.ms : 0);
-  // hold-to-fill is a confirm-style gesture: one commit (a `hold` action gets its duration)
+  // hold until full, then release: a confirm-style gesture, one commit (a `hold` action gets its duration)
   const fire = () => (o.onFire ? o.onFire() : arm ? model.commit(k) : model.press(k));
   if (arm) {
     el.classList.add("is-arm");
     api.bind(el, {
-      mode: "arm", ms: arm, sound: false, haptic: false,
+      mode: "arm", ms: arm, release: true, sound: false, haptic: false,
       onArmStart: () => { api.haptic("arm"); api.sound("arm"); },
       onProgress: (p) => setStyle(fill, "transform", `scaleX(${p.toFixed(3)})`),
-      onFire: () => { api.haptic("armed"); api.sound("armed"); fire(); },
+      onReady: () => { api.haptic("armed"); api.sound("armed"); },
+      onFire: fire,
       onDone: () => setTimeout(() => setStyle(fill, "transform", "scaleX(0)"), 260),
       onCancel: () => setStyle(fill, "transform", "scaleX(0)"),
     });
@@ -199,66 +200,6 @@ export function fader(api, model, upK, downK, o = {}) {
   api.bind(slot, g);
   for (const kk of [upK, downK]) if (model.actions[kk]) api.onAck(model.actions[kk].id, (r) => setData(el, "err", r.ok ? null : "1"));
   return { el, update() { max && max.update({ stateless: true }, ""); min && min.update({ stateless: true }, ""); } };
-}
-
-/**
- * A rotary selector: a knob with legends round it. Tap a legend, or take the knob and turn it:
- * the pointer follows the finger and the position under it is chosen when the finger lifts
- * (one choice per gesture). pos: [{key, label}], angles in degrees (0 = up, clockwise).
- * onPick(key) is called once per tap or turn. set(cur, pend)
- */
-export function rotary(api, pos, angles, onPick, o = {}) {
-  const { h, setData, setStyle } = api;
-  const ptr = h("i", { class: "ro-ptr" });
-  const knob = h("span", { class: "ro-knob", role: "slider", "aria-label": o.label || "" }, h("i", { class: "ro-knurl" }), h("i", { class: "ro-face" }), ptr);
-  const el = h("div", { class: "df-rot " + (o.cls || "") }, h("i", { class: "ro-skirt" }), knob);
-  const items = pos.map((p, i) => {
-    el.insertBefore(h("i", { class: "ro-tk", style: { "--a": angles[i] + "deg" } }), knob);
-    const sa = Math.sin((angles[i] * Math.PI) / 180);
-    const b = h("button", { class: "ro-pos", type: "button", style: { "--a": angles[i] + "deg" }, "aria-label": p.label, data: { side: o.center ? "c" : sa > 0.3 ? "r" : sa < -0.3 ? "l" : "c" } },
-      h("i", { class: "ro-jw" }), fit(h("b", { text: p.label }), 8));
-    api.bind(b, { mode: "tap", sound: false, haptic: false, onFire: () => onPick(p.key, i) });
-    el.append(b);
-    return { key: p.key, b };
-  });
-  let shownAt = null;
-  const nearest = (ang) => {
-    let best = 0, bd = 1e9;
-    angles.forEach((a, i) => { const d = Math.abs((((ang - a) % 360) + 540) % 360 - 180); if (d < bd) { bd = d; best = i; } });
-    return best;
-  };
-  const at = (x, y) => { const r = knob.getBoundingClientRect(); const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2); return { ang: (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, d: Math.hypot(dx, dy), r: r.width / 2 }; };
-  let preview = null;
-  api.bind(knob, {
-    mode: "radial", minDist: 0, sound: false, haptic: false,
-    onOpen: () => { preview = null; el.classList.add("is-turn"); },
-    onMove: ({ x, y }) => {
-      const q = at(x, y);
-      if (q.d < q.r * 0.22) return;
-      const i = nearest(q.ang);
-      if (i !== preview) { preview = i; setStyle(knob, "transform", `rotate(${angles[i]}deg)`); api.sound("tick"); api.haptic("tick"); }
-    },
-    onChoose: (end) => {
-      el.classList.remove("is-turn");
-      let i = preview;
-      if (i == null) { const q = at(end.x, end.y); if (q.d >= q.r * 0.22) i = nearest(q.ang); }
-      if (i == null) { restore(); return; }
-      onPick(pos[i].key, i);
-    },
-    onCancel: () => { el.classList.remove("is-turn"); restore(); },
-  });
-  const restore = () => { if (shownAt != null) setStyle(knob, "transform", `rotate(${angles[shownAt]}deg)`); };
-  return {
-    el, knob,
-    // the knob points where the game says it is; a position asked for and not confirmed yet
-    // only lights its jewel (a mode the game ignores must not look selected)
-    set(cur, pend) {
-      const i = pos.findIndex((p) => p.key === cur);
-      setData(el, "unknown", i < 0 ? "1" : null);
-      if (i >= 0) { shownAt = i; setStyle(knob, "transform", `rotate(${angles[i]}deg)`); }
-      for (const it of items) { setData(it.b, "cur", it.key === cur ? "1" : null); setData(it.b, "pend", pend && it.key === pend && pend !== cur ? "1" : null); }
-    },
-  };
 }
 
 /** How long a control waits, after the game took the press, for its state to come round. */
@@ -349,40 +290,16 @@ export function drum(api, cls = "") {
 }
 
 /**
- * A guard over a control: tap the guard to lift it (that presses nothing); it drops again after
- * a few seconds unless the control under it is in use. o: {label, ms, cls}
- */
-export function guard(api, inner, o = {}) {
-  const { h, setData } = api;
-  const cover = h("span", { class: "gd-cover", role: "button", "aria-label": tx(api, "lift") }, h("i", { class: "gd-hinge" }), h("b", { text: tx(api, "lift") }));
-  const el = h("div", { class: "df-guard " + (o.cls || "") }, h("div", { class: "gd-in" }, inner), cover);
-  let timer = 0;
-  const close = () => {
-    if (inner.querySelector(".is-down") || inner.classList.contains("is-down")) { timer = setTimeout(close, 800); return; }
-    setData(el, "open", null); api.sound("cover"); api.haptic("cover");
-  };
-  api.bind(cover, {
-    mode: "tap", sound: false, haptic: false,
-    onFire() {
-      clearTimeout(timer);
-      if (el.dataset.open) { close(); return; }
-      setData(el, "open", "1"); api.sound("cover"); api.haptic("cover");
-      timer = setTimeout(close, o.ms || 6000);
-    },
-  });
-  return { el, close() { clearTimeout(timer); setData(el, "open", null); } };
-}
-
-/**
- * A pull handle (emergency): with its guard lifted, drag the handle down its slot to commit.
+ * A pull handle (emergency): drag the grip down its slot to commit.
+ * Only the grip takes the touch: a swipe that starts on the slot scrolls the page.
  * One commit per pull; letting go early springs it back.
  */
 export function pullHandle(api, model, k, o = {}) {
   const a = model.actions[k];
   if (!a) return null;
   const { h, setStyle, setData } = api;
-  const grip = h("span", { class: "ph-grip" }, h("b", { text: o.label || a.short || a.label }));
-  const el = h("div", { class: "df-pull", role: "button", "aria-label": a.label, title: a.keys ? `${a.label} · ${a.keys}` : a.label },
+  const grip = h("span", { class: "ph-grip", role: "button", "aria-label": a.label, title: a.keys ? `${a.label} · ${a.keys}` : a.label }, h("b", { text: o.label || a.short || a.label }));
+  const el = h("div", { class: "df-pull" },
     h("i", { class: "ph-slot" }), h("span", { class: "ph-hint", text: "▼ " + tx(api, "pull") }), grip);
   const g = {
     mode: "slide", dir: "down", dist: 64, sound: false, haptic: false,
@@ -391,8 +308,8 @@ export function pullHandle(api, model, k, o = {}) {
     onDone: () => back(), onCancel: () => back(),
   };
   const back = () => { el.classList.remove("is-drag"); setTimeout(() => { setStyle(grip, "transform", "translateY(0px)"); setData(el, "pulled", null); }, 380); };
-  el.addEventListener("pointerdown", () => { g.dist = Math.max(40, Math.min(130, el.clientHeight - grip.offsetHeight - 6)); }, true);
-  api.bind(el, g);
+  grip.addEventListener("pointerdown", () => { g.dist = Math.max(40, Math.min(130, el.clientHeight - grip.offsetHeight - 6)); }, true);
+  api.bind(grip, g);
   ackFx(api, el, a.id);
   return { el };
 }
