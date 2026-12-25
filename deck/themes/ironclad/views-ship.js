@@ -1,6 +1,6 @@
 // Ironclad views: quantum (spool gauge, drum counter, T-handle), power (rockers, assignment),
-// shields (LED ladders round a ship plate), doors, opmode (rotary), emergency, perf.
-import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, rotary, levelTone, tx, isLive, shown } from "./parts.js";
+// shields (LED ladders round a ship plate), doors, opmode (a button per mode), emergency, perf.
+import { panel, box, seg, lamp, lcd, dial, drum, ladder, toggle, rocker, push, selector, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function quantum(model, api) {
   const { h, t, fmt, setData, setStyle, setText, setAttr } = api;
@@ -209,28 +209,25 @@ export function doors(model, api) {
   return p.el;
 }
 
-/** Operator mode: a multi-position rotary switch; tap a position to turn the knob there. */
+/** Operator mode: a pushbutton per mode. */
 export function opmode(model, api) {
-  const { h, t, setData } = api;
+  const { h, t } = api;
   const p = panel(api, model);
   const modes = model.value.modes.filter((m) => model.actions[m.key]);
-  const n = modes.length;
-  const angles = modes.map((_, i) => (n === 1 ? 0 : -135 + (270 * i) / (n - 1)));
   let cur = null, pend = null, timer = 0;
-  const rot = rotary(api, modes.map((m) => ({ key: m.key, label: m.label })), angles, (k) => {
+  const sel = selector(api, modes.map((m) => ({ key: m.key, label: m.label })), (k) => {
     // a set action: the position it already shows still presses (the deck may be behind the game)
-    if (k !== cur) { pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; rot.set(cur, null); }, 2400); }
-    api.sound("detent"); api.haptic("toggle"); model.press(k); rot.set(cur, pend);
-  }, "ro-n");
-  setData(rot.el, "n", String(n));
-  for (const m of modes) api.onAck(model.actions[m.key].id, (r) => { if (!r.ok && pend === m.key) { pend = null; rot.set(cur, null); } });
+    if (k !== cur) { pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; sel.set(cur, null); }, 2400); }
+    api.sound("detent"); api.haptic("toggle"); model.press(k); sel.set(cur, pend);
+  });
+  for (const m of modes) api.onAck(model.actions[m.key].id, (r) => { if (!r.ok && pend === m.key) { pend = null; sel.set(cur, null); } });
   const next = push(api, model, "next", { label: tx(api, "cycle"), cls: "pb-mini" });
   next && next.update({ stateless: true }, "");
-  p.body.append(h("div", { class: "op-wrap" }, rot.el), next && h("div", { class: "op-foot" }, next.el));
+  p.body.append(sel.el, next && h("div", { class: "op-foot" }, next.el));
   model.on((v) => {
     cur = isLive(v) ? v.op : null;
     if (pend && cur === pend) { pend = null; clearTimeout(timer); }
-    rot.set(cur, pend);
+    sel.set(cur, pend);
     p.tag(v.seat || (v.op ? "" : t("unknown")));
   });
   return p.el;

@@ -655,3 +655,6 @@ html.reduce-motion .df-bay.df-hl { animation: none; }
 /* four door keys across a narrow panel: Close and Unlock stay on one line */
 html[data-size="tablet"] .dr-all .df-key .ky-l { font-size: .6875rem; }
 html[data-size="tablet"] .dr-all .df-key .ky-cap { padding-inline: .1rem; }
+/* the shields' reset is a small key of its own under the plan, with the total above it */
+.sh-reset .sh-rl { padding: .34rem .8rem .42rem; letter-spacing: .1em; color: var(--key-mom); }
+.sh-reset .sh-tot { bottom: 1.75rem; }

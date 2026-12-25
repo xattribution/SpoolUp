@@ -1,5 +1,5 @@
 // Ironclad building blocks: panels, seven-segment windows, lamps, and the physical controls
-// (bat-handle toggles, rockers, illuminated pushbuttons, rotary selectors, dials,
+// (bat-handle toggles, rockers, illuminated pushbuttons, dials,
 // edgewise meters, LED ladders, drum counters). Every update writes only what changed.
 
 // Legends Ironclad adds to the deck's own strings live in theme.js (`strings`).
@@ -264,31 +264,31 @@ export function push(api, model, k, o = {}) {
 }
 
 /**
- * A rotary selector: a knurled knob with a pointer and engraved positions around it; tapping a
- * position presses that position's action (once). set(cur, pendingKey, lampState)
- * pos: [{key, label}], angles: degrees for each (0 = up).
+ * A selector: one illuminated pushbutton per position, lit by the position the game reports.
+ * A tap presses that position's action (once). pos: [{key, label}]; set(cur, pendingKey)
  */
-export function rotary(api, pos, angles, onPick, cls = "") {
-  const { h, setData, setStyle } = api;
-  const knob = h("span", { class: "ro-knob" }, h("i", { class: "ro-ptr" }));
-  const el = h("div", { class: "ic-rot " + cls }, h("span", { class: "ro-skirt" }), knob);
-  const items = pos.map((p, i) => {
-    el.insertBefore(h("i", { class: "ro-tk", style: { "--a": angles[i] + "deg" } }), knob);
-    const b = h("button", { class: "ro-pos", type: "button", style: { "--a": angles[i] + "deg", "--sx": Math.abs(Math.sin((angles[i] * Math.PI) / 180)).toFixed(3) }, "aria-label": p.label }, h("b", { text: p.label }));
-    api.bind(b, { mode: "tap", sound: false, haptic: false, onFire: () => onPick(p.key, i) });
+export function selector(api, pos, onPick, cls = "") {
+  const { h, setData, setText, setAttr } = api;
+  const el = h("div", { class: "ic-sel " + cls });
+  const items = pos.map((p) => {
+    const ind = h("span", { class: "pb-ind" });
+    const b = h("button", { class: "ic-pb", type: "button", "aria-label": p.label }, h("span", { class: "pb-cap" }, fit(h("b", { class: "pb-lgd", text: p.label }), 11), ind));
+    api.bind(b, { mode: "tap", sound: false, haptic: false, onFire: () => onPick(p.key) });
     el.append(b);
-    return { key: p.key, b };
+    return { key: p.key, b, ind };
   });
   return {
     el,
-    // The knob points where the game says it is; a position asked for and not yet confirmed
-    // only blinks its legend (a mode set while the engines are off is answered OK and done
-    // never: it must not look selected).
+    // Lit is where the game says it is; a position asked for and not yet confirmed only turns
+    // amber (a mode set while the engines are off is answered OK and done never).
     set(cur, pend) {
-      const i = pos.findIndex((p) => p.key === cur);
-      setData(el, "unknown", i < 0 ? "1" : null);
-      if (i >= 0) setStyle(knob, "transform", `rotate(${angles[i]}deg)`);
-      for (const it of items) { setData(it.b, "cur", it.key === cur ? "1" : null); setData(it.b, "pend", pend && it.key === pend && pend !== cur ? "1" : null); }
+      for (const it of items) {
+        const on = it.key === cur;
+        setData(it.b, "on", cur == null ? null : String(on));
+        setData(it.b, "pend", pend && it.key === pend && !on ? "1" : null);
+        setAttr(it.b, "aria-pressed", cur == null ? null : String(on));
+        setText(it.ind, on ? api.t("on") : cur == null ? "?" : "");
+      }
     },
   };
 }

@@ -1,6 +1,6 @@
 // Ironclad views: status (edgewise meters), annunciators (lamp matrix), instruments (round
-// dials and a heading drum), gear (the lever), mastermode (a rotary selector), ifcs (toggles).
-import { panel, box, seg, lamp, edge, dial, toggle, rocker, push, rotary, levelTone, tx, isLive, shown, fit, pendingSwitch } from "./parts.js";
+// dials and a heading drum), gear (the lever), mastermode (two pushbuttons), ifcs (toggles).
+import { panel, box, seg, lamp, edge, dial, toggle, rocker, push, selector, levelTone, tx, isLive, shown, fit, pendingSwitch } from "./parts.js";
 
 /** Preflight: the main power rocker, flight ready (lit by the engines it powers), the doors and their locks. */
 export function preflight(model, api) {
@@ -249,26 +249,26 @@ export function gear(model, api) {
   return p.el;
 }
 
-/** Master mode: a two-position rotary selector. A position you tap turns the knob there. */
+/** Master mode: a pushbutton for NAV and one for SCM. */
 export function mastermode(model, api) {
   const { h, setData } = api;
   const p = panel(api, model);
   const keys = ["nav", "scm"].filter((k) => model.actions[k]);
   let cur = null, pend = null, timer = 0;
-  const rot = rotary(api, keys.map((k) => ({ key: k, label: k.toUpperCase() })), keys.map((k) => (k === "nav" ? -72 : 72)), (k) => {
+  const sel = selector(api, keys.map((k) => ({ key: k, label: k.toUpperCase() })), (k) => {
     // a set action: tapping the position it already shows still presses (the deck may be behind the game)
     if (k !== cur) { pend = k; clearTimeout(timer); timer = setTimeout(() => { pend = null; draw(); }, 3000); }
     api.sound("detent"); api.haptic("toggle");
     model.press(k); draw();
-  }, "ro-2");
+  }, "is-2");
   const spl = lamp(api);
   const side = h("div", { class: "mm-side" }, h("span", { class: "mm-l" }, spl.el, h("b", { text: tx(api, "spool") })));
-  p.body.append(h("div", { class: "mm-wrap" }, rot.el, side));
+  p.body.append(h("div", { class: "mm-wrap" }, sel.el, side));
   for (const k of keys) api.onAck(model.actions[k].id, (r) => { if (!r.ok && pend === k) { pend = null; draw(); } });
   let last = model.value;
   const draw = () => {
     const v = last;
-    rot.set(cur, pend);
+    sel.set(cur, pend);
     spl.set(cur == null ? "unknown" : v.ready === false || pend ? "caution" : "off", cur != null && v.ready === false);
     setData(p.el, "unknown", cur == null ? "1" : null);
   };

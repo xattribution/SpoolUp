@@ -93,6 +93,10 @@ and presses go through the game's API where it offers one.
 - No covers. Eject, Panic, Jettison, Self-Destruct and the like fill while you
   hold them and act when you let go. Slide off to cancel. Deadfront's emergency
   handles are one pull.
+- Flight modes are buttons in every theme; no dials to turn. The mode popup in
+  Meridian and Ironclad takes taps (its dimmer was in the way).
+- Anything you can press is raised and sinks under your finger; anything that
+  only shows status is flat or recessed. The same rule in all four themes.
 
 ### Setup
 

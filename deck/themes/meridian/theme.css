@@ -1061,3 +1061,64 @@ html[data-size="tablet"] :is(.pf-row, .dr-grid) .k-big .k-state { font-size: .81
 html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: .125rem; }
 html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] :is(.k-label, .k-state) { grid-column: 1; }
 html[data-size="tablet"] .m-ifcs .m-key[data-stone="caution"] .k-state { font-size: .75rem; }
+
+/* ---- pushable or not ----
+   One rule for the whole deck. What you can press is a raised tile, lighter than its panel, with a
+   lit top edge and a lower lip, and it sinks under the finger. What only shows something is flat
+   or sunk and has no outline. */
+.m-app, .qb-pop { --raise: linear-gradient(180deg, #33476a, #23334f 55%, #1d2b44); --lip: inset 0 1px 0 rgba(255, 255, 255, .24), 0 3px 0 #070d18, 0 5px 10px rgba(0, 0, 0, .45);
+  --lip-dn: inset 0 1px 0 rgba(255, 255, 255, .1), 0 1px 0 #070d18; --sunk: inset 0 2px 5px rgba(0, 0, 0, .55); }
+.m-key, .mm-k:not([data-sel], [data-spool]), .qb-op, .is-more, .if-tog, .rl-follow, .dm-btn, .eg-tab:not([aria-selected="true"]), .wk-tab:not([aria-selected="true"]) {
+  background: var(--raise); border-style: solid; border-color: transparent; box-shadow: var(--lip); color: var(--text); }
+.m-key[data-sel] { box-shadow: inset 0 0 0 1px #fff, 0 1px 0 #070d18; }
+.m-key[data-on="true"] { background: linear-gradient(180deg, color-mix(in srgb, var(--ok) 20%, #33476a), color-mix(in srgb, var(--ok) 13%, #1d2b44)); }
+.m-key[data-stone="caution"], .m-key[data-trans] { background: linear-gradient(180deg, color-mix(in srgb, var(--caution) 20%, #33476a), color-mix(in srgb, var(--caution) 13%, #1d2b44)); }
+.m-key[data-tone="danger"] { background: linear-gradient(180deg, #6c2a3d, #471a2b); }
+.m-key[data-unknown] { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .06) 0 5px, transparent 5px 10px), var(--raise); }
+.m-key[data-assumed] { border-style: dashed; border-color: rgba(255, 255, 255, .3); }
+.m-key .k-state, .m-key .k-ico { color: #c3d0e6; }
+.m-key[data-on="true"] :is(.k-state, .k-ico) { color: var(--ok); }
+.m-key:is([data-stone="caution"], [data-trans]) :is(.k-state, .k-ico) { color: var(--caution); }
+.m-key[data-sel] :is(.k-state, .k-ico) { color: inherit; }
+.m-key[data-ack="ok"] { border-color: var(--accent); } .m-key[data-ack="err"] { border-color: var(--danger); }
+:is(.m-key, .qb-op, .is-more, .if-tog, .rl-follow, .dm-btn, .eg-tab, .wk-tab).is-down { transform: translateY(2px); box-shadow: var(--lip-dn); }
+.q-core { background: radial-gradient(circle at 50% 18%, #41608c, #24385a 48%, #16233c 78%); border-color: transparent; box-shadow: inset 0 2px 1px rgba(255, 255, 255, .28), inset 0 -6px 14px rgba(0, 0, 0, .35), 0 6px 0 -1px #070d18, 0 12px 24px rgba(0, 0, 0, .55); }
+.q-core.is-down { transform: translateY(4px); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .15), 0 1px 0 #070d18; }
+html[data-size] .rl-tab { margin: .1875rem .5rem; border-radius: .75rem; background: var(--raise); box-shadow: var(--lip); color: var(--text-2); }
+html[data-size] .rl-tab[aria-selected="true"] { background: linear-gradient(180deg, #1e5068, #173a52); color: var(--text); }
+html[data-size] .rl-tab.is-down { transform: translateY(2px); box-shadow: var(--lip-dn); }
+/* displays: flat or sunk, never outlined */
+.in-cell, .q-cell, .is-c, .an-l, .sb-l, .cm-col, .pw-as, .pw-assign { border-color: transparent; background-color: rgba(0, 0, 0, .3); box-shadow: var(--sunk); }
+.an-l, .sb-l, .in-cell, .q-cell, .is-c { border-radius: .25rem; }
+.st-link, .in-state, .vt-chip, .vt-chip[data-tone], .chip:not([data-fill]) { border-color: transparent; background: none; padding-inline: .25rem; }
+.an-l[data-level="minor"], .sb-l[data-level="minor"] { background-color: var(--caution); box-shadow: none; }
+.an-l[data-level="major"], .sb-l[data-level="major"] { background-color: #e0263b; box-shadow: inset 0 0 0 2px #fff; }
+button.sh-center { background: radial-gradient(circle at 50% 18%, #41608c, #24385a 50%, #18263f 80%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .3), 0 3px 0 #070d18, 0 6px 12px rgba(0, 0, 0, .5); }
+button.sh-center .sh-rst { color: #c3d0e6; }
+.rl-set { width: 3rem; height: 3rem; margin: .25rem auto; border-radius: .75rem; background: var(--raise); box-shadow: var(--lip); color: var(--text); }
+/* the tray is as tall as its keys, and a one-row readout strip stays inside its panel */
+.wp-seg { max-height: none; }
+.is-row { grid-auto-rows: minmax(3.75rem, min(6.5rem, 100%)); }
+/* the chosen one of a pair is white whatever else it reports */
+.m-key[data-sel][data-sel] { background: var(--text); color: var(--bg); }
+.m-key[data-sel][data-sel] :is(.k-label, .k-state, .k-ico) { color: inherit; }
+.op-grid[data-unknown] .op-k:not(.op-next) { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .06) 0 5px, transparent 5px 10px), var(--raise); }
+.al-x { background: var(--raise); box-shadow: var(--lip); color: var(--text); }
+.al-x.is-down { transform: translateY(2px); box-shadow: var(--lip-dn); }
+.m-al[data-silenced] .al-x { background: none; box-shadow: none; }
+html[data-size="phone"] .rl-tab { margin: .25rem .1875rem .375rem; height: 3.625rem; }
+html[data-size="phone"][data-orient="landscape"] .rl-tab { width: auto; height: 3.25rem; }
+/* the quantum button: ringed green when it is ready, sunk when holding it does nothing */
+.m-quantum[data-phase="ready"] .q-core { box-shadow: 0 0 0 2px var(--ok), inset 0 2px 1px rgba(255, 255, 255, .28), inset 0 -6px 14px rgba(0, 0, 0, .35), 0 7px 0 1px #070d18, 0 0 2.5rem rgba(62, 224, 143, .3); }
+.m-quantum[data-phase="ready"] .q-core.is-down { box-shadow: 0 0 0 2px var(--ok), inset 0 1px 1px rgba(255, 255, 255, .15), 0 0 2.5rem rgba(62, 224, 143, .3); }
+.m-quantum .q-core[aria-disabled="true"] { background: rgba(0, 0, 0, .34); box-shadow: var(--sunk); }
+/* an assist with no key to press is a readout */
+.m-key.is-read[class], .m-key.is-read[data-on] { background: rgba(0, 0, 0, .3); border-color: transparent; border-radius: .25rem; box-shadow: var(--sunk); }
+.m-key.is-read[data-unknown][class] { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 5px, transparent 5px 10px), rgba(0, 0, 0, .3); }
+/* the button keeps inside its progress rings at any panel height */
+.q-ring { container-type: size; }
+.q-core { width: min(70cqmin, 17rem); padding: 0 3cqmin; gap: min(.375rem, 2cqmin); }
+.q-core .q-phase { font-size: min(.875rem, 5.6cqmin); letter-spacing: .1em; white-space: nowrap; }
+.q-core .q-dest { font-size: min(1.375rem, 7.4cqmin); }
+/* the dimmer stays under the popup, or it takes the taps meant for the mode keys */
+.qb-pop .su-pop-scrim { z-index: 0; }

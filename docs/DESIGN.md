@@ -67,11 +67,17 @@ one cyan accent, white numerals in Saira; color only where it means something
 (green go, amber caution, red danger). Short quiet sounds; warnings are the
 only loud ones. Other surfaces use its colors and type.
 
+**Pushable or not** (every theme): what can be pressed is raised, in one
+material the theme uses for nothing else, and sinks when pressed. What only
+shows something is flat or recessed, with no frame. A lamp never looks like a
+key. Each theme's rules sit under "pushable or not" in its `theme.css`.
+
 **Ironclad**: an engineering console. Gunmetal plates, toggle
-switches, rotary selectors, analog dials, seven-segment readouts (DSEG7) and
+switches, lit pushbuttons, analog dials, seven-segment readouts (DSEG7) and
 lamps (Barlow Condensed).
 
-**Deadfront Steel**: black glass in a machined steel frame. Every legend is a
+**Deadfront Steel**: black glass in a machined steel frame, with
+graphite keycaps. Every legend is a
 faint print until its lamp lights it (dark is nominal, amber and red are
 faults, a dashed frame is assumed, a hatched window with "?" is unknown).
 Illuminated pushbuttons, spring-return faders that send one step per stroke, a

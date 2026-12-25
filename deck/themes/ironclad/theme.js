@@ -1,6 +1,6 @@
 // Ironclad — the engineering console of a warship, built by people who distrust touchscreens.
 // Physical hardware rendered with restraint: powder-coated plates, bat-handle toggles under
-// rotary selectors, round dials, seven-segment windows and a master caution /
+// lit pushbuttons, round dials, seven-segment windows and a master caution /
 // master warning pair. Implements the theme contract in deck/README.md.
 import * as flight from "./views-flight.js";
 import * as ship from "./views-ship.js";
@@ -17,7 +17,7 @@ export const strings = {
 
 export const meta = {
   id: "ironclad", name: "Ironclad", version: 1, by: "SpoolUp",
-  description: "A warship's engineering console: gunmetal plates, toggle switches, rotary selectors, analog dials and lamps.",
+  description: "A warship's engineering console: gunmetal plates, toggle switches, lit pushbuttons, analog dials and lamps.",
 };
 
 const BC = '"Barlow Condensed", "Saira SC", system-ui, sans-serif';

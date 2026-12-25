@@ -289,33 +289,12 @@ html:not([data-size="phone"]) .ic-panel { flex-shrink: 0; }
 .rk-bez { position: relative; }
 .pb-em.is-stripes { background: repeating-linear-gradient(-45deg, #e1ad12 0 .7rem, #191813 .7rem 1.4rem); }
 
-/* ---------------- rotary selector ---------------- */
-.ic-rot { --R: 4.9rem; position: relative; width: calc(var(--R) * 2 + 6.6rem); height: calc(var(--R) * 2 + 3.2rem); margin: 0 auto; }
-.ro-skirt { position: absolute; left: 50%; top: var(--cy, 50%); width: 7.6rem; height: 7.6rem; margin: -3.8rem; border-radius: 50%; background: radial-gradient(circle, #20221d 0 60%, #121310 62%, #2a2d26 66%, #14150f 100%); box-shadow: 0 1px 0 rgba(255, 255, 255, .07), inset 0 .1rem .3rem rgba(0, 0, 0, .8); }
-.ro-tk { position: absolute; left: 50%; top: var(--cy, 50%); width: .22rem; height: .7rem; margin: -.35rem 0 0 -.11rem; background: var(--legend); border-radius: .1rem; transform: rotate(var(--a)) translateY(-4.25rem); box-shadow: 0 1px 0 rgba(0, 0, 0, .6); }
-.ro-knob { position: absolute; z-index: 2; left: 50%; top: var(--cy, 50%); width: 5.4rem; height: 5.4rem; margin: -2.7rem; border-radius: 50%; transition: transform .34s cubic-bezier(.3, 1.45, .5, 1);
-  background: radial-gradient(circle at 42% 34%, #6f7268 0, #3c3f37 38%, #272923 58%, transparent 59.5%), repeating-conic-gradient(#181916 0 6deg, #4f5249 6deg 12deg);
-  box-shadow: 0 .4rem .7rem rgba(0, 0, 0, .65), 0 0 0 1px #070806; }
-.ro-ptr { position: absolute; left: 50%; top: .4rem; width: .34rem; height: 1.9rem; margin-left: -.17rem; border-radius: .17rem; background: var(--warm); box-shadow: 0 0 .4rem rgba(255, 236, 203, .5); }
-.ic-rot[data-unknown] .ro-ptr { opacity: .18; box-shadow: none; }
-.ic-rot[data-unknown] .ro-skirt { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 .3rem, transparent .3rem .6rem), radial-gradient(circle, #20221d 0 60%, #121310 62%); }
-.ro-pos { position: absolute; z-index: 3; left: 50%; top: var(--cy, 50%); width: 4.6rem; height: var(--tap); margin: calc(var(--tap) / -2) 0 0 -2.3rem; display: grid; place-items: center; border-radius: .3rem;
-  transform: rotate(var(--a)) translateY(calc((var(--R) + var(--sx, 0) * 1.2rem) * -1)) rotate(calc(var(--a) * -1)); }
-.ro-pos b { font: 700 .9375rem/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--legend-2); text-shadow: var(--engrave); white-space: nowrap; padding: .3rem .4rem; border-radius: .18rem; }
-.ro-pos[data-cur] b { color: #1a1408; background: var(--warm); text-shadow: none; box-shadow: 0 0 .7rem rgba(255, 236, 203, .45); }
-.ro-pos[data-pend] b { color: var(--amb); box-shadow: inset 0 0 0 1px var(--amb); }
-.ro-pos.is-down b { transform: translateY(1px); }
-/* the two-position master mode selector uses a pointer (chicken-head) knob */
-/* the knob sits low in its own box (labels at ±72° beside it), nothing hangs outside the box */
-.ro-2 { --R: 4.2rem; --cy: 3.1rem; height: 6rem; width: 16rem; }
-.ro-2 .ro-skirt { width: 5.8rem; height: 5.8rem; margin: -2.9rem; }
-.ro-2 .ro-knob { width: 4.2rem; height: 4.2rem; margin: -2.1rem; }
-.ro-2 .ro-knob { background: radial-gradient(circle at 42% 34%, #5a5d55, #2f322b 60%, #20221c); }
-.ro-2 .ro-knob::before { content: ""; position: absolute; left: 50%; top: -.6rem; bottom: .8rem; width: 1.6rem; margin-left: -.8rem; border-radius: .95rem .95rem .5rem .5rem; background: linear-gradient(90deg, #22241f, #62655c 42%, #3a3c35 70%, #1d1f1a); box-shadow: 0 .3rem .5rem rgba(0, 0, 0, .55); }
-.ro-2 .ro-ptr { z-index: 1; top: -.3rem; height: 2rem; }
-.ro-2 .ro-tk { transform: rotate(var(--a)) translateY(-3.3rem); }
-.ro-2 .ro-pos { width: 4rem; }
-.ro-2 .ro-pos b { font-size: 1.25rem; letter-spacing: .16em; }
+/* ---------------- selector: a pushbutton per position ---------------- */
+.ic-sel { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr)); gap: .5rem; }
+.ic-sel.is-2 { flex: 1; grid-template-columns: 1fr 1fr; }
+.ic-sel .ic-pb { width: 100%; min-height: 3.6rem; }
+.ic-sel .ic-pb[data-pend] .pb-cap { box-shadow: inset 0 0 0 2px var(--amb); }
+.ic-sel .ic-pb[data-pend] .pb-lgd { color: var(--amb); }
 
 /* ---------------- dials ---------------- */
 .ic-dial { position: relative; width: 100%; max-width: 15.5rem; aspect-ratio: 1; border-radius: 50%; margin: 0 auto; }
@@ -589,12 +568,7 @@ html:not([data-size="phone"]) .ic-instruments.is-compact .in-dials .ic-dial { wi
 .dr-box { padding: .6rem; }
 
 /* opmode */
-.op-wrap { display: grid; place-items: center; }
-.ro-n { --R: 6rem; }
-.ro-n .ro-skirt { width: 8rem; height: 8rem; margin: -4rem; }
-.ro-n .ro-pos b { font-size: .875rem; letter-spacing: .05em; }
-.ro-n .ro-tk { transform: rotate(var(--a)) translateY(-4.45rem); }
-.op-foot { display: flex; justify-content: flex-end; }
+.op-foot { display: flex; justify-content: flex-end; margin-top: .6rem; }
 
 /* emergency */
 .em-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: .3rem .2rem 0; align-items: end; }
@@ -1009,3 +983,39 @@ html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-cap { gap: .25rem; p
 html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-ico { width: 1rem; height: 1rem; }
 html[data-size="tablet"][data-orient="landscape"] .qb-k .pb-lgd { font-size: .8125rem; letter-spacing: .01em; }
 html[data-size="tablet"] .tl-row .pb-lgd { font-size: .8125rem; letter-spacing: .02em; }
+
+/* ---------------- pushable or not ----------------
+   One rule for the whole console. What you can press is a solid cap, lighter than the plate, that
+   stands proud and sinks under the finger. What only shows something is a dark window cut into the
+   plate; the small window in a cap is that button's own state. */
+.ic-app, .ic-pop { --cap: linear-gradient(180deg, #6b7062, #53584b 45%, #464a3f); --skirt: #1c1e18; }
+.ic-pb { padding: .06rem .08rem .28rem; background: linear-gradient(180deg, #33362e, var(--skirt)); box-shadow: 0 0 0 1px #060705, 0 .2rem .4rem rgba(0, 0, 0, .6); }
+.pb-cap, .qb-k .pb-cap { min-height: calc(var(--tap) - .34rem); }
+.pb-cap { border-radius: .34rem; background: var(--cap); box-shadow: inset 0 1px 0 rgba(255, 252, 235, .36), inset 0 -1px 0 rgba(0, 0, 0, .3); }
+.pb-lgd { color: #fbf4e0; text-shadow: 0 1px 1px rgba(0, 0, 0, .5); }
+.pb-ico { color: #e6dfc9; }
+.pb-ind { box-shadow: inset 0 .08rem .18rem #000, 0 1px 0 rgba(255, 252, 235, .16); }
+.ic-pb[data-on="true"] .pb-ind { background: #0c1a0c; }
+.ic-pb[data-trans] .pb-ind, .ic-pb[data-itone="caution"] .pb-ind { background: #1c1305; }
+.ic-pb[data-assumed] .pb-ind { background: #14130c; }
+.pb-fill { inset: .06rem .08rem .28rem; border-radius: .34rem; }
+.ic-pb[data-tone="danger"] .pb-lgd { color: #ffc2b6; }
+.pb-em .pb-cap { background: linear-gradient(180deg, #a5392a, #7c2216 50%, #651a10); }
+.pb-fire .pb-cap { background: linear-gradient(180deg, #96702e, #73521b 50%, #604313); }
+.ic-pb.is-down { transform: translateY(.18rem); padding-bottom: .1rem; box-shadow: 0 0 0 1px #060705; }
+.ic-pb.is-down .pb-cap, .ic-pb[data-ack="ok"] .pb-cap { box-shadow: inset 0 0 1.2rem rgba(255, 228, 180, .32); }
+.ic-pb[data-ack="err"] .pb-cap { box-shadow: inset 0 0 0 2px var(--red); }
+.ic-auto, .ic-tab, .dm-btn { color: #f1e9d4; background: var(--cap); box-shadow: 0 0 0 1px #060705, 0 .2rem .4rem rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 252, 235, .36), inset 0 -.24rem 0 var(--skirt); }
+.ic-tab .tb-ico { color: #e6dfc9; }
+.ic-qb .qb-opk, .qb-opk { color: #e6dfc9; }
+.sh-plate[role="button"] { background: var(--cap); box-shadow: 0 0 0 1px #060705, 0 .2rem .4rem rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 252, 235, .36), inset 0 -.28rem 0 var(--skirt); }
+.sh-plate[role="button"] .sh-rst { bottom: .42rem; color: #fbf4e0; text-shadow: none; }
+.th-grip { background: var(--cap); box-shadow: 0 0 0 1px #060705, .2rem .25rem .5rem rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 252, 235, .36), inset 0 -.24rem 0 var(--skirt); }
+.ic-master { padding: .06rem .08rem .28rem; background: var(--skirt); box-shadow: 0 0 0 1px #060705, 0 .2rem .4rem rgba(0, 0, 0, .6); }
+.mr-cap { border-radius: .34rem; background: linear-gradient(180deg, #69542c, #4a3a1c 50%, #3c2f16); box-shadow: inset 0 1px 0 rgba(255, 252, 235, .3); }
+.ic-master:where([data-k="mw"]) .mr-cap { background: linear-gradient(180deg, #6e3a30, #4d241c 50%, #401c15); }
+.mr-cap b { color: #f0dcb4; }
+.ic-master:where([data-k="mw"]) .mr-cap b { color: #f6cfc5; }
+.sh-plate[role="button"][data-ack="ok"] .sh-rst { color: var(--g-on); text-shadow: 0 0 .4rem rgba(110, 255, 130, .6); }
+/* the dimmer stays under the popup, or it takes the taps meant for the mode buttons */
+.ic-pop .su-pop-scrim { z-index: 0; }

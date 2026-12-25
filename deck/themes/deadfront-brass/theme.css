@@ -260,3 +260,43 @@ html[data-df-night] .df-b .pr-ndl.tg path { fill: #e8cf8f; }
 .df-app.df-b[data-cold] .df-key .ky-l { opacity: .55; }
 /* keys and tags set into a frame's edge need room, or the column cuts them */
 .df-b .df-col { padding-block: .35rem .55rem; }
+
+/* ---------------- pushable or not ----------------
+   One rule for the whole panel. What you can press is a black glass dome in a gold bezel that
+   stands proud and sinks under the finger. What only shows something is sunk into the enamel:
+   a paper window with an inner shadow, no gold and no black. Nothing else may look like a key. */
+.df-b { --key-eng: rgba(248, 238, 214, .82); --dome: radial-gradient(ellipse 90% 60% at 50% 4%, rgba(255, 255, 255, .34), rgba(255, 255, 255, .05) 60%, transparent 75%);
+  --rise: 0 0 0 .07rem var(--gold-lo), 0 .2rem 0 .04rem #5a4014, 0 .42rem .5rem rgba(50, 32, 6, .5);
+  --sunk: inset 0 .16rem .32rem rgba(60, 40, 10, .5), inset 0 0 0 1px rgba(90, 65, 20, .42), 0 1px 0 rgba(255, 255, 255, .75); }
+html[data-df-night] .df-b { --sunk: inset 0 .16rem .32rem rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(0, 0, 0, .5), 0 1px 0 rgba(255, 220, 170, .16); }
+.df-b :is(.df-key, .df-qe) { box-shadow: var(--rise); }
+.df-b .df-key .ky-cap { background-color: #15171a; background-image: var(--dome); }
+.df-b .df-key[data-s="on"] .ky-cap { background-image: var(--dome), radial-gradient(ellipse 85% 85% at 50% 55%, color-mix(in srgb, var(--c) 45%, transparent), color-mix(in srgb, var(--c) 10%, transparent) 75%); }
+.df-b .df-key[data-s="unknown"] .ky-cap { background-image: var(--hatch), var(--dome); }
+.df-b .df-key[data-tone="danger"] .ky-cap { background-color: #7a1712; }
+.df-b .df-key[data-tone="danger"] .ky-l { color: #ffe9e0; }
+.df-b :is(.df-auto, .nv-k, .df-setk, .dm-btn) { border: .2rem solid transparent; border-radius: 1rem; box-shadow: var(--rise);
+  background: var(--dome) padding-box, linear-gradient(#15171a, #15171a) padding-box, var(--turned) border-box; }
+.df-b :is(.df-auto, .df-setk) b, .df-b .df-auto[data-on] b, .df-b .dm-scene, .df-b .nk-l { color: var(--key-mom); }
+.df-b .df-setk .sk-i, .df-b .nk-i { color: var(--gold-hi); }
+.df-b .dm-k { color: var(--lit-amber); }
+.df-b .nv-k[aria-selected="true"], html[data-df-night] .df-b .nv-k[aria-selected="true"] { background: var(--dome) padding-box, radial-gradient(ellipse 85% 85% at 50% 55%, rgba(63, 224, 160, .42), transparent 80%) padding-box, linear-gradient(#15171a, #15171a) padding-box, var(--turned) border-box; }
+html[data-df-night] .df-b .nv-k { background: var(--dome) padding-box, linear-gradient(#15171a, #15171a) padding-box, var(--turned) border-box; }
+.df-b .nv-k[aria-selected="true"] :is(.nk-l, .nk-i), html[data-df-night] .df-b .nv-k[aria-selected="true"] :is(.nk-l, .nk-i) { color: #a5ffdb; }
+.df-b :is(.df-key, .df-qe, .df-auto, .nv-k, .df-setk, .dm-btn).is-down { transform: translateY(.18rem); box-shadow: 0 0 0 .07rem var(--gold-lo), 0 .03rem 0 .04rem #5a4014; }
+/* displays: windows sunk into the enamel */
+.df-b :is(.df-lamp, .df-msg) { border-radius: .3rem; box-shadow: var(--sunk); }
+.df-b .df-lamp { padding: .2rem .35rem; background: var(--face-2); --eng: var(--face-dim); }
+.df-b .df-lamp[data-s="unknown"] { background: var(--hatch), var(--face-2); --hatch-c: rgba(110, 82, 30, .2); }
+.df-b .df-lamp[data-s="unknown"] .lp-l { opacity: .85; }
+.df-b .df-lamp[data-s="white"] { --lamp-bg: radial-gradient(ellipse 80% 90% at 50% 45%, #fff, #fff3cf); }
+.df-b .df-lamp[data-s="assumed"] .lp-l { color: var(--face-ink); }
+.df-b .df-lamp[data-s="assumed"]::after { border-color: var(--face-dim); }
+.df-b .df-lamp .lp-g { box-shadow: inset 0 .12rem .28rem rgba(0, 0, 0, .4); }
+.df-b .df-num .ro-w, .df-b .mt-slot, .df-b .df-drum { box-shadow: var(--sunk); }
+.df-b .df-num .ro-w, .df-b .df-drum { border-radius: .2rem; }
+.df-b .df-meter .df-num .ro-w { box-shadow: none; }
+.df-b .sh-reset .sh-rl { border: .16rem solid transparent; border-radius: .8rem; padding-block: .24rem .28rem; box-shadow: var(--rise);
+  background: var(--dome) padding-box, linear-gradient(#15171a, #15171a) padding-box, var(--turned) border-box; }
+.df-b .sh-reset .df-sp { width: 76%; }
+html[data-df-night] .df-b .df-lamp[data-s="white"] { --lamp-bg: radial-gradient(ellipse 80% 90% at 50% 45%, #dcc894, #b89f66); }

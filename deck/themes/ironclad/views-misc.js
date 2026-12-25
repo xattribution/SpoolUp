@@ -1,6 +1,6 @@
 // Ironclad views: countermeasures, weapons, vitals, location, contract, wallet, and the
 // pushbutton banks (actions, emotes, comms, targeting, mining, salvage, scanning).
-import { panel, box, seg, lamp, lcd, ladder, toggle, push, rotary, levelTone, tx, isLive, shown } from "./parts.js";
+import { panel, box, seg, lamp, lcd, ladder, toggle, push, levelTone, tx, isLive, shown } from "./parts.js";
 
 export function countermeasures(model, api) {
   const { h, t, fmt, setData } = api;
